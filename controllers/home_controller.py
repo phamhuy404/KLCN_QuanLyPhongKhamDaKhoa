@@ -310,6 +310,13 @@ def maintenance_staff():
     return render_template('maintenance/staff.html', settings=settings, is_preview=is_preview, is_admin=is_admin)
 
 
+@home_bp.route('/chinh-sach-bao-mat')
+@home_bp.route('/privacy-policy')
+def privacy_policy():
+    """Trang thông tin chính sách bảo mật và quyền riêng tư y tế."""
+    return render_template('privacy_policy.html')
+
+
 def _json_safe(value):
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}

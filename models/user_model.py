@@ -236,7 +236,11 @@ class UserModel:
 
                        nv.trang_thai AS staff_status, nv.chuc_vu, nv.ma_nhan_vien,
 
-                       bs.id AS bac_si_id, bs.chuyen_khoa_id, bs.hoc_vi
+                       bs.id AS bac_si_id,
+                       COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) AS chuyen_khoa_id,
+                       COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) AS phong_kham_id,
+                       bs.phong_kham_chinh_id,
+                       bs.hoc_vi
 
                 FROM tai_khoan t
 
@@ -704,70 +708,41 @@ class UserModel:
 
 
     @staticmethod
-
-    def get_all_doctors():
-
+    def get_all_doctors(chuyen_khoa_id=None):
         """Lấy danh sách bác sĩ chuyên khoa kèm trạng thái hoạt động thực tế trong ngày."""
-
         import re
-
         conn = get_db()
-
         cursor = conn.cursor()
-
-        cursor.execute('''
-
+        dept_filter = " AND bs.chuyen_khoa_id = ? " if chuyen_khoa_id else ""
+        params = (int(chuyen_khoa_id),) if chuyen_khoa_id else ()
+        cursor.execute(f'''
             SELECT bs.id, bs.hoc_vi, bs.kinh_nghiem, bs.avatar, bs.gia_kham, bs.trang_thai_lam_viec,
-
                    nv.id AS nhan_vien_id, nv.ho_ten, nv.sdt, nv.email,
-
                    ck.id AS chuyen_khoa_id, ck.ten_khoa,
-
                    COALESCE(pk.id, def_pk.id) AS phong_kham_id,
-
                    COALESCE(pk.ten_phong, def_pk.ten_phong, N'Phòng Khám ' + ck.ten_khoa) AS ten_phong,
-
                    CASE WHEN EXISTS (
-
                        SELECT 1 FROM lich_lam_viec llv WITH (NOLOCK)
-
                        WHERE (llv.bac_si_id = bs.id OR llv.nhan_vien_id = bs.nhan_vien_id)
-
                          AND llv.ngay_lam = CAST(GETDATE() AS DATE)
-
                          AND llv.trang_thai_duyet = 'DA_DUYET'
-
                          AND (llv.trang_thai = 1 OR llv.trang_thai IS NULL)
-
                          AND CAST(GETDATE() AS TIME) >= llv.gio_bat_dau
-
                          AND CAST(GETDATE() AS TIME) < llv.gio_ket_thuc
-
                    ) THEN 1 ELSE 0 END AS is_active_now
-
             FROM bac_si bs
-
             JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
-
             LEFT JOIN chuyen_khoa ck ON bs.chuyen_khoa_id = ck.id
-
             LEFT JOIN phong_kham pk ON bs.phong_kham_chinh_id = pk.id
-
             OUTER APPLY (
-
                 SELECT TOP 1 id, ten_phong FROM phong_kham WHERE chuyen_khoa_id = bs.chuyen_khoa_id ORDER BY id
-
             ) def_pk
-
             WHERE nv.trang_thai = 1
-
               AND nv.ho_ten NOT LIKE '%Test%' 
-
               AND nv.ho_ten NOT LIKE N'%Kiểm Thử%'
-
-            ORDER BY bs.id ASC
-
-        ''')
+              {dept_filter}
+            ORDER BY bs.chuyen_khoa_id ASC, bs.id ASC
+        ''', params)
 
         doctors = [dict(r) for r in cursor.fetchall()]
 
@@ -1298,27 +1273,29 @@ class UserModel:
         cursor = conn.cursor()
 
         cursor.execute('''
-
             SELECT nv.*, t.username, t.vai_tro_id, t.trang_thai AS account_active, v.ma_vai_tro, v.ten_vai_tro,
-
-                   bs.id AS bac_si_id, bs.chuyen_khoa_id, bs.phong_kham_chinh_id, bs.hoc_vi,
-
+                   bs.id AS bac_si_id,
+                   COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) AS chuyen_khoa_id,
+                   COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) AS phong_kham_chinh_id,
+                   bs.hoc_vi,
                    ck.ten_khoa, pk.ten_phong
-
             FROM nhan_vien nv
-
             JOIN tai_khoan t ON nv.tai_khoan_id = t.id
-
             JOIN vai_tro v ON t.vai_tro_id = v.id
-
             LEFT JOIN bac_si bs ON bs.nhan_vien_id = nv.id
-
-            LEFT JOIN chuyen_khoa ck ON bs.chuyen_khoa_id = ck.id
-
-            LEFT JOIN phong_kham pk ON bs.phong_kham_chinh_id = pk.id
-
-            ORDER BY nv.id DESC
-
+            LEFT JOIN chuyen_khoa ck ON COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) = ck.id
+            LEFT JOIN phong_kham pk ON COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) = pk.id
+            ORDER BY
+                CASE v.ma_vai_tro
+                    WHEN 'ADMIN' THEN 1
+                    WHEN 'LETAN' THEN 2
+                    WHEN 'BACSI' THEN 3
+                    WHEN 'DUOCSI' THEN 4
+                    WHEN 'KTV' THEN 5
+                    ELSE 6
+                END,
+                COALESCE(ck.id, 99) ASC,
+                nv.ma_nhan_vien ASC
         ''')
 
         staff_list = [dict(r) for r in cursor.fetchall()]

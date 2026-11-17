@@ -327,15 +327,25 @@
 
     <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
 
-        <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
 
             <h4 class="font-bold text-xs text-slate-800 uppercase tracking-wider">
 
-                Danh Sách Bệnh Nhân Tiếp Nhận Trong Ngày (Hôm Nay)
+                Danh Sách Bệnh Nhân Tiếp Nhận và Hàng Đợi
 
             </h4>
 
-            <span class="text-xs text-slate-400">Cập nhật tự động</span>
+            <div class="flex items-center gap-3">
+                <div class="inline-flex bg-slate-100 p-1 rounded-xl text-[11px]">
+                    <button type="button" id="btn-reception-filter-today" onclick="setReceptionFilter('today')" class="py-1.5 px-3 rounded-lg bg-white text-medical-700 shadow-2xs font-bold transition-all cursor-pointer">
+                        Trong ngày (<span id="reception-count-today">0</span>)
+                    </button>
+                    <button type="button" id="btn-reception-filter-all" onclick="setReceptionFilter('all')" class="py-1.5 px-3 rounded-lg text-slate-600 hover:text-slate-900 font-medium transition-all cursor-pointer">
+                        Tất cả (<span id="reception-count-all">0</span>)
+                    </button>
+                </div>
+                <span class="text-xs text-slate-400 hidden sm:inline">Cập nhật tự động</span>
+            </div>
 
         </div>
 
@@ -508,8 +518,10 @@
         tbody.innerHTML = '';
 
         const todayItems = receptionQueue.filter(q => q.is_today);
-        document.getElementById('reception-count-today').innerText = todayItems.length;
-        document.getElementById('reception-count-all').innerText = receptionQueue.length;
+        const todayCountEl = document.getElementById('reception-count-today');
+        const allCountEl = document.getElementById('reception-count-all');
+        if (todayCountEl) todayCountEl.innerText = todayItems.length;
+        if (allCountEl) allCountEl.innerText = receptionQueue.length;
 
         const displayItems = (currentReceptionFilter === 'today') ? todayItems : receptionQueue;
 
@@ -627,96 +639,172 @@
         } catch (e) {}
     }
 
+    function onReceptionDoctorChange() {
+        const docSelect = document.getElementById('reception-doctor-select');
+        const selected = docSelect ? docSelect.options[docSelect.selectedIndex] : null;
+        const roomBox = document.getElementById('reception-doctor-assigned-room');
+        const roomName = document.getElementById('reception-assigned-room-name');
+        if (selected && selected.value) {
+            if (roomName) roomName.innerText = selected.dataset.room || 'Phòng khám';
+            if (roomBox) roomBox.classList.remove('hidden');
+        } else if (roomBox) {
+            roomBox.classList.add('hidden');
+        }
+        filterReceptionServices();
+    }
+
+    function handleQuickIntake(e) {
+        e.preventDefault();
+        const pSelect = document.getElementById('reception-patient-select');
+        const pId = pSelect ? pSelect.value : '';
+        const selectedPOpt = pSelect ? pSelect.options[pSelect.selectedIndex] : null;
+        const pName = selectedPOpt?.dataset?.name || (selectedPOpt ? selectedPOpt.text.split(' - ')[0] : 'Bệnh nhân');
+        const pCode = selectedPOpt?.dataset?.code || (selectedPOpt && selectedPOpt.text.includes(' - ') ? selectedPOpt.text.split(' - ')[1].split(' ')[0] : '');
+
+        const docSelect = document.getElementById('reception-doctor-select');
+        const docId = docSelect ? docSelect.value : '';
+        const selectedDocOpt = docSelect ? docSelect.options[docSelect.selectedIndex] : null;
+        const deptId = selectedDocOpt?.dataset?.deptId || 1;
+        const docName = selectedDocOpt?.text || 'Bác sĩ trực';
+        const room = selectedDocOpt?.dataset?.room || 'Phòng khám';
+        const type = document.getElementById('reception-type-select')?.value || 'Dịch vụ';
+        const srvChoice = document.getElementById('reception-service-select')?.value || '';
+
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const dateStr = now.toISOString().slice(0, 10);
+        const reasonStr = `Tiếp nhận tại quầy: ${docName} (${type})`;
+
+        fetch('/api/appointment/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                patient_id: parseInt(pId),
+                doctor_id: parseInt(docId),
+                chuyen_khoa_id: parseInt(deptId),
+                ngay_kham: dateStr,
+                gio_kham: timeStr,
+                exam_service_id: srvChoice ? Number(srvChoice) : null,
+                ly_do: reasonStr,
+                walk_in: true,
+                allow_current_shift: true,
+                initial_status: 'Đã duyệt'
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                alert('Lỗi tiếp nhận: ' + (data.message || 'Không thể tạo lịch'));
+                return;
+            }
+            const sttVal = data.stt || (receptionQueue.filter(q => q.is_today).length + 1);
+            const sttStr = String(sttVal).padStart(3, '0');
+            const roomAssigned = data.phong_kham || room;
+            const docAssigned = data.ten_bac_si || docName;
+
+            receptionQueue.unshift({
+                stt: sttStr,
+                ma_bn: pCode,
+                ho_ten: pName,
+                id: parseInt(pId),
+                appointment_id: data.appointment_id,
+                gio: timeStr,
+                ngay: dateStr,
+                is_today: true,
+                is_unavailable: false,
+                phong: roomAssigned,
+                loai: type,
+                status: 'waiting'
+            });
+
+            renderQueue();
+            if (typeof window.triggerNotificationSync === 'function') window.triggerNotificationSync();
+
+            document.getElementById('ticket-stt').innerText = sttStr;
+            document.getElementById('ticket-name').innerText = pName;
+            document.getElementById('ticket-code').innerText = pCode;
+            document.getElementById('ticket-room').innerText = roomAssigned;
+            if (document.getElementById('ticket-doctor')) {
+                document.getElementById('ticket-doctor').innerText = docAssigned;
+            }
+            document.getElementById('ticket-time').innerText = `${timeStr} ${dateStr}`;
+            document.getElementById('ticket-modal').classList.remove('hidden');
+
+            e.target.reset();
+            const roomBox = document.getElementById('reception-doctor-assigned-room');
+            if (roomBox) roomBox.classList.add('hidden');
+            filterReceptionServices();
+        })
+        .catch(err => {
+            alert('Lỗi tiếp nhận: ' + err.message);
+        });
+    }
+
+    function closeTicketModal() {
+        document.getElementById('ticket-modal').classList.add('hidden');
+    }
+
+    function callPatientNumber(stt, name, room) {
+        const text = `Xin mời bệnh nhân số ${stt}, ${name}, vào ${room || 'phòng khám'}.`;
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'vi-VN';
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
+        if (typeof showToast === 'function') {
+            showToast(text, 'info');
+        } else {
+            alert(text);
+        }
+    }
+
+    function filterReceptionPatients(query) {
+        const select = document.getElementById('reception-patient-select');
+        const countSpan = document.getElementById('patient-match-count');
+        if (!select) return;
+        const q = (query || '').toLowerCase().trim();
+        let matchCount = 0;
+        Array.from(select.options).forEach((opt, idx) => {
+            if (idx === 0) return;
+            const text = (opt.text || '').toLowerCase();
+            const phone = (opt.dataset.phone || '').toLowerCase();
+            const bhyt = (opt.dataset.bhyt || '').toLowerCase();
+            const cccd = (opt.dataset.cccd || '').toLowerCase();
+            const code = (opt.dataset.code || '').toLowerCase();
+            const match = !q || text.includes(q) || phone.includes(q) || bhyt.includes(q) || cccd.includes(q) || code.includes(q);
+            opt.hidden = !match;
+            if (match) matchCount++;
+        });
+        if (countSpan) {
+            countSpan.innerText = q ? `${matchCount} khớp` : '';
+        }
+        if (q && matchCount > 0) {
+            const firstMatch = Array.from(select.options).find((opt, idx) => idx > 0 && !opt.hidden);
+            if (firstMatch && (!select.value || select.selectedOptions[0]?.hidden)) {
+                select.value = firstMatch.value;
+            }
+        }
+    }
+
+    function filterReceptionServices() {
+        const docSelect = document.getElementById('reception-doctor-select');
+        const dept = docSelect?.selectedOptions[0]?.dataset.deptId || '';
+        const select = document.getElementById('reception-service-select');
+        if (!select) return;
+        Array.from(select.options).forEach(option => {
+            option.hidden = Boolean(dept && option.value && option.dataset.deptId !== dept);
+            option.disabled = option.hidden;
+        });
+        if (select.selectedOptions[0]?.disabled) select.value = '';
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         fetchReceptionRoomsLive();
         setInterval(fetchReceptionRoomsLive, 5000);
-        renderQueue();
-    });
-
-    function filterReceptionPatients(query) {
-
-        const select = document.getElementById('reception-patient-select');
-
-        const countSpan = document.getElementById('patient-match-count');
-
-        if (!select) return;
-
-        const q = (query || '').toLowerCase().trim();
-
-        let matchCount = 0;
-
-        Array.from(select.options).forEach((opt, idx) => {
-
-            if (idx === 0) return;
-
-            const text = (opt.text || '').toLowerCase();
-
-            const phone = (opt.dataset.phone || '').toLowerCase();
-
-            const bhyt = (opt.dataset.bhyt || '').toLowerCase();
-
-            const cccd = (opt.dataset.cccd || '').toLowerCase();
-
-            const code = (opt.dataset.code || '').toLowerCase();
-
-            const match = !q || text.includes(q) || phone.includes(q) || bhyt.includes(q) || cccd.includes(q) || code.includes(q);
-
-            opt.hidden = !match;
-
-            if (match) matchCount++;
-
-        });
-
-        if (countSpan) {
-
-            countSpan.innerText = q ? `${matchCount} khớp` : '';
-
-        }
-
-        if (q && matchCount > 0) {
-
-            const firstMatch = Array.from(select.options).find((opt, idx) => idx > 0 && !opt.hidden);
-
-            if (firstMatch && (!select.value || select.selectedOptions[0]?.hidden)) {
-
-                select.value = firstMatch.value;
-
-            }
-
-        }
-
-    }
-
-
-
-    function filterReceptionServices() {
-
-        const room = document.getElementById('reception-room-select');
-
-        const dept = room?.selectedOptions[0]?.dataset.deptId;
-
-        const select = document.getElementById('reception-service-select');
-
-        if (!select) return;
-
-        Array.from(select.options).forEach(option => {
-
-            option.hidden = Boolean(option.value && option.dataset.deptId !== dept);
-
-            option.disabled = option.hidden;
-
-        });
-
-        if (select.selectedOptions[0]?.disabled) select.value = '';
-
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-
         filterReceptionServices();
-
         renderQueue();
-
     });
 
 </script>

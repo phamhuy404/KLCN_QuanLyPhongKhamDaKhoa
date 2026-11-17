@@ -1175,7 +1175,7 @@ class AppointmentModel:
 
 
 
-    def get_all(page=None, limit=None, search=None, status=None):
+    def get_all(page=None, limit=None, search=None, status=None, chuyen_khoa_id=None):
 
         """Lấy danh sách lịch hẹn khám kèm phân trang T-SQL OFFSET FETCH."""
 
@@ -1188,6 +1188,12 @@ class AppointmentModel:
         where_clauses = []
 
         params = []
+
+        if chuyen_khoa_id is not None:
+
+            where_clauses.append("lh.chuyen_khoa_id = ?")
+
+            params.append(int(chuyen_khoa_id))
 
         if status and str(status).strip():
 

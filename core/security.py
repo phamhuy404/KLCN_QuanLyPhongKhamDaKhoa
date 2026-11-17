@@ -144,6 +144,57 @@ def filter_patient_records(rows, key='benh_nhan_id'):
     return rows if scope is None else [r for r in rows if positive_id(r.get(key)) in scope]
 
 
+def filter_department_records(rows, dept_key='chuyen_khoa_id', patient_key='benh_nhan_id'):
+    """Lọc bản ghi theo đúng chuyên khoa của Bác sĩ để tránh rò rỉ dữ liệu liên khoa."""
+    user = refresh_session_user()
+    if not user or user.get('vai_tro') != 'BACSI':
+        return filter_patient_records(rows, key=patient_key)
+    dept_id = positive_id(user.get('chuyen_khoa_id'))
+    if not dept_id:
+        return []
+    return [r for r in rows if positive_id(r.get(dept_key)) == dept_id]
+
+
+def filter_lab_orders_for_user(orders, user=None):
+    """Lọc chỉ định cận lâm sàng theo chuyên khoa của Bác sĩ hoặc bộ phận/phòng của KTV."""
+    if user is None:
+        user = refresh_session_user()
+    if not user:
+        return []
+    role = user.get('vai_tro')
+    if role == 'ADMIN':
+        return orders
+    dept_id = positive_id(user.get('chuyen_khoa_id'))
+    if role == 'BACSI':
+        if not dept_id:
+            return []
+        return [
+            o for o in orders
+            if positive_id(o.get('bac_si_chuyen_khoa_id')) == dept_id
+            or positive_id(o.get('dich_vu_chuyen_khoa_id')) == dept_id
+        ]
+    if role == 'KTV':
+        staff_id = positive_id(user.get('staff_id'))
+        room_id = positive_id(user.get('phong_kham_id'))
+        filtered = []
+        for o in orders:
+            assigned_ktv = positive_id(o.get('ktv_duoc_chon_id'))
+            assigned_room = positive_id(o.get('phong_ktv_id'))
+            svc_dept = positive_id(o.get('dich_vu_chuyen_khoa_id'))
+            if assigned_ktv is not None:
+                if staff_id and assigned_ktv == staff_id:
+                    filtered.append(o)
+                continue
+            if assigned_room is not None:
+                if room_id and assigned_room == room_id:
+                    filtered.append(o)
+                continue
+            if dept_id and svc_dept == dept_id:
+                filtered.append(o)
+        return filtered
+    return []
+
+
 def visible_patients(include_history=False):
     from models.patient_model import PatientModel
     user = refresh_session_user()

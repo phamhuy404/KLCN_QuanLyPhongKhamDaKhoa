@@ -769,7 +769,7 @@
 
 
 
-            <div class="sticky top-4 z-20 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs font-semibold select-none">
+            <div class="sticky top-[76px] z-20 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs font-semibold select-none">
 
 
 
@@ -1337,66 +1337,22 @@
 
 
 
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-
-
-
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-
-
-
                         <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center font-bold text-xs">2</span>
-
-
-
-                        <span>Phần 2: Khám Chuyên Khoa và Chỉ Định Cận Lâm Sàng</span>
-
-
-
+                        <span>Phần 2: Chỉ Định Cận Lâm Sàng và Thủ Thuật Phát Sinh</span>
                     </h3>
-
-
-
-                    <span class="text-[11px] text-teal-600 font-medium">Chỉ định kỹ thuật & Chọn KTV thực hiện</span>
-
-
-
+                    <button type="button" onclick="openReferralBookingModal()" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer" title="Đặt lịch hẹn mới cho chuyên khoa khác (gợi ý ca kế +30p)">
+                        <i class="fa-solid fa-calendar-plus"></i> Chuyển Khoa / Đặt Lịch Mới (+30p)
+                    </button>
                 </div>
 
-
-
-
-
-
-
-                <!-- Hướng dẫn và lưu ý quy trình viện phí bước 2 -->
-
-
-
                 <div class="p-3 bg-teal-50/80 border border-teal-200/90 rounded-2xl text-teal-900 text-xs flex items-center gap-2.5 shadow-xs">
-
-
-
                     <i class="fa-solid fa-file-invoice-dollar text-teal-600 text-base shrink-0"></i>
-
-
-
                     <div>
-
-
-
-                        <span class="font-bold">Quy trình khám chuyên khoa & chỉ định Cận lâm sàng:</span>
-
-
-
-                        <span class="text-teal-800"> Danh mục được phân chia riêng biệt theo từng khoa. Toàn bộ các dịch vụ khám chuyên khoa, xét nghiệm, chẩn đoán hình ảnh được chọn dưới đây hiển thị <strong>giá niêm yết (chưa giảm)</strong> và sẽ tự động <strong>kết chuyển trực tiếp vào Hóa đơn viện phí</strong> của bệnh nhân tại quầy thu ngân.</span>
-
-
-
+                        <span class="font-bold">Chỉ định chuyên môn phát sinh trong ca khám:</span>
+                        <span class="text-teal-800"> Chỉ hiển thị các kỹ thuật Cận lâm sàng (Xét nghiệm, CĐHA, Thăm dò chức năng) và Thủ thuật phát sinh thuộc chuyên khoa hiện tại (giá niêm yết gốc, kết chuyển vào hóa đơn ca khám). Nếu cần khám thêm chuyên khoa khác, bác sĩ vui lòng bấm nút <strong>Chuyển Khoa / Đặt Lịch Mới</strong> để xếp lịch hẹn kế tiếp.</span>
                     </div>
-
-
-
                 </div>
 
 
@@ -1463,31 +1419,15 @@
 
                     <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]" id="cls-type-filters">
 
-
-
-                        <button type="button" onclick="setServiceTypeFilter('all')" class="cls-type-btn px-2.5 py-1 rounded-lg font-bold bg-medical-600 text-white shadow-xs cursor-pointer" data-type="all">Tất cả loại hình</button>
-
-
-
-                        <button type="button" onclick="setServiceTypeFilter('Khám chuyên khoa')" class="cls-type-btn px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer" data-type="Khám chuyên khoa">Khám chuyên khoa</button>
-
-
-
-                        <button type="button" onclick="setServiceTypeFilter('Thủ thuật')" class="cls-type-btn px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer" data-type="Thủ thuật">Thủ thuật</button>
-
-
+                        <button type="button" onclick="setServiceTypeFilter('all')" class="cls-type-btn px-2.5 py-1 rounded-lg font-bold bg-medical-600 text-white shadow-xs cursor-pointer" data-type="all">Tất cả kỹ thuật</button>
 
                         <button type="button" onclick="setServiceTypeFilter('Xét nghiệm')" class="cls-type-btn px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer" data-type="Xét nghiệm">Xét nghiệm</button>
 
-
-
                         <button type="button" onclick="setServiceTypeFilter('Chẩn đoán hình ảnh')" class="cls-type-btn px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer" data-type="Chẩn đoán hình ảnh">CĐHA</button>
-
-
 
                         <button type="button" onclick="setServiceTypeFilter('Thăm dò chức năng')" class="cls-type-btn px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer" data-type="Thăm dò chức năng">Thăm dò CN</button>
 
-
+                        <button type="button" onclick="setServiceTypeFilter('Thủ thuật')" class="cls-type-btn px-2.5 py-1 rounded-lg font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer" data-type="Thủ thuật">Thủ thuật</button>
 
                     </div>
 
@@ -1742,154 +1682,6 @@
 
 
                     {% endfor %}
-
-
-
-
-
-
-
-                    {% set other_services = services | rejectattr('chuyen_khoa_id') | list %}
-
-
-
-                    {% if other_services and other_services|length > 0 %}
-
-
-
-                    <div class="dept-service-card bg-white border border-slate-200 rounded-2xl p-4 space-y-3" data-dept-id="0">
-
-
-
-                        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-
-
-
-                            <h4 class="font-bold text-slate-800 text-xs flex items-center gap-2">
-
-
-
-                                <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center text-xs">
-
-
-
-                                    <i class="fa-solid fa-list-check"></i>
-
-
-
-                                </span>
-
-
-
-                                <span>Dịch Vụ Kỹ Thuật Đa Khoa & Khác</span>
-
-
-
-                            </h4>
-
-
-
-                        </div>
-
-
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-
-
-
-                            {% for s in other_services %}
-
-
-
-                            <label class="emr-service-item flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-teal-50/40 hover:border-teal-300 cursor-pointer transition-all"
-
-
-
-                                   data-name="{{ (s.ten_dich_vu or '') | lower }}"
-
-
-
-                                   data-type="{{ s.loai_dich_vu or 'Khám chuyên khoa' }}"
-
-
-
-                                   data-dept-id="0"
-
-
-
-                                   data-price="{{ s.don_gia or 0 }}">
-
-
-
-                                <input type="checkbox" name="cls_service_id" value="{{ s.id }}" data-price="{{ s.don_gia or 0 }}" data-type="{{ s.loai_dich_vu or '' }}" onchange="updateClsCount()" class="mt-1 w-4 h-4 rounded text-medical-600 focus:ring-0">
-
-
-
-                                <div class="flex-1 min-w-0">
-
-
-
-                                    <div class="flex items-center gap-1.5 flex-wrap">
-
-
-
-                                        <span class="font-bold text-slate-800 text-xs">{{ s.ten_dich_vu }}</span>
-
-
-
-                                        <span class="text-[9px] px-1.5 py-0.2 rounded font-bold bg-slate-100 text-slate-700">{{ s.loai_dich_vu or 'Khác' }}</span>
-
-
-
-                                    </div>
-
-
-
-                                    <div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-xs">
-
-
-
-                                        <div class="flex items-center gap-2">
-
-
-
-                                            <span class="font-bold text-slate-900 font-mono text-xs sm:text-sm">{{ "{:,.0f}".format(s.don_gia or 0) }} đ</span>
-
-
-
-                                            
-
-
-
-                                        </div>
-
-
-
-                                    </div>
-
-
-
-                                </div>
-
-
-
-                            </label>
-
-
-
-                            {% endfor %}
-
-
-
-                        </div>
-
-
-
-                    </div>
-
-
-
-                    {% endif %}
 
 
 
@@ -2149,27 +1941,8 @@
 
 
 
-            </div>
-
-
-
-
-
-
-
-                <!-- KHỐI XEM KẾT QUẢ CẬN LÂM SÀNG VÀ HÌNH ẢNH (BƯỚC 3 TRƯỚC ĐÂY) -->
-
-
-
+                <!-- Khối xem kết quả cận lâm sàng và hình ảnh trả về từ KTV -->
                 <div id="tab-view-cls" class="pt-4 border-t border-slate-100 space-y-4 text-xs">
-
-
-
-                    <!-- NỘI DUNG BƯỚC 3: KẾT QUẢ CẬN LÂM SÀNG VÀ HÌNH ẢNH -->
-
-
-
-            <div id="tab-view-cls" class="space-y-4 hidden text-xs">
 
 
 
@@ -2358,42 +2131,6 @@
 
 
 
-
-
-
-                <!-- Điều hướng cuối Bước 3 (Chuyển bước) -->
-
-
-
-                <div class="pt-4 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2 text-xs">
-
-
-
-                    <button type="button" onclick="switchEmrStep(2)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1.5 cursor-pointer">
-
-
-
-                        <i class="fa-solid fa-chevron-left"></i> Lùi Về Bước 2 (Chỉ Định CLS)
-
-
-
-                    </button>
-
-
-
-                    <button type="button" onclick="advanceEmrStep(3, 4)" class="px-5 py-2.5 rounded-xl bg-medical-600 hover:bg-medical-700 text-white font-bold shadow-md shadow-medical-600/20 flex items-center gap-1.5 cursor-pointer">
-
-
-
-                        <span>Hoàn Thành Xem Kết Quả và Sang Bước 4</span> <i class="fa-solid fa-chevron-right"></i>
-
-
-
-                    </button>
-
-
-
-                </div>
 
 
 
@@ -3481,17 +3218,15 @@
 
 
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
 
-
+                        <button type="button" onclick="openReferralBookingModal()" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer" title="Tạo lịch hẹn khám mới ở chuyên khoa khác (+30p ca kế tiếp)">
+                            <i class="fa-solid fa-calendar-plus"></i> Chuyển Khoa / Đặt Lịch Mới (+30p)
+                        </button>
 
                         <button type="button" onclick="window.print()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs flex items-center gap-1.5">
 
-
-
                             <i class="fa-solid fa-print"></i> In Phiếu Khám
-
-
 
                         </button>
 
@@ -5403,7 +5138,7 @@
 
     
         // Tự động đồng bộ dịch vụ theo chuyên khoa của bệnh nhân và mở Tab 1
-        const targetDept = p.chuyen_khoa_id || currentDoctorActiveDept || 1;
+        const targetDept = p.chuyen_khoa_id || currentDoctorActiveDept || '';
         if (typeof filterDoctorServicesByDept === 'function') {
             filterDoctorServicesByDept(targetDept);
         }
@@ -5533,7 +5268,7 @@
             setQueueFilter('today');
         }
         if (typeof filterDoctorServicesByDept === 'function') {
-            filterDoctorServicesByDept('{{ current_doctor_dept_id or 1 }}');
+            filterDoctorServicesByDept('{{ current_doctor_dept_id or "" }}');
         }
         if (typeof switchEmrStep === 'function') {
             switchEmrStep(1);
@@ -5880,19 +5615,19 @@
     }
 
     // Lọc dịch vụ: Chỉ hiện Chuyên khoa của ca khám/bác sĩ và Khoa Cận Lâm Sàng và CĐHA (Khoa 8)
-    let currentDoctorActiveDept = '{{ current_doctor_dept_id or 1 }}';
+    let currentDoctorActiveDept = '{{ current_doctor_dept_id or "" }}';
 
     function filterDoctorServicesByDept(deptId) {
-        if (deptId) {
-            currentDoctorActiveDept = String(deptId);
+        if (deptId !== undefined && deptId !== null) {
+            currentDoctorActiveDept = String(deptId || '');
         }
-        const activeDept = String(currentDoctorActiveDept || '1');
+        const activeDept = String(currentDoctorActiveDept || '');
         const CLS_DEPT_ID = '8'; // Khoa Cận Lâm Sàng và CĐHA dùng chung
 
-        // 1. Lọc các thẻ card chuyên khoa
+        // 1. Lọc các thẻ card chuyên khoa (nếu ADMIN chưa chọn khoa cụ thể -> hiện tất cả)
         document.querySelectorAll('.dept-service-card').forEach(card => {
             const cardDeptId = String(card.getAttribute('data-dept-id') || '');
-            if (cardDeptId === activeDept || cardDeptId === CLS_DEPT_ID) {
+            if (!activeDept || cardDeptId === activeDept || cardDeptId === CLS_DEPT_ID) {
                 card.dataset.allowedByDoctor = '1';
                 card.style.display = 'block';
             } else {
@@ -5904,7 +5639,7 @@
         // 2. Lọc các nút bấm bộ lọc chuyên khoa ở thanh công cụ
         document.querySelectorAll('#cls-dept-filters .cls-dept-btn').forEach(btn => {
             const btnDept = String(btn.getAttribute('data-dept') || '');
-            if (btnDept === 'all' || btnDept === activeDept || btnDept === CLS_DEPT_ID) {
+            if (!activeDept || btnDept === 'all' || btnDept === activeDept || btnDept === CLS_DEPT_ID) {
                 btn.style.display = 'inline-block';
             } else {
                 btn.style.display = 'none';
@@ -6749,63 +6484,7 @@ Xác nhận lưu chỉ định?`;
 
 
 
-    function switchEmrTab(tabId) {
 
-
-
-        ['tab-kham', 'tab-cls', 'tab-thuoc', 'tab-view-cls'].forEach(id => {
-
-
-
-            const el = document.getElementById(id);
-
-
-
-            if (el) el.classList.add('hidden');
-
-
-
-        });
-
-
-
-        ['btn-tab-kham', 'btn-tab-cls', 'btn-tab-thuoc', 'btn-tab-view-cls'].forEach(id => {
-
-
-
-            const btn = document.getElementById(id);
-
-
-
-            if (btn) btn.className = "px-4 py-2 rounded-xl text-slate-500 hover:text-slate-800 transition-all";
-
-
-
-        });
-
-
-
-
-
-
-
-        const target = document.getElementById(tabId);
-
-
-
-        if (target) target.classList.remove('hidden');
-
-
-
-        const activeBtn = document.getElementById(`btn-${tabId}`);
-
-
-
-        if (activeBtn) activeBtn.className = "px-4 py-2 rounded-xl bg-medical-50 text-medical-700 font-bold transition-all";
-
-
-
-    }
 
 
 
@@ -9648,7 +9327,276 @@ Xác nhận lưu chỉ định?`;
 
 </div>
 
+<!-- Modal Tạo Lịch Hẹn Khám Mới / Chuyển Chuyên Khoa (+30p Ca Kế Tiếp) -->
+<div id="modal-referral-booking" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto text-xs">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-calendar-plus text-indigo-600"></i> Tạo Lịch Hẹn Mới / Chuyển Chuyên Khoa
+            </h3>
+            <button type="button" onclick="closeReferralBookingModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer transition-colors">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
 
+        <div class="bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-100 flex items-center justify-between">
+            <div>
+                <span class="text-[10px] text-indigo-500 font-bold uppercase">Bệnh nhân được đặt lịch mới</span>
+                <div class="font-bold text-slate-900 text-sm" id="ref-patient-name">—</div>
+            </div>
+            <div class="text-right">
+                <span class="text-[10px] text-slate-400 block">Giờ khám ca hiện tại</span>
+                <span class="font-mono font-bold text-indigo-700" id="ref-current-time">--:--</span>
+            </div>
+        </div>
+
+        <form id="referral-booking-form" onsubmit="submitReferralAppointment(event)" class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-700 block">Chuyên khoa cần khám <span class="text-rose-500">*</span></label>
+                    <select id="ref-dept-select" onchange="onReferralDeptOrDateChange()" required class="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-800">
+                        {% for d in all_departments %}
+                        {% if d.id != 8 %}
+                        <option value="{{ d.id }}">{{ d.ten_khoa }}</option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-700 block">Ngày hẹn khám <span class="text-rose-500">*</span></label>
+                    <input type="date" id="ref-date-input" onchange="onReferralDeptOrDateChange()" required class="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 font-mono">
+                </div>
+            </div>
+
+            <div class="space-y-1">
+                <label class="font-semibold text-slate-700 block">Gói dịch vụ khám tại khoa đích</label>
+                <select id="ref-service-select" class="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 font-medium text-slate-800">
+                    <option value="">-- Khám chuyên khoa tiêu chuẩn --</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-700 block">Khung giờ hẹn (Gợi ý ca kế +30p) <span class="text-rose-500">*</span></label>
+                    <select id="ref-time-select" required class="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 font-mono font-bold text-indigo-700">
+                        <option value="">Đang tìm giờ trống...</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-700 block">Bác sĩ tiếp nhận</label>
+                    <select id="ref-doctor-select" onchange="loadReferralSlotsOnly()" class="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 font-medium text-slate-800">
+                        <option value="">-- Để phòng khám tự phân công --</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="ref-slot-hint" class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium flex items-center gap-2">
+                <i class="fa-solid fa-clock text-emerald-600"></i>
+                <span id="ref-slot-hint-text">Đang kiểm tra lịch trống +30 phút...</span>
+            </div>
+
+            <div class="space-y-1">
+                <label class="font-semibold text-slate-700 block">Lý do chuyển khoa / Ghi chú lâm sàng</label>
+                <input type="text" id="ref-reason-input" placeholder="VD: Chuyển khám chuyên khoa theo yêu cầu bác sĩ..." class="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button type="button" onclick="closeReferralBookingModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">
+                    Hủy
+                </button>
+                <button type="submit" id="btn-submit-referral" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-md shadow-indigo-600/20 flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-calendar-check"></i> Xác Nhận Đặt Lịch Mới
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script type="application/json" id="emr-exam-services-json">
+    {{ (exam_services or []) | tojson | safe }}
+</script>
+<script>
+const allExamServicesForReferral = JSON.parse(document.getElementById('emr-exam-services-json')?.textContent || '[]');
+
+function getActiveEmrPatientContext() {
+    const pid = (typeof currentPatientId !== 'undefined' && currentPatientId) ? currentPatientId : (rawPatients[0]?.id || null);
+    const pObj = (typeof rawPatients !== 'undefined') ? rawPatients.find(x => String(x.id) === String(pid)) : null;
+    return { pid, pObj };
+}
+
+function openReferralBookingModal() {
+    const { pid, pObj } = getActiveEmrPatientContext();
+    if (!pid || !pObj) {
+        alert('Vui lòng chọn bệnh nhân đang khám trước khi đặt lịch mới!');
+        return;
+    }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    const baseTime = (pObj.is_today && pObj.appointment_time) ? pObj.appointment_time : nowTime;
+
+    document.getElementById('ref-patient-name').innerText = `${pObj.ho_ten || 'Bệnh nhân'} (${pObj.ma_benh_nhan || ''})`;
+    document.getElementById('ref-current-time').innerText = baseTime;
+    document.getElementById('ref-date-input').value = todayIso;
+    document.getElementById('ref-date-input').min = todayIso;
+    document.getElementById('ref-reason-input').value = 'Bác sĩ chỉ định khám thêm chuyên khoa';
+
+    // Mặc định chọn chuyên khoa khác khoa hiện tại nếu có
+    const deptSelect = document.getElementById('ref-dept-select');
+    if (deptSelect && deptSelect.options.length > 0) {
+        const curDept = String(pObj.chuyen_khoa_id || '');
+        const otherOpt = Array.from(deptSelect.options).find(o => o.value !== curDept);
+        if (otherOpt) deptSelect.value = otherOpt.value;
+    }
+
+    document.getElementById('modal-referral-booking').classList.remove('hidden');
+    onReferralDeptOrDateChange();
+}
+
+function closeReferralBookingModal() {
+    document.getElementById('modal-referral-booking').classList.add('hidden');
+}
+
+function populateReferralServices(deptId) {
+    const srvSelect = document.getElementById('ref-service-select');
+    if (!srvSelect) return;
+    const filtered = allExamServicesForReferral.filter(s => String(s.chuyen_khoa_id) === String(deptId));
+    let html = '<option value="">-- Khám chuyên khoa tiêu chuẩn --</option>';
+    filtered.forEach(s => {
+        const priceStr = Number(s.don_gia || 0).toLocaleString('vi-VN');
+        html += `<option value="${s.id}">${s.ten_dich_vu} (${priceStr} đ)</option>`;
+    });
+    srvSelect.innerHTML = html;
+}
+
+function onReferralDeptOrDateChange() {
+    const deptId = document.getElementById('ref-dept-select')?.value;
+    populateReferralServices(deptId);
+    const docSelect = document.getElementById('ref-doctor-select');
+    if (docSelect) docSelect.value = '';
+    fetchReferralSlots(true);
+}
+
+function loadReferralSlotsOnly() {
+    fetchReferralSlots(false);
+}
+
+async function fetchReferralSlots(updateDoctors) {
+    const { pid } = getActiveEmrPatientContext();
+    const deptId = document.getElementById('ref-dept-select')?.value;
+    const dateVal = document.getElementById('ref-date-input')?.value;
+    const doctorId = document.getElementById('ref-doctor-select')?.value || '';
+    const baseTime = document.getElementById('ref-current-time')?.innerText || '';
+    const timeSelect = document.getElementById('ref-time-select');
+    const hintBox = document.getElementById('ref-slot-hint');
+    const hintText = document.getElementById('ref-slot-hint-text');
+
+    if (!deptId || !dateVal) return;
+    timeSelect.innerHTML = '<option value="">Đang kiểm tra lịch trống...</option>';
+
+    try {
+        const qs = new URLSearchParams({
+            chuyen_khoa_id: deptId,
+            ngay_hen: dateVal,
+            current_time: baseTime,
+            patient_id: pid || '',
+            doctor_id: doctorId
+        });
+        const res = await fetch('/api/emr/suggest-next-slot?' + qs.toString());
+        const data = await res.json();
+        if (!data.success) {
+            timeSelect.innerHTML = '<option value="">Không tải được khung giờ</option>';
+            return;
+        }
+
+        if (updateDoctors) {
+            const docSelect = document.getElementById('ref-doctor-select');
+            let dHtml = '<option value="">-- Để phòng khám tự phân công --</option>';
+            (data.doctors || []).forEach(d => {
+                const label = `${d.hoc_vi ? d.hoc_vi + ' ' : 'BS. '}${d.ho_ten}${d.ten_phong ? ' - ' + d.ten_phong : ''}`;
+                dHtml += `<option value="${d.id}">${label}</option>`;
+            });
+            docSelect.innerHTML = dHtml;
+        }
+
+        const slots = data.available_slots || [];
+        if (slots.length === 0) {
+            timeSelect.innerHTML = '<option value="">Đã kín lịch ngày này</option>';
+            hintBox.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-medium flex items-center gap-2';
+            hintText.innerText = data.reason || 'Không còn ca trống trong ngày.';
+            return;
+        }
+
+        let sHtml = '';
+        slots.forEach(sl => {
+            const caLabel = sl.ca_lam === 1 ? 'Sáng' : (sl.ca_lam === 2 ? 'Chiều' : 'Tối');
+            const tag = (sl.time === data.suggested_time && data.is_next_30m) ? ' ★ Ca kế (+30p)' : (sl.time === data.suggested_time ? ' ★ Gợi ý gần nhất' : '');
+            sHtml += `<option value="${sl.time}" ${sl.time === data.suggested_time ? 'selected' : ''}>${sl.time} (${caLabel})${tag}</option>`;
+        });
+        timeSelect.innerHTML = sHtml;
+
+        if (data.is_next_30m) {
+            hintBox.className = 'p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium flex items-center gap-2';
+        } else {
+            hintBox.className = 'p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium flex items-center gap-2';
+        }
+        hintText.innerText = data.reason;
+    } catch (err) {
+        timeSelect.innerHTML = '<option value="">Lỗi kết nối máy chủ</option>';
+    }
+}
+
+async function submitReferralAppointment(e) {
+    e.preventDefault();
+    const { pid } = getActiveEmrPatientContext();
+    const deptId = document.getElementById('ref-dept-select')?.value;
+    const dateVal = document.getElementById('ref-date-input')?.value;
+    const timeVal = document.getElementById('ref-time-select')?.value;
+    const doctorId = document.getElementById('ref-doctor-select')?.value;
+    const srvId = document.getElementById('ref-service-select')?.value;
+    const reason = document.getElementById('ref-reason-input')?.value || 'Đặt lịch hẹn chuyên khoa mới từ phòng khám';
+
+    if (!pid || !deptId || !dateVal || !timeVal) {
+        alert('Vui lòng chọn đầy đủ chuyên khoa, ngày khám và khung giờ trống!');
+        return;
+    }
+
+    const btn = document.getElementById('btn-submit-referral');
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/appointment/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                patient_id: Number(pid),
+                chuyen_khoa_id: Number(deptId),
+                doctor_id: doctorId ? Number(doctorId) : null,
+                exam_service_id: srvId ? Number(srvId) : null,
+                ngay_kham: dateVal,
+                gio_kham: timeVal,
+                ly_do_kham: reason,
+                walk_in: true,
+                allow_current_shift: true,
+                initial_status: 'Đã duyệt'
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            closeReferralBookingModal();
+            if (typeof showToast === 'function') {
+                showToast(`Đã đặt lịch hẹn mới #${data.ma_lich_hen} lúc ${timeVal} ngày ${dateVal} thành công!`, 'success');
+            } else {
+                alert(`Đã đặt lịch hẹn mới #${data.ma_lich_hen} thành công!`);
+            }
+        } else {
+            alert('Không thể đặt lịch: ' + (data.message || 'Vui lòng thử khung giờ khác'));
+        }
+    } catch (err) {
+        alert('Lỗi kết nối: ' + err.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+</script>
 
 {% endblock %}
 

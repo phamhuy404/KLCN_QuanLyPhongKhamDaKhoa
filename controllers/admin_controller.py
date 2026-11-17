@@ -4,7 +4,7 @@ from flask import Blueprint, render_template, request, abort, jsonify, redirect,
 
 from core.security import (login_required, roles_required, require_patient_access, visible_patients,
 
-                           filter_patient_records)
+                           filter_patient_records, filter_department_records, filter_lab_orders_for_user)
 
 from models.patient_model import PatientModel
 
@@ -130,7 +130,7 @@ def dashboard():
 
 @admin_bp.route('/patients')
 
-
+@roles_required('ADMIN', 'BACSI', 'LETAN')
 
 def patients():
 
@@ -204,7 +204,7 @@ def patient_details_default():
 
 @admin_bp.route('/appointments')
 
-
+@roles_required('ADMIN', 'BACSI', 'LETAN')
 
 def appointments():
 
@@ -212,15 +212,31 @@ def appointments():
 
     curr_user = session.get('user', {})
 
-    appointments_list = filter_patient_records(AppointmentModel.get_all())
+    user_role = curr_user.get('vai_tro')
+
+    dept_id = curr_user.get('chuyen_khoa_id') if user_role == 'BACSI' else None
+
+    if user_role == 'BACSI' and dept_id:
+
+        appointments_list = AppointmentModel.get_all(chuyen_khoa_id=dept_id)
+
+        doctors = UserModel.get_all_doctors(chuyen_khoa_id=dept_id)
+
+        departments = [d for d in ClinicModel.get_all_departments() if d.get('id') == dept_id]
+
+        exam_services = [s for s in ClinicModel.get_exam_services(active_only=True) if s.get('chuyen_khoa_id') == dept_id]
+
+    else:
+
+        appointments_list = filter_patient_records(AppointmentModel.get_all())
+
+        doctors = UserModel.get_all_doctors()
+
+        departments = ClinicModel.get_all_departments()
+
+        exam_services = ClinicModel.get_exam_services(active_only=True)
 
     patients_list = visible_patients()
-
-    doctors = UserModel.get_all_doctors()
-
-    departments = ClinicModel.get_all_departments()
-
-    exam_services = ClinicModel.get_exam_services(active_only=True)
 
     return render_template('admin/appointments.html', active_page='admin_appointments', appointments=appointments_list, patients=patients_list, doctors=doctors, departments=departments, exam_services=exam_services)
 
@@ -283,8 +299,8 @@ def emr():
     curr_user = session.get('user', {})
     user_role = curr_user.get('vai_tro')
     doc_id = curr_user.get('bac_si_id')
-    current_doctor_dept_id = curr_user.get('chuyen_khoa_id')
-    if not current_doctor_dept_id and doc_id:
+    current_doctor_dept_id = curr_user.get('chuyen_khoa_id') if user_role == 'BACSI' else None
+    if user_role == 'BACSI' and not current_doctor_dept_id and doc_id:
         from core.database import get_db
         conn_d = get_db()
         cur_d = conn_d.cursor()
@@ -293,8 +309,6 @@ def emr():
         if row_d and row_d['chuyen_khoa_id']:
             current_doctor_dept_id = row_d['chuyen_khoa_id']
         conn_d.close()
-    if not current_doctor_dept_id:
-        current_doctor_dept_id = 1
 
     all_patients = visible_patients(include_history=True)
     # Bác sĩ chỉ xem bệnh nhân thuộc phụ trách (có lịch hẹn hoặc từng khám)
@@ -325,7 +339,10 @@ def emr():
     else:
         patients_list = all_patients
 
-    all_appts = filter_patient_records(AppointmentModel.get_all())
+    if user_role == 'BACSI' and current_doctor_dept_id:
+        all_appts = AppointmentModel.get_all(chuyen_khoa_id=current_doctor_dept_id)
+    else:
+        all_appts = filter_patient_records(AppointmentModel.get_all())
     from datetime import datetime
     today_iso = datetime.now().strftime('%Y-%m-%d')
     patient_appts = {}
@@ -367,8 +384,26 @@ def emr():
             p['chuyen_khoa_id'] = current_doctor_dept_id
 
     medicines = PharmacyModel.get_all_medicines()
-    services = ClinicModel.get_all_services(active_only=True)
-    departments = ClinicModel.get_all_departments(active_only=True)
+    all_services = ClinicModel.get_all_services(active_only=True)
+    all_departments = ClinicModel.get_all_departments(active_only=True)
+
+    # Trong phien kham EMR chi cho phep chi dinh ky thuat CLS va thu thuat phat sinh cua khoa hien tai + Khoa CLS (8),
+    # khong hien cac goi kham ban dau ('Kham benh', 'Kham chuyen khoa') hay ky thuat cua khoa khac.
+    exam_types = {'Khám bệnh', 'Khám chuyên khoa'}
+    exam_services = [s for s in all_services if s.get('loai_dich_vu') in exam_types]
+    if user_role == 'BACSI' and current_doctor_dept_id:
+        allowed_depts = {int(current_doctor_dept_id), 8}
+        services = [
+            s for s in all_services
+            if s.get('loai_dich_vu') not in exam_types
+            and s.get('chuyen_khoa_id') in allowed_depts
+        ]
+    else:
+        services = [s for s in all_services if s.get('loai_dich_vu') not in exam_types]
+
+    svc_dept_ids = {s.get('chuyen_khoa_id') for s in services if s.get('chuyen_khoa_id')}
+    departments = [d for d in all_departments if d.get('id') in svc_dept_ids]
+
     doctors = UserModel.get_all_doctors()
     from core.catalog import get_all_catalogs
     from core.database import get_db
@@ -376,7 +411,7 @@ def emr():
     conn_ktv = get_db()
     cur_ktv = conn_ktv.cursor()
     cur_ktv.execute('''
-        SELECT nv.id, nv.ho_ten, nv.chuyen_mon, nv.phong_kham_id, pk.ten_phong, pk.ma_phong
+        SELECT nv.id, nv.ho_ten, nv.chuyen_mon, nv.chuyen_khoa_id, nv.phong_kham_id, pk.ten_phong, pk.ma_phong
         FROM nhan_vien nv
         JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
         LEFT JOIN phong_kham pk ON nv.phong_kham_id = pk.id
@@ -385,7 +420,22 @@ def emr():
     ''')
     ktv_list = [dict(r) for r in cur_ktv.fetchall()]
     conn_ktv.close()
-    return render_template('admin/emr.html', active_page='admin_emr', patients=patients_list, medicines=medicines, services=services, departments=departments, doctors=doctors, catalogs=catalogs, ktv_list=ktv_list, emr_appointments=all_appts, emr_rooms=ClinicModel.get_all_rooms(active_only=True), current_doctor_dept_id=current_doctor_dept_id)
+    return render_template(
+        'admin/emr.html',
+        active_page='admin_emr',
+        patients=patients_list,
+        medicines=medicines,
+        services=services,
+        departments=departments,
+        all_departments=all_departments,
+        exam_services=exam_services,
+        doctors=doctors,
+        catalogs=catalogs,
+        ktv_list=ktv_list,
+        emr_appointments=all_appts,
+        emr_rooms=ClinicModel.get_all_rooms(active_only=True),
+        current_doctor_dept_id=current_doctor_dept_id
+    )
 
 
 
@@ -397,13 +447,17 @@ def lab():
 
     """Phân hệ kỹ thuật viên: Thực hiện xét nghiệm và chẩn đoán hình ảnh."""
 
+    curr_user = session.get('user', {})
+
     patients_list = visible_patients()
 
     services = ClinicModel.get_all_services(active_only=True)
 
     departments = ClinicModel.get_all_departments(active_only=True)
 
-    lab_orders = filter_patient_records(MedicalRecordModel.get_all_lab_orders(), key='patient_id')
+    raw_orders = MedicalRecordModel.get_all_lab_orders()
+
+    lab_orders = filter_lab_orders_for_user(raw_orders, curr_user)
 
     stats = {
 
@@ -417,7 +471,7 @@ def lab():
 
     }
 
-    return render_template('admin/lab.html', active_page='admin_lab', patients=patients_list, services=services, lab_orders=lab_orders, stats=stats)
+    return render_template('admin/lab.html', active_page='admin_lab', patients=patients_list, services=services, departments=departments, lab_orders=lab_orders, stats=stats)
 
 
 
@@ -521,7 +575,7 @@ def catalogs():
 
 @admin_bp.route('/staff')
 
-@roles_required('ADMIN', 'BACSI', 'DUOCSI', 'KTV')
+@roles_required('ADMIN', 'BACSI', 'LETAN', 'DUOCSI', 'KTV')
 
 def staff():
 
@@ -655,7 +709,7 @@ def staff():
 
         if r:
 
-            doc_id = r[0]
+            doc_id = r['id']
 
             curr_user['bac_si_id'] = doc_id
 
@@ -1467,7 +1521,7 @@ def doctor_update_profile(doctor_id):
 
     user_doctor_id = curr_user.get('bac_si_id')
 
-    if user_role == 'BACSI' and (not user_doctor_id or int(user_doctor_id) != int(doctor_id)):
+    if user_role != 'ADMIN' and (user_role != 'BACSI' or not user_doctor_id or int(user_doctor_id) != int(doctor_id)):
 
         abort(403)
 
@@ -1511,7 +1565,7 @@ def doctor_update_avatar(doctor_id):
 
     user_doctor_id = curr_user.get('bac_si_id')
 
-    if user_role == 'BACSI' and (not user_doctor_id or int(user_doctor_id) != int(doctor_id)):
+    if user_role != 'ADMIN' and (user_role != 'BACSI' or not user_doctor_id or int(user_doctor_id) != int(doctor_id)):
 
         abort(403)
 

@@ -155,6 +155,8 @@ def create_app(test_config=None):
         'doctor_create': 'admin.create_doctor',
         'maintenance_patient': 'home.maintenance_patient',
         'maintenance_staff': 'home.maintenance_staff',
+        'privacy_policy': 'home.privacy_policy',
+        'chinh_sach_bao_mat': 'home.privacy_policy',
     }
 
 

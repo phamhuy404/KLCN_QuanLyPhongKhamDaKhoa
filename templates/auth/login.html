@@ -85,7 +85,9 @@
             <div class="pt-8 border-t border-white/15 space-y-3">
                 <div class="flex items-center gap-3 text-xs text-medical-100">
                     <i class="fa-solid fa-shield-halved text-medical-200 text-base"></i>
-                    <span>Bảo mật tuyệt đối hồ sơ bệnh án theo tiêu chuẩn Bộ Y Tế</span>
+                    <a href="{{ url_for('privacy_policy') }}" target="_blank" class="hover:text-white hover:underline transition-colors" title="Xem chính sách bảo mật y tế">
+                        Bảo mật tuyệt đối hồ sơ bệnh án theo tiêu chuẩn Bộ Y Tế
+                    </a>
                 </div>
                 <div class="flex items-center gap-3 text-xs text-medical-100">
                     <i class="fa-solid fa-bolt text-medical-200 text-base"></i>
@@ -184,6 +186,16 @@
             <div class="mt-6 text-center text-sm text-slate-500 anim-fade-up anim-delay-5">
                 Chưa có tài khoản khám bệnh? 
                 <a href="{{ url_for('register') }}" class="font-semibold text-medical-600 hover:underline">Đăng ký ngay</a>
+            </div>
+
+            <!-- Liên kết quay về trang chủ và chính sách bảo mật -->
+            <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs text-slate-400 anim-fade-up anim-delay-5">
+                <a href="{{ url_for('home') }}" class="hover:text-medical-600 transition-colors flex items-center gap-1.5" title="Quay lại trang chủ">
+                    <i class="fa-solid fa-arrow-left text-[10px]"></i> Trang chủ
+                </a>
+                <a href="{{ url_for('privacy_policy') }}" target="_blank" class="hover:text-medical-600 hover:underline transition-colors flex items-center gap-1 text-[11px]" title="Xem chính sách bảo mật và quyền riêng tư y tế">
+                    <i class="fa-solid fa-shield-halved text-[10px] text-medical-500"></i> Chính sách bảo mật y tế
+                </a>
             </div>
         </div>
 

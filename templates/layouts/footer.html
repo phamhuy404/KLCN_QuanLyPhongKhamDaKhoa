@@ -167,7 +167,7 @@
                 <span>•</span>
                 <a href="mailto:contact@huit.edu.vn" class="hover:underline">contact@huit.edu.vn</a>
                 <span>•</span>
-                <span>Chính sách bảo mật y tế</span>
+                <a href="{{ url_for('privacy_policy') }}" class="hover:text-medical-600 hover:underline transition-colors">Chính sách bảo mật y tế</a>
             </div>
         </div>
     </div>
@@ -232,7 +232,7 @@
                 {% if session.get('user') and session.get('user').get('patient_id') %}
                 * Phản hồi được đồng bộ trực tiếp vào hồ sơ bệnh nhân của bạn để phòng khám tiếp nhận và trả lời.
                 {% else %}
-                * Thư góp ý được chuyển trực tiếp tới Hòm thư Chăm sóc khách hàng & Ban Giám đốc phòng khám.
+                * Thư góp ý được chuyển trực tiếp tới Hòm thư Chăm sóc khách hàng và Ban Giám đốc phòng khám.
                 {% endif %}
             </p>
 

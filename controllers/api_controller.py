@@ -4373,3 +4373,150 @@ def kiosk_live_queue_api():
 
     return jsonify({'success': True, 'data': room_map})
 
+
+@api_bp.route('/emr/suggest-next-slot', methods=['GET'])
+@roles_required('ADMIN', 'BACSI', 'LETAN')
+def emr_suggest_next_slot():
+    """Gợi ý khung giờ trống kế tiếp (+30 phút sau ca khám hiện tại) để tạo lịch hẹn chuyển khoa."""
+    from datetime import datetime, timedelta
+    dept_id = request.args.get('chuyen_khoa_id', type=int)
+    ngay_hen = (request.args.get('ngay_hen') or datetime.now().strftime('%Y-%m-%d')).strip()
+    current_time_str = (request.args.get('current_time') or '').strip()
+    doctor_id = request.args.get('doctor_id', type=int)
+    patient_id = request.args.get('patient_id', type=int)
+
+    if not dept_id:
+        return jsonify({'success': False, 'message': 'Thiếu mã chuyên khoa đích!'}), 400
+
+    now = datetime.now()
+    today_iso = now.strftime('%Y-%m-%d')
+
+    # Mốc thời gian hiện tại của ca khám để tính +30 phút
+    base_dt = now
+    if current_time_str:
+        try:
+            hh, mm = map(int, current_time_str[:5].split(':'))
+            base_dt = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        except Exception:
+            base_dt = now
+    if ngay_hen == today_iso and base_dt < now:
+        base_dt = now
+
+    target_30m = (base_dt + timedelta(minutes=30)).strftime('%H:%M')
+
+    # Danh sách các khung giờ chuẩn của 3 ca làm việc (mỗi slot cách nhau 30 phút)
+    standard_slots = [
+        ('07:00', 1), ('07:30', 1), ('08:00', 1), ('08:30', 1),
+        ('09:00', 1), ('09:30', 1), ('10:00', 1), ('10:30', 1), ('11:00', 1),
+        ('13:30', 2), ('14:00', 2), ('14:30', 2), ('15:00', 2),
+        ('15:30', 2), ('16:00', 2), ('16:30', 2),
+        ('17:30', 3), ('18:00', 3), ('18:30', 3), ('19:00', 3), ('19:30', 3), ('20:00', 3)
+    ]
+
+    conn = get_db()
+    cursor = conn.cursor()
+
+    # Lấy ca trực đã duyệt trong ngày của chuyên khoa đích
+    cursor.execute('''
+        SELECT llv.bac_si_id, llv.ca_lam, llv.so_luong_kham_toi_da, llv.so_luong_da_dang_ky,
+               nv.ho_ten AS ten_bac_si, bs.hoc_vi, pk.ten_phong
+        FROM lich_lam_viec llv
+        JOIN bac_si bs ON llv.bac_si_id = bs.id
+        JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+        LEFT JOIN phong_kham pk ON llv.phong_kham_id = pk.id
+        WHERE bs.chuyen_khoa_id = ?
+          AND llv.ngay_lam = ?
+          AND llv.trang_thai_duyet = 'DA_DUYET'
+          AND (llv.trang_thai = 1 OR llv.trang_thai IS NULL)
+    ''', (dept_id, ngay_hen))
+    shifts = [dict(r) for r in cursor.fetchall()]
+
+    # Lấy danh sách bác sĩ thuộc chuyên khoa đó (dùng cho dropdown)
+    cursor.execute('''
+        SELECT bs.id, nv.ho_ten, bs.hoc_vi, pk.ten_phong
+        FROM bac_si bs
+        JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+        LEFT JOIN phong_kham pk ON bs.phong_kham_chinh_id = pk.id
+        WHERE bs.chuyen_khoa_id = ? AND nv.trang_thai = 1
+        ORDER BY bs.id ASC
+    ''', (dept_id,))
+    dept_doctors = [dict(r) for r in cursor.fetchall()]
+
+    # Lấy các lịch hẹn đã đặt trong ngày của khoa này hoặc của chính bệnh nhân này
+    cursor.execute('''
+        SELECT gio_hen, bac_si_id, benh_nhan_id
+        FROM lich_hen
+        WHERE ngay_hen = ?
+          AND trang_thai NOT IN (N'Đã hủy', N'Hủy', 'cancelled')
+          AND (chuyen_khoa_id = ? OR (? IS NOT NULL AND benh_nhan_id = ?))
+    ''', (ngay_hen, dept_id, patient_id, patient_id))
+    booked = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    booked_by_doc_time = {(b['bac_si_id'], str(b['gio_hen'] or '')[:5]) for b in booked if b.get('bac_si_id')}
+    patient_booked_times = {str(b['gio_hen'] or '')[:5] for b in booked if patient_id and b.get('benh_nhan_id') == patient_id}
+
+    shift_docs_by_ca = {1: [], 2: [], 3: []}
+    for s in shifts:
+        if doctor_id and s['bac_si_id'] != doctor_id:
+            continue
+        if (s.get('so_luong_da_dang_ky') or 0) < (s.get('so_luong_kham_toi_da') or 20):
+            shift_docs_by_ca.setdefault(s['ca_lam'], []).append(s['bac_si_id'])
+
+    available_slots = []
+    min_time_allowed = target_30m if ngay_hen == today_iso else '07:00'
+
+    for slot_time, ca in standard_slots:
+        if ngay_hen == today_iso and slot_time < now.strftime('%H:%M'):
+            continue
+        if slot_time in patient_booked_times:
+            continue
+        # Kiểm tra có bác sĩ trực rảnh ở khung giờ này không (hoặc fallback nếu ngày không có ca trực riêng thì vẫn cho đặt phòng khám tự xếp)
+        docs_in_ca = shift_docs_by_ca.get(ca, [])
+        free_docs = [did for did in docs_in_ca if (did, slot_time) not in booked_by_doc_time]
+        if shifts:
+            if not free_docs:
+                continue
+        available_slots.append({
+            'time': slot_time,
+            'ca_lam': ca,
+            'free_doctor_ids': free_docs,
+            'is_after_30m': slot_time >= min_time_allowed
+        })
+
+    # Chọn khung giờ gợi ý đầu tiên >= +30 phút (hoặc slot trống sớm nhất nếu sau đó đã hết)
+    suggested_slot = next((sl for sl in available_slots if sl['time'] >= min_time_allowed), None)
+    is_next_30m = False
+    if suggested_slot:
+        # Coi là ca +30p nếu cách base_dt từ 25 đến 60 phút
+        try:
+            sh, sm = map(int, suggested_slot['time'].split(':'))
+            s_dt = base_dt.replace(hour=sh, minute=sm, second=0, microsecond=0)
+            diff_min = (s_dt - base_dt).total_seconds() / 60.0
+            is_next_30m = (20 <= diff_min <= 60)
+        except Exception:
+            is_next_30m = False
+    elif available_slots:
+        suggested_slot = available_slots[0]
+
+    suggested_time = suggested_slot['time'] if suggested_slot else ''
+    reason = ''
+    if suggested_time:
+        if is_next_30m:
+            reason = f"Ca kế tiếp lúc {suggested_time} (sau 30 phút) đang trống và sẵn sàng tiếp nhận."
+        else:
+            reason = f"Khung giờ trống gần nhất khả dụng là {suggested_time}."
+    else:
+        reason = f"Ngày {ngay_hen} đã hết khung giờ trống cho chuyên khoa này. Vui lòng chọn ngày tiếp theo."
+
+    return jsonify({
+        'success': True,
+        'ngay_hen': ngay_hen,
+        'suggested_time': suggested_time,
+        'is_next_30m': is_next_30m,
+        'reason': reason,
+        'available_slots': available_slots,
+        'doctors': dept_doctors
+    })
+
+

@@ -191,6 +191,7 @@ class MedicalRecordModel:
                 COALESCE(nv.ho_ten, N'Bác sĩ trực') AS bac_si,
 
                 dv.id AS dich_vu_id, dv.ten_dich_vu AS dich_vu, dv.loai_dich_vu AS loai, dv.don_gia,
+                dv.chuyen_khoa_id AS dich_vu_chuyen_khoa_id, bs.chuyen_khoa_id AS bac_si_chuyen_khoa_id,
 
                 ct.id AS chi_tiet_id, ct.ket_qua, ct.file_ket_qua, ct.ktv_thuc_hien, ct.thoi_gian_thuc_hien,
 

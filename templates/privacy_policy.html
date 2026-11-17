@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chính Sách Bảo Mật và Quyền Riêng Tư Y Tế - Bệnh viện Đa khoa Quốc tế H2T Healthcare</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- FontAwesome cho Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Dark Mode Init Script -->
+    <script>
+        try {
+            const t = localStorage.getItem('h2t_theme') || localStorage.getItem('theme');
+            if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        } catch(e) {}
+    </script>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        medical: {
+                            50: '#eefcf6',
+                            100: '#d4f8e8', 200: '#a7f3d0', 300: '#6ee7b7', 400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46', 900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+    <style>
+        html { scroll-behavior: smooth; }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans antialiased text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top utility bar -->
+    <div class="bg-gradient-to-r from-medical-700 to-teal-800 text-white text-xs py-2 px-4 sm:px-8 border-b border-white/10">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-6">
+                <span class="flex items-center gap-1.5 text-medical-100">
+                    <i class="fa-solid fa-phone-volume text-amber-300"></i> Cấp cứu 24/7: <a href="tel:19xxxxxxxx" class="font-bold text-white hover:underline">19XX XXXX</a>
+                </span>
+                <span class="hidden md:flex items-center gap-1.5 text-medical-100">
+                    <i class="fa-solid fa-location-dot text-medical-300"></i> 140 Lê Trọng Tấn, Phường Tây Thạnh, Quận Tân Phú, TP.HCM
+                </span>
+            </div>
+            <div class="flex items-center gap-4 text-medical-100">
+                <a href="{{ url_for('home.doctors') }}" class="hover:text-white transition-colors">Tìm bác sĩ</a>
+                <span>•</span>
+                <a href="{{ url_for('home.pricing') }}" class="hover:text-white transition-colors">Bảng giá viện phí</a>
+                <span>•</span>
+                <a href="mailto:contact@huit.edu.vn" class="hover:text-white transition-colors">Chăm sóc khách hàng</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+            <!-- Brand Logo -->
+            <a href="{{ url_for('home') }}" class="flex items-center gap-3 shrink-0" title="Về trang chủ">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-medical-600 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-medical-500/25">
+                    <i class="fa-solid fa-heart-pulse text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-slate-900 text-xl tracking-tight leading-tight">H2T Healthcare<span class="text-medical-500">+</span></h1>
+                    <span class="text-[11px] text-slate-400 font-medium block">Bệnh viện Đa khoa Quốc tế HUIT</span>
+                </div>
+            </a>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-3">
+                <a href="{{ url_for('home') }}" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Trang chủ</span>
+                </a>
+                <a href="{{ url_for('booking') }}" 
+                   class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-medical-50 border border-medical-200 text-medical-700 hover:bg-medical-100 font-semibold text-xs shadow-sm transition-all">
+                    <i class="fa-solid fa-calendar-check text-medical-600"></i>
+                    <span>Đặt Lịch Khám</span>
+                </a>
+
+                {% if session.get('logged_in') %}
+                    {% set curr_user = session.get('user', {}) %}
+                    {% if curr_user.get('vai_tro') in ['ADMIN', 'LETAN', 'BACSI', 'DUOCSI', 'KTV'] %}
+                        <a href="{{ url_for('admin_dashboard') }}" 
+                           class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all flex items-center gap-2">
+                            <i class="fa-solid fa-user-doctor text-medical-400"></i>
+                            <span>{{ curr_user.get('ho_ten', 'Cổng Quản Trị') }}</span>
+                        </a>
+                    {% else %}
+                        <a href="{{ url_for('patient_dashboard') }}" 
+                           class="px-4 py-2.5 rounded-xl bg-medical-600 hover:bg-medical-700 text-white font-bold text-xs shadow-md shadow-medical-600/25 transition-all flex items-center gap-2">
+                            <i class="fa-solid fa-circle-user"></i>
+                            <span>{{ curr_user.get('ho_ten', 'Bệnh nhân') }}</span>
+                        </a>
+                    {% endif %}
+                {% else %}
+                    <a href="{{ url_for('login') }}" 
+                       class="px-4 py-2.5 rounded-xl bg-medical-600 hover:bg-medical-700 text-white font-bold text-xs shadow-md shadow-medical-600/25 transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                        <span>Đăng nhập</span>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-8 w-full space-y-8">
+        
+        <!-- Breadcrumb -->
+        <nav class="flex items-center gap-2 text-xs text-slate-500">
+            <a href="{{ url_for('home') }}" class="hover:text-medical-600 flex items-center gap-1.5">
+                <i class="fa-solid fa-house text-slate-400"></i> Trang chủ
+            </a>
+            <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+            <span class="text-slate-800 font-semibold">Chính sách bảo mật và quyền riêng tư y tế</span>
+        </nav>
+
+        <!-- Hero Banner -->
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 text-white p-8 md:p-12 shadow-xl border border-slate-700/50">
+            <div class="relative z-10 max-w-3xl space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-medical-500/20 border border-medical-400/30 text-medical-300 text-xs font-semibold">
+                    <i class="fa-solid fa-shield-halved text-medical-400"></i>
+                    <span>Tiêu Chuẩn An Toàn Thông Tin Y Tế Quốc Gia</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-snug">
+                    Chính Sách Bảo Mật và Quyền Riêng Tư Y Tế
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                    Hệ thống Bệnh viện Đa khoa Quốc tế H2T Healthcare cam kết bảo mật tuyệt đối dữ liệu bệnh án điện tử (EMR), thông tin sức khỏe cá nhân và giao dịch viện phí của người bệnh theo quy định của Luật Khám bệnh, chữa bệnh và Nghị định 13/2023/NĐ-CP.
+                </p>
+                <div class="flex flex-wrap items-center gap-3 pt-2 text-xs text-slate-300 font-medium">
+                    <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
+                        <i class="fa-regular fa-clock text-medical-400"></i> Cập nhật: Tháng 11/2026
+                    </span>
+                    <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
+                        <i class="fa-solid fa-lock text-medical-400"></i> Mã hóa TLS 1.3 và AES-256
+                    </span>
+                    <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10">
+                        <i class="fa-solid fa-file-medical text-medical-400"></i> Chuẩn EMR Thông tư 46/2018/TT-BYT
+                    </span>
+                </div>
+            </div>
+            <div class="absolute -right-12 -bottom-12 w-96 h-96 bg-medical-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute right-8 top-1/2 -translate-y-1/2 hidden lg:block opacity-15 text-slate-100 pointer-events-none">
+                <i class="fa-solid fa-shield-virus text-[240px]"></i>
+            </div>
+        </section>
+
+        <!-- Layout 2 cột: Mục lục và Nội dung chính -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Cột trái: Mục lục điều hướng nhanh (4 cols) -->
+            <div class="lg:col-span-4 sticky top-24 space-y-4">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+                    <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 pb-2 border-b border-slate-100">
+                        <i class="fa-solid fa-list-check text-medical-600"></i>
+                        <span>Mục lục chính sách</span>
+                    </h3>
+                    <nav class="space-y-1 text-xs">
+                        <a href="#pham-vi-thu-thap" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">1</span>
+                            <span>Phạm vi và Dữ liệu thu thập</span>
+                        </a>
+                        <a href="#muc-dich-xu-ly" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">2</span>
+                            <span>Mục đích sử dụng dữ liệu</span>
+                        </a>
+                        <a href="#bao-mat-benh-an" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">3</span>
+                            <span>Bảo mật Bệnh án Điện tử (EMR)</span>
+                        </a>
+                        <a href="#chinh-sach-ky-thuat" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">4</span>
+                            <span>Chính sách Kỹ thuật và Web</span>
+                        </a>
+                        <a href="#chia-se-thong-tin" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">5</span>
+                            <span>Chia sẻ và Chuyển giao thông tin</span>
+                        </a>
+                        <a href="#quyen-cua-benh-nhan" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">6</span>
+                            <span>Quyền lợi của người bệnh</span>
+                        </a>
+                        <a href="#luu-tru-va-sao-luu" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">7</span>
+                            <span>Lưu trữ và Sao lưu dữ liệu</span>
+                        </a>
+                        <a href="#lien-he-bao-mat" class="flex items-center gap-2 p-2 rounded-xl text-slate-600 hover:text-medical-600 hover:bg-medical-50/70 transition-colors">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px]">8</span>
+                            <span>Kênh tiếp nhận khiếu nại IT</span>
+                        </a>
+                    </nav>
+                </div>
+
+                <!-- Box Hỗ trợ cấp bách -->
+                <div class="bg-gradient-to-br from-medical-50 to-teal-50 border border-medical-200 rounded-2xl p-5 space-y-3">
+                    <div class="flex items-center gap-2.5 text-medical-800 font-bold text-xs">
+                        <i class="fa-solid fa-headset text-medical-600 text-sm"></i>
+                        <span>Hỗ trợ An toàn Thông tin</span>
+                    </div>
+                    <p class="text-slate-600 text-[11px] leading-relaxed">
+                        Nếu quý bệnh nhân phát hiện hành vi khả nghi hoặc cần khóa tài khoản khẩn cấp, vui lòng liên hệ ngay với trung tâm hỗ trợ.
+                    </p>
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between font-semibold text-slate-700">
+                            <span>Hotline kỹ thuật:</span>
+                            <span class="text-medical-700 font-mono">(090) 6969 6969</span>
+                        </div>
+                        <div class="flex items-center justify-between font-semibold text-slate-700">
+                            <span>Email An toàn TT:</span>
+                            <a href="mailto:contact@huit.edu.vn" class="text-medical-600 hover:underline">contact@huit.edu.vn</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột phải: Chi tiết từng điều khoản chính sách (8 cols) -->
+            <div class="lg:col-span-8 space-y-6">
+
+                <!-- 1. Phạm vi thu thập -->
+                <section id="pham-vi-thu-thap" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-address-card"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-medical-600">Điều 1</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Phạm vi và Các loại dữ liệu thu thập</h2>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Để phục vụ công tác khám chữa bệnh, chỉ định cận lâm sàng và quản lý hồ sơ y tế liên tục, Bệnh viện H2T Healthcare thu thập các nhóm dữ liệu sau:
+                    </p>
+                    <ul class="space-y-2 text-xs sm:text-sm text-slate-600 list-disc list-inside pl-1">
+                        <li><strong>Thông tin nhân thân và định danh:</strong> Họ và tên, ngày tháng năm sinh, giới tính, số CCCD/Hộ chiếu, số thẻ Bảo hiểm Y tế (BHYT), số điện thoại liên lạc, địa chỉ cư trú.</li>
+                        <li><strong>Dữ liệu y khoa và lâm sàng:</strong> Tiền sử bệnh gia đình và bản thân, tiền sử dị ứng thuốc, triệu chứng khám ban đầu, chẩn đoán của bác sĩ, phiếu kết quả xét nghiệm, chẩn đoán hình ảnh và đơn thuốc điện tử.</li>
+                        <li><strong>Dữ liệu tài chính và viện phí:</strong> Chi tiết hóa đơn thanh toán, mức hỗ trợ chi trả của BHYT và biên lai thu hộ điện tử (VietQR).</li>
+                        <li><strong>Dữ liệu kỹ thuật tự động:</strong> Địa chỉ IP, nhật ký đăng nhập phiên làm việc, thiết bị truy cập và cookie xác thực cần thiết nhằm bảo vệ tài khoản khỏi truy cập trái phép.</li>
+                    </ul>
+                </section>
+
+                <!-- 2. Mục đích xử lý -->
+                <section id="muc-dich-xu-ly" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-bullseye"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600">Điều 2</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Mục đích xử lý và Sử dụng dữ liệu</h2>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-stethoscope text-medical-600"></i> Khám chữa bệnh chuẩn xác
+                            </h3>
+                            <p class="text-slate-500 text-xs">Cung cấp dữ liệu lâm sàng cho bác sĩ điều trị và hội chẩn chuyên môn theo đúng lịch trình đăng ký.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-receipt text-medical-600"></i> Quyết toán Viện phí và BHYT
+                            </h3>
+                            <p class="text-slate-500 text-xs">Đối soát và áp dụng chính xác mức chi trả bảo hiểm y tế theo đúng quy định hiện hành của cơ quan BHXH.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-bell text-medical-600"></i> Thông báo và Nhắc hẹn
+                            </h3>
+                            <p class="text-slate-500 text-xs">Gửi thông báo kết quả cận lâm sàng, nhắc lịch tái khám và hướng dẫn sử dụng thuốc qua cổng bệnh nhân.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-shield-check text-medical-600"></i> Phòng chống gian lận
+                            </h3>
+                            <p class="text-slate-500 text-xs">Bảo đảm tính xác thực của tài khoản và ngăn chặn việc mạo danh hồ sơ người bệnh trong hệ thống.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Bảo mật Bệnh án Điện tử -->
+                <section id="bao-mat-benh-an" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-file-medical"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Điều 3</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Bảo mật Bệnh án Điện tử (EMR) và Dữ liệu Y Khoa</h2>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Hồ sơ bệnh án điện tử là thông tin y tế đặc thù và nhạy cảm bậc nhất. Bệnh viện áp dụng cơ chế bảo vệ nghiêm ngặt:
+                    </p>
+                    <div class="space-y-3 text-xs sm:text-sm">
+                        <div class="flex items-start gap-3 p-3 bg-rose-50/50 rounded-xl border border-rose-100">
+                            <i class="fa-solid fa-user-lock text-rose-600 mt-0.5 text-sm"></i>
+                            <div>
+                                <strong class="text-slate-800 block">Nguyên tắc đặc quyền tối thiểu (Least Privilege)</strong>
+                                <span class="text-slate-600 text-xs">Chỉ bác sĩ được phân công phụ trách phòng khám và ca trực mới có quyền đọc hồ sơ bệnh án của bệnh nhân đó. Nhân viên quầy thuốc và kỹ thuật viên chỉ thấy phần nội dung thuộc phạm vi nhiệm vụ của mình.</span>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3 p-3 bg-amber-50/50 rounded-xl border border-amber-100">
+                            <i class="fa-solid fa-clock-rotate-left text-amber-600 mt-0.5 text-sm"></i>
+                            <div>
+                                <strong class="text-slate-800 block">Nhật ký truy vết toàn vẹn (Audit Trail)</strong>
+                                <span class="text-slate-600 text-xs">Mọi thao tác xem, tạo mới, chỉnh sửa chẩn đoán hoặc in sao bệnh án đều được hệ thống ghi log vĩnh viễn kèm mã số nhân viên, địa chỉ IP và dấu thời gian chính xác tới từng giây.</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Chính sách kỹ thuật và an toàn Web -->
+                <section id="chinh-sach-ky-thuat" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-network-wired"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Điều 4</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Chính sách Kỹ thuật và An toàn Hệ thống Web</h2>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Hệ thống phần mềm Cổng thông tin y tế H2T Healthcare được trang bị các tiêu chuẩn bảo mật mạng hiện đại:
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <strong class="text-slate-800 block mb-1">Mã hóa kết nối (HTTPS/TLS)</strong>
+                            <p class="text-slate-500">Toàn bộ dữ liệu truyền tải giữa thiết bị người dùng và máy chủ bệnh viện đều được mã hóa theo giao thức TLS 1.3 tiêu chuẩn quốc tế.</p>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <strong class="text-slate-800 block mb-1">Bảo vệ Cookie và Phiên</strong>
+                            <p class="text-slate-500">Cookie xác thực luôn kích hoạt cờ HttpOnly, Secure và SameSite để ngăn ngừa tấn công chiếm quyền phiên làm việc (XSS và CSRF).</p>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <strong class="text-slate-800 block mb-1">Kiểm soát truy vấn an toàn</strong>
+                            <p class="text-slate-500">Mọi câu lệnh cơ sở dữ liệu đều thông qua cơ chế tham số hóa (Parameterized Queries) ngăn chặn tuyệt đối các lỗ hổng SQL Injection.</p>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <strong class="text-slate-800 block mb-1">Giới hạn tần suất (Rate Limiting)</strong>
+                            <p class="text-slate-500">Chống tấn công từ chối dịch vụ (DoS) và ngăn chặn việc dò quét mật khẩu tự động tại các cổng đăng nhập và thanh toán.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. Chia sẻ thông tin -->
+                <section id="chia-se-thong-tin" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-share-nodes"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-purple-600">Điều 5</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Cam kết Không Chia sẻ vì Mục đích Thương mại</h2>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Bệnh viện H2T Healthcare <strong>tuyệt đối không bán, cho thuê hoặc chuyển nhượng</strong> thông tin cá nhân và dữ liệu y tế của bệnh nhân cho bất kỳ công ty quảng cáo hoặc tổ chức thương mại bên ngoài nào.
+                    </p>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Thông tin chỉ được chuyển giao trong các trường hợp bắt buộc theo luật định:
+                    </p>
+                    <ul class="space-y-1.5 text-xs sm:text-sm text-slate-600 list-disc list-inside pl-1">
+                        <li>Chuyển viện khẩn cấp theo yêu cầu chuyên môn khi có sự đồng thuận của người bệnh hoặc thân nhân hợp pháp.</li>
+                        <li>Báo cáo dịch bệnh truyền nhiễm nguy hiểm cho Trung tâm Kiểm soát Bệnh tật (CDC) và Bộ Y tế.</li>
+                        <li>Giám định chi trả quyền lợi BHYT với cơ quan Bảo hiểm Xã hội Việt Nam.</li>
+                        <li>Thực hiện theo yêu cầu bằng văn bản chính thức của Cơ quan điều tra hoặc Tòa án có thẩm quyền.</li>
+                    </ul>
+                </section>
+
+                <!-- 6. Quyền của người bệnh -->
+                <section id="quyen-cua-benh-nhan" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Điều 6</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Quyền của Người bệnh đối với Dữ liệu Cá nhân</h2>
+                        </div>
+                    </div>
+                    <div class="space-y-2 text-xs sm:text-sm text-slate-600">
+                        <div class="flex items-start gap-2.5">
+                            <i class="fa-solid fa-check text-medical-600 mt-1"></i>
+                            <span><strong>Quyền được biết và tiếp cận:</strong> Bệnh nhân có quyền tra cứu toàn bộ hồ sơ khám bệnh, kết quả xét nghiệm và viện phí trực tuyến qua cổng thông tin cá nhân.</span>
+                        </div>
+                        <div class="flex items-start gap-2.5">
+                            <i class="fa-solid fa-check text-medical-600 mt-1"></i>
+                            <span><strong>Quyền yêu cầu chỉnh sửa:</strong> Bệnh nhân có quyền gửi yêu cầu cập nhật thông tin liên hệ, số điện thoại hoặc địa chỉ cư trú nếu có sai sót.</span>
+                        </div>
+                        <div class="flex items-start gap-2.5">
+                            <i class="fa-solid fa-check text-medical-600 mt-1"></i>
+                            <span><strong>Quyền khiếu nại và phản ánh:</strong> Bệnh nhân có quyền phản ánh đến Ban Giám đốc và Tổ Giám sát Dữ liệu y tế nếu phát hiện dấu hiệu vi phạm bảo mật.</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 7. Lưu trữ và Sao lưu -->
+                <section id="luu-tru-va-sao-luu" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-database"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Điều 7</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Thời hạn Lưu trữ và Cơ chế Sao lưu Dự phòng</h2>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Hồ sơ bệnh án điện tử và các kết quả cận lâm sàng được lưu trữ tối thiểu theo thời hạn quy định tại Điều 59 Luật Khám bệnh, chữa bệnh (ít nhất 10 năm đối với bệnh án ngoại trú và 20 năm đối với bệnh án nội trú).
+                    </p>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Hệ thống sao lưu tự động hàng ngày (Daily Automated Backup) trên máy chủ độc lập và lưu trữ bản mã hóa ngoại tuyến giúp bảo đảm khôi phục dữ liệu nguyên vẹn ngay cả khi xảy ra thảm họa phần cứng.
+                    </p>
+                </section>
+
+                <!-- 8. Liên hệ An toàn Thông tin -->
+                <section id="lien-he-bao-mat" class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md space-y-4 scroll-mt-24">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-700">
+                        <div class="w-10 h-10 rounded-xl bg-medical-500/20 text-medical-400 flex items-center justify-center text-base shrink-0 border border-medical-500/30">
+                            <i class="fa-solid fa-envelope-shield"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-medical-400">Điều 8</span>
+                            <h2 class="text-base sm:text-lg font-bold text-white">Đơn vị Đầu mối Tiếp nhận Khiếu nại và Bảo mật</h2>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        Mọi thắc mắc, đề nghị tra soát hoặc báo cáo lỗ hổng an toàn thông tin, vui lòng gửi văn bản hoặc liên hệ trực tiếp:
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-300">
+                        <div class="space-y-1">
+                            <span class="text-slate-400 block">Đơn vị quản lý:</span>
+                            <strong class="text-white text-sm block">Phòng Công nghệ Thông tin và Quản trị Dữ liệu</strong>
+                            <span>Bệnh viện Đa khoa Quốc tế H2T Healthcare</span>
+                        </div>
+                        <div class="space-y-1">
+                            <span class="text-slate-400 block">Thông tin liên lạc:</span>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-location-dot text-medical-400"></i>
+                                <span>140 Lê Trọng Tấn, P. Tây Thạnh, Q. Tân Phú, TP.HCM</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-phone text-medical-400"></i>
+                                <span>(090) 6969 6969 (Máy nhánh: 108)</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-envelope text-medical-400"></i>
+                                <a href="mailto:contact@huit.edu.vn" class="text-medical-400 hover:underline">contact@huit.edu.vn</a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer chung hệ thống -->
+    {% include "layouts/footer.html" %}
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

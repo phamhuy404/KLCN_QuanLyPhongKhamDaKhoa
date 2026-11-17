@@ -219,6 +219,30 @@ class MaintenanceTests(unittest.TestCase):
         self.assertIn('200,000', content)
         self.assertNotIn('Đúng tuyến', content)
 
+    def test_privacy_policy_page_and_footers(self):
+        """Kiểm tra trang chính sách bảo mật và liên kết tại hai footer."""
+        self.settings['maintenance_patient'] = False
+        res_en = self.client.get('/privacy-policy')
+        self.assertEqual(res_en.status_code, 200)
+        content_en = res_en.get_data(as_text=True)
+        self.assertIn('Chính Sách Bảo Mật và Quyền Riêng Tư Y Tế', content_en)
+        self.assertIn('/privacy-policy', content_en)
+
+        res_vn = self.client.get('/chinh-sach-bao-mat')
+        self.assertEqual(res_vn.status_code, 200)
+
+        with open('templates/admin/components/footer.html', 'r', encoding='utf-8') as f:
+            admin_footer = f.read()
+        self.assertIn("url_for('privacy_policy')", admin_footer)
+
+        login_res = self.client.get('/login')
+        self.assertEqual(login_res.status_code, 200)
+        self.assertIn('/privacy-policy', login_res.get_data(as_text=True))
+
+        register_res = self.client.get('/register')
+        self.assertEqual(register_res.status_code, 200)
+        self.assertIn('/privacy-policy', register_res.get_data(as_text=True))
+
 
 if __name__ == '__main__':
     unittest.main()
