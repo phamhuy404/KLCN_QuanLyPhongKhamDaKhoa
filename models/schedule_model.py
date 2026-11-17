@@ -2745,12 +2745,14 @@ class ScheduleModel:
             cursor.execute('''
                 SELECT nv.id AS nhan_vien_id, nv.ma_nhan_vien, nv.ho_ten, nv.chuc_vu, nv.trang_thai,
                        t.id AS tai_khoan_id, v.ma_vai_tro, v.ten_vai_tro,
-                       bs.id AS bac_si_id, bs.hoc_vi, bs.chuyen_khoa_id, ck.ten_khoa
+                       bs.id AS bac_si_id, bs.hoc_vi,
+                       COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) AS chuyen_khoa_id,
+                       ck.ten_khoa
                 FROM nhan_vien nv
                 LEFT JOIN tai_khoan t ON nv.tai_khoan_id = t.id
                 LEFT JOIN vai_tro v ON t.vai_tro_id = v.id
                 LEFT JOIN bac_si bs ON bs.nhan_vien_id = nv.id
-                LEFT JOIN chuyen_khoa ck ON bs.chuyen_khoa_id = ck.id
+                LEFT JOIN chuyen_khoa ck ON COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) = ck.id
                 ORDER BY CASE WHEN v.ma_vai_tro = 'BACSI' THEN 0 ELSE 1 END, nv.id ASC
             ''')
             all_staff_rows = [dict(r) for r in cursor.fetchall()]
@@ -2795,9 +2797,12 @@ class ScheduleModel:
                 LEFT JOIN chuyen_khoa ck ON ck.id = pk.chuyen_khoa_id
                 LEFT JOIN tai_khoan tk_duyet ON llv.nguoi_duyet_id = tk_duyet.id
                 LEFT JOIN nhan_vien nv_duyet ON nv_duyet.tai_khoan_id = tk_duyet.id
-                ORDER BY llv.ngay_lam DESC, llv.ca_lam DESC, llv.id DESC
             ''')
-            raw_shifts = [dict(r) for r in cursor.fetchall()]
+            raw_shifts = sorted(
+                [dict(r) for r in cursor.fetchall()],
+                key=lambda x: (str(x.get('ngay_lam') or ''), str(x.get('ca_lam') or ''), int(x.get('id') or 0)),
+                reverse=True
+            )
 
             cursor.execute('''
                 SELECT pk.id, pk.bac_si_id,
@@ -3075,7 +3080,7 @@ class ScheduleModel:
             'totals': totals,
             'monthly_summary': monthly_summary,
             'staff_stats': staff_stats_list,
-            'shift_history': shift_history[:500]
+            'shift_history': shift_history[:120]
         }
 
 

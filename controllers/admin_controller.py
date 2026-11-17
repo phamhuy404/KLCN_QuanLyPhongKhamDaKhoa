@@ -549,9 +549,7 @@ def reports():
 
     report_stats = ClinicModel.get_report_stats()
 
-    invoices = filter_patient_records(BillingModel.get_all())
-
-    return render_template('admin/reports.html', active_page='admin_reports', stats=stats, report_stats=report_stats, invoices=invoices)
+    return render_template('admin/reports.html', active_page='admin_reports', stats=stats, report_stats=report_stats)
 
 
 
@@ -741,7 +739,19 @@ def staff():
 
         appts = [dict(r) for r in c.fetchall()]
 
+        c.execute('''
+
+            SELECT ngay_lam, ca_lam FROM lich_lam_viec
+
+            WHERE bac_si_id = ? AND ngay_lam >= ? AND trang_thai = 1
+
+        ''', (doc_id, today_str))
+
+        existing_shifts = {(str(s['ngay_lam'])[:10], int(s['ca_lam'])) for s in c.fetchall()}
+
         from models.appointment_model import AppointmentModel
+
+        shift_names = {1: 'Sáng (07:00 - 11:30)', 2: 'Chiều (13:30 - 17:00)', 3: 'Tối (17:30 - 20:30)'}
 
         for a in appts:
 
@@ -751,19 +761,7 @@ def staff():
 
             shift_num = AppointmentModel.get_shift_from_time(w_time)
 
-            c.execute('''
-
-                SELECT id, trang_thai_duyet FROM lich_lam_viec
-
-                WHERE bac_si_id = ? AND ngay_lam = ? AND ca_lam = ? AND trang_thai = 1
-
-            ''', (doc_id, w_date, shift_num))
-
-            shift_row = c.fetchone()
-
-            if not shift_row:
-
-                shift_names = {1: 'Sáng (07:00 - 11:30)', 2: 'Chiều (13:30 - 17:00)', 3: 'Tối (17:30 - 20:30)'}
+            if (w_date, int(shift_num)) not in existing_shifts:
 
                 a['ca_lam'] = shift_num
 
@@ -1967,7 +1965,11 @@ def notifications():
 
     unread_only = request.args.get('unread', '0') == '1'
 
-    notifs = NotificationModel.get_user_notifications(tai_khoan_id, limit=None, loai=loai, unread_only=unread_only)
+    req_limit = request.args.get('limit', 50, type=int)
+
+    safe_limit = min(max(req_limit or 50, 10), 200)
+
+    notifs = NotificationModel.get_user_notifications(tai_khoan_id, limit=safe_limit, loai=loai, unread_only=unread_only)
 
     unread_count = NotificationModel.get_unread_count(tai_khoan_id)
 

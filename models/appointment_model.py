@@ -1261,9 +1261,7 @@ class AppointmentModel:
 
             {where_sql}
 
-            ORDER BY lh.ngay_hen DESC, lh.gio_hen DESC
-
-            {pagination_sql}
+            {('ORDER BY lh.ngay_hen DESC, lh.gio_hen DESC ' + pagination_sql) if pagination_sql else ''}
 
         '''
 
@@ -1274,6 +1272,8 @@ class AppointmentModel:
 
 
         rows = cursor.fetchall()
+        if not pagination_sql:
+            rows = sorted(rows, key=lambda r: (str(r['ngay_hen'] or ''), str(r['gio_hen'] or '')), reverse=True)
 
 
 

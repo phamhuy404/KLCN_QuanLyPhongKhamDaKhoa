@@ -239,9 +239,7 @@ class MedicalRecordModel:
 
             WHERE ct.id IS NOT NULL {where_sql}
 
-            ORDER BY cd.id DESC, ct.id ASC
-
-            {pagination_sql}
+            {('ORDER BY cd.id DESC, ct.id ASC ' + pagination_sql) if pagination_sql else ''}
 
         '''
 
@@ -250,6 +248,9 @@ class MedicalRecordModel:
         orders = [dict(r) for r in cursor.fetchall()]
 
         conn.close()
+
+        if not pagination_sql:
+            orders.sort(key=lambda x: (-(int(x.get('id') or 0)), int(x.get('chi_tiet_id') or 0)))
 
         for item in orders:
 
@@ -945,8 +946,6 @@ class MedicalRecordModel:
 
             LEFT JOIN thuoc t ON ct.thuoc_id = t.id
 
-            ORDER BY dt.id DESC
-
         ''')
 
         rows = [dict(r) for r in cursor.fetchall()]
@@ -973,7 +972,7 @@ class MedicalRecordModel:
 
                 grouped[dt_id]['medicines_list'].append(med_str)
 
-        prescriptions = list(grouped.values())
+        prescriptions = sorted(grouped.values(), key=lambda x: -(int(x.get('id') or 0)))
 
         for p in prescriptions:
 

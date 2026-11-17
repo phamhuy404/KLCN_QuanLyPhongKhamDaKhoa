@@ -113,6 +113,29 @@ class BillingModel:
         ''', (patient_id, patient_id))
         invoices = [dict(r) for r in cursor.fetchall()]
 
+        # Nạp toàn bộ chi tiết hóa đơn trong 1 truy vấn thay vì N+1 query
+        details_by_inv = {}
+        if invoices:
+            if patient_id is not None:
+                cursor.execute('''
+                    SELECT ct.id, ct.hoa_don_id, ct.loai_khoan_thu, ct.ten_khoan_thu, ct.so_luong, ct.don_gia, ct.thanh_tien
+                    FROM chi_tiet_hoa_don ct
+                    JOIN hoa_don hd ON ct.hoa_don_id = hd.id
+                    WHERE hd.benh_nhan_id = ?
+                    ORDER BY ct.id ASC
+                ''', (patient_id,))
+            else:
+                cursor.execute('''
+                    SELECT id, hoa_don_id, loai_khoan_thu, ten_khoan_thu, so_luong, don_gia, thanh_tien
+                    FROM chi_tiet_hoa_don
+                    ORDER BY id ASC
+                ''')
+            for r_ct in cursor.fetchall():
+                item = dict(r_ct)
+                item['don_gia'] = float(item['don_gia'] or 0)
+                item['thanh_tien'] = float(item['thanh_tien'] or 0)
+                details_by_inv.setdefault(item['hoa_don_id'], []).append(item)
+
         for inv in invoices:
             inv['tong_tien'] = float(inv['tong_tien'] or 0)
             inv['tien_bhyt'] = float(inv['tien_bhyt'] or 0)
@@ -132,16 +155,7 @@ class BillingModel:
             inv['phuong_thuc'] = inv.get('hinh_thuc_thanh_toan') or ('Chưa thanh toán' if inv['trang_thai'] == UNPAID else 'Không rõ')
             inv['status'] = {'Đã thanh toán':'paid', 'Chưa thanh toán':'pending', 'Đã hủy':'canceled'}.get(inv['trang_thai'], 'unknown')
 
-            # Lấy chi tiết các khoản thu
-            cursor.execute('''
-                SELECT id, loai_khoan_thu, ten_khoan_thu, so_luong, don_gia, thanh_tien
-                FROM chi_tiet_hoa_don
-                WHERE hoa_don_id = ?
-            ''', (inv['id'],))
-            cts = [dict(ct) for ct in cursor.fetchall()]
-            for item in cts:
-                item['don_gia'] = float(item['don_gia'] or 0)
-                item['thanh_tien'] = float(item['thanh_tien'] or 0)
+            cts = details_by_inv.get(inv['id'], [])
             inv['chi_tiet'] = cts
             inv['has_bhyt'] = invoice_has_insurance(cts, the_bhyt, inv['tien_bhyt'])
 

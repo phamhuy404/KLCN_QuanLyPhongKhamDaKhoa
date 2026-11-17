@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 import pyodbc
 
@@ -11,8 +12,30 @@ import config
 from flask import current_app, has_app_context
 
 
-# Reuse a reachable instance across model queries in the same process.
+# Ghi nhớ instance SQL Server kết nối thành công để tránh chờ timeout ở các lần khởi tạo mới
 _preferred_sql_server = None
+_SERVER_CACHE_FILE = os.path.join(tempfile.gettempdir(), 'h2t_preferred_sql_server.txt')
+
+
+def _read_cached_server():
+    try:
+        if os.path.exists(_SERVER_CACHE_FILE):
+            with open(_SERVER_CACHE_FILE, 'r', encoding='utf-8') as f:
+                val = f.read().strip()
+                if val:
+                    return val
+    except Exception:
+        pass
+    return None
+
+
+def _write_cached_server(srv):
+    try:
+        if srv:
+            with open(_SERVER_CACHE_FILE, 'w', encoding='utf-8') as f:
+                f.write(str(srv))
+    except Exception:
+        pass
 
 
 
@@ -293,6 +316,8 @@ def get_db():
     cfg = config.SQLSERVER_CONFIG
 
     global _preferred_sql_server
+    if _preferred_sql_server is None:
+        _preferred_sql_server = _read_cached_server()
     servers_to_try = [_preferred_sql_server, cfg.get('server', 'localhost'),
                       'localhost', r'.\SQLEXPRESS', r'localhost\SQLEXPRESS', '.']
 
@@ -318,9 +343,11 @@ def get_db():
 
             try:
 
-                raw_conn = pyodbc.connect(conn_str, timeout=4)
+                raw_conn = pyodbc.connect(conn_str, timeout=2)
 
-                _preferred_sql_server = srv
+                if _preferred_sql_server != srv:
+                    _preferred_sql_server = srv
+                    _write_cached_server(srv)
                 conn = UnifiedConnection(raw_conn, server=srv)
 
                 return conn

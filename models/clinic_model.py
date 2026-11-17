@@ -1,4 +1,5 @@
 import time
+from datetime import datetime
 from core.database import get_db
 
 class ClinicModel:
@@ -676,29 +677,99 @@ class ClinicModel:
                 pk.id, pk.ma_phieu, pk.thoi_gian_kham, pk.chan_doan_so_bo, pk.chan_doan_icd, pk.trang_thai,
                 bn.ho_ten AS ten_benh_nhan, bn.sdt AS sdt_benh_nhan, bn.ma_benh_nhan, bn.bhyt,
                 nv.ho_ten AS ten_bac_si, bs.hoc_vi, ck.ten_khoa,
-                hd.ma_hoa_don, hd.thanh_tien, hd.hinh_thuc_thanh_toan, hd.trang_thai AS trang_thai_hd
+                hd_agg.ma_hoa_don,
+                COALESCE(hd_agg.tong_thuc_thu, 0) AS thanh_tien,
+                hd_agg.hinh_thuc_thanh_toan,
+                hd_agg.trang_thai_hd
             FROM phieu_kham pk
             JOIN benh_nhan bn ON pk.benh_nhan_id = bn.id
             LEFT JOIN bac_si bs ON pk.bac_si_id = bs.id
             LEFT JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
             LEFT JOIN chuyen_khoa ck ON bs.chuyen_khoa_id = ck.id
-            LEFT JOIN hoa_don hd ON hd.phieu_kham_id = pk.id
+            OUTER APPLY (
+                SELECT 
+                    MIN(hd.ma_hoa_don) AS ma_hoa_don,
+                    SUM(CASE WHEN hd.trang_thai != N'Đã hủy' THEN COALESCE(hd.thanh_tien, 0) ELSE 0 END) AS tong_thuc_thu,
+                    MAX(hd.hinh_thuc_thanh_toan) AS hinh_thuc_thanh_toan,
+                    MAX(hd.trang_thai) AS trang_thai_hd
+                FROM hoa_don hd
+                WHERE hd.phieu_kham_id = pk.id
+            ) hd_agg
             WHERE pk.trang_thai IN (N'Đã hoàn thành', N'Hoàn thành', N'Đã khám')
             ORDER BY pk.thoi_gian_kham DESC
         ''')
         completed_examinations = [dict(r) for r in cursor.fetchall()]
 
+        # Xu hướng lượt khám theo ngày trong tuần (0=T2 .. 6=CN, độc lập với DATEFIRST)
+        cursor.execute('''
+            SELECT 
+                ((DATEDIFF(day, '1900-01-01', CAST(thoi_gian_kham AS DATE)) % 7) + 7) % 7 AS dow_idx,
+                COUNT(*) AS cnt
+            FROM phieu_kham
+            WHERE thoi_gian_kham IS NOT NULL
+            GROUP BY ((DATEDIFF(day, '1900-01-01', CAST(thoi_gian_kham AS DATE)) % 7) + 7) % 7
+        ''')
+        dow_counts = {int(r['dow_idx']): int(r['cnt']) for r in cursor.fetchall()}
+        max_dow = max(dow_counts.values()) if dow_counts and max(dow_counts.values()) > 0 else 1
+        today_dow = datetime.now().weekday()
+        day_labels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+        weekly_visits = []
+        for idx, lbl in enumerate(day_labels):
+            cnt = dow_counts.get(idx, 0)
+            pct = max(12, round(cnt / max_dow * 95)) if cnt > 0 else 8
+            weekly_visits.append({
+                'label': f"{lbl} (Hôm nay)" if idx == today_dow else lbl,
+                'count': cnt,
+                'height_pct': pct,
+                'is_today': (idx == today_dow)
+            })
+
+        # Top 5 Mô hình bệnh tật ICD-10 thực tế
+        cursor.execute('''
+            SELECT TOP 5 chan_doan_icd, COUNT(*) AS cnt
+            FROM phieu_kham
+            WHERE chan_doan_icd IS NOT NULL AND LTRIM(RTRIM(chan_doan_icd)) != ''
+            GROUP BY chan_doan_icd
+            ORDER BY cnt DESC
+        ''')
+        icd_rows = cursor.fetchall()
+        cursor.execute("SELECT COUNT(*) AS total_icd FROM phieu_kham WHERE chan_doan_icd IS NOT NULL AND LTRIM(RTRIM(chan_doan_icd)) != ''")
+        total_icd = int(cursor.fetchone()['total_icd'] or 1)
+        icd_colors = ['medical', 'blue', 'teal', 'amber', 'purple']
+        top_icd_models = []
+        for idx, r in enumerate(icd_rows):
+            raw_icd = str(r['chan_doan_icd']).strip()
+            parts = raw_icd.split(' - ', 1)
+            code = parts[0].strip()
+            name = parts[1].strip() if len(parts) > 1 else raw_icd
+            cnt = int(r['cnt'])
+            top_icd_models.append({
+                'code': code,
+                'name': name,
+                'count': cnt,
+                'percent': round(cnt / total_icd * 100, 1),
+                'color': icd_colors[idx % len(icd_colors)]
+            })
+
+        # Hiệu suất bác sĩ (đếm DISTINCT phiếu khám và lấy điểm đánh giá thật từ phan_hoi)
         cursor.execute('''
             SELECT 
                 nv.ho_ten, bs.hoc_vi, ck.ten_khoa, pk_room.ten_phong,
-                COUNT(pk.id) AS so_luot_kham,
-                COALESCE(SUM(hd.thanh_tien), 0) AS doanh_so
+                COUNT(DISTINCT pk.id) AS so_luot_kham,
+                COALESCE(SUM(DISTINCT_HD.tong_doanh_so), 0) AS doanh_so,
+                ROUND(AVG(CAST(ph.diem_danh_gia AS FLOAT)), 1) AS avg_rating,
+                COUNT(DISTINCT ph.id) AS rating_count
             FROM bac_si bs
             JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
             LEFT JOIN chuyen_khoa ck ON bs.chuyen_khoa_id = ck.id
             LEFT JOIN phong_kham pk_room ON bs.phong_kham_chinh_id = pk_room.id
             LEFT JOIN phieu_kham pk ON pk.bac_si_id = bs.id
-            LEFT JOIN hoa_don hd ON hd.phieu_kham_id = pk.id AND (hd.trang_thai = N'Đã thanh toán' OR hd.trang_thai = 'Đã thanh toán')
+            LEFT JOIN phan_hoi ph ON ph.phieu_kham_id = pk.id AND ph.diem_danh_gia IS NOT NULL
+            OUTER APPLY (
+                SELECT COALESCE(SUM(hd.thanh_tien), 0) AS tong_doanh_so
+                FROM hoa_don hd
+                WHERE hd.phieu_kham_id = pk.id AND (hd.trang_thai = N'Đã thanh toán' OR hd.trang_thai = 'Đã thanh toán')
+            ) DISTINCT_HD
             GROUP BY bs.id, nv.ho_ten, bs.hoc_vi, ck.ten_khoa, pk_room.ten_phong
             ORDER BY so_luot_kham DESC
         ''')
@@ -714,5 +785,7 @@ class ClinicModel:
             'payment_stats': payment_stats,
             'department_visits': department_visits,
             'completed_examinations': completed_examinations,
-            'doctor_performances': doctor_performances
+            'doctor_performances': doctor_performances,
+            'weekly_visits': weekly_visits,
+            'top_icd_models': top_icd_models
         }

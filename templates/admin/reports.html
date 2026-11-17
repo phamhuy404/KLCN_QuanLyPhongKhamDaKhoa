@@ -115,41 +115,15 @@
             </div>
 
             <div class="h-64 flex items-end justify-between gap-3 pt-6 pb-2 px-4 bg-slate-50/50 rounded-2xl border border-slate-100">
+                {% for day in (report_stats.weekly_visits or []) %}
                 <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">145</div>
-                    <div class="w-full max-w-[42px] bg-medical-400 rounded-t-xl transition-all duration-500 group-hover:bg-medical-600" style="height: 65%;"></div>
-                    <span class="text-[11px] font-semibold text-slate-500">T2</span>
+                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">{{ day.count }}</div>
+                    <div class="w-full max-w-[42px] {% if day.is_today %}bg-medical-600{% else %}bg-medical-400 group-hover:bg-medical-600{% endif %} rounded-t-xl transition-all duration-500" style="height: {{ day.height_pct }}%;"></div>
+                    <span class="text-[11px] {% if day.is_today %}font-bold text-medical-700{% else %}font-semibold text-slate-500{% endif %} text-center">{{ day.label }}</span>
                 </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">168</div>
-                    <div class="w-full max-w-[42px] bg-medical-400 rounded-t-xl transition-all duration-500 group-hover:bg-medical-600" style="height: 75%;"></div>
-                    <span class="text-[11px] font-semibold text-slate-500">T3</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">192</div>
-                    <div class="w-full max-w-[42px] bg-medical-400 rounded-t-xl transition-all duration-500 group-hover:bg-medical-600" style="height: 85%;"></div>
-                    <span class="text-[11px] font-semibold text-slate-500">T4</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">180</div>
-                    <div class="w-full max-w-[42px] bg-medical-400 rounded-t-xl transition-all duration-500 group-hover:bg-medical-600" style="height: 80%;"></div>
-                    <span class="text-[11px] font-semibold text-slate-500">T5</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">215</div>
-                    <div class="w-full max-w-[42px] bg-medical-600 rounded-t-xl transition-all duration-500" style="height: 95%;"></div>
-                    <span class="text-[11px] font-bold text-medical-700">T6 (Hôm nay)</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">130</div>
-                    <div class="w-full max-w-[42px] bg-slate-300 rounded-t-xl transition-all duration-500 group-hover:bg-slate-400" style="height: 55%;"></div>
-                    <span class="text-[11px] font-semibold text-slate-500">T7</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <div class="text-[11px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">95</div>
-                    <div class="w-full max-w-[42px] bg-slate-300 rounded-t-xl transition-all duration-500 group-hover:bg-slate-400" style="height: 40%;"></div>
-                    <span class="text-[11px] font-semibold text-slate-500">CN</span>
-                </div>
+                {% else %}
+                <div class="w-full text-center text-xs text-slate-400 self-center">Chưa có dữ liệu lượt khám trong tuần.</div>
+                {% endfor %}
             </div>
         </div>
 
@@ -322,35 +296,17 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-5 gap-3.5 text-xs">
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-1.5">
-                <span class="px-2 py-0.5 rounded bg-medical-50 text-medical-700 font-mono font-bold text-[10px]">ICD: K29</span>
-                <h4 class="font-bold text-slate-800 text-sm">Viêm dạ dày & tá tràng</h4>
-                <div class="text-slate-500 text-[11px]">342 ca bệnh <span class="font-bold text-medical-600">(23.1%)</span></div>
-            </div>
-
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-1.5">
-                <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono font-bold text-[10px]">ICD: I10</span>
-                <h4 class="font-bold text-slate-800 text-sm">Tăng huyết áp nguyên phát</h4>
-                <div class="text-slate-500 text-[11px]">285 ca bệnh <span class="font-bold text-blue-600">(19.2%)</span></div>
-            </div>
-
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-1.5">
-                <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-mono font-bold text-[10px]">ICD: J30</span>
-                <h4 class="font-bold text-slate-800 text-sm">Viêm mũi xoang dị ứng</h4>
-                <div class="text-slate-500 text-[11px]">210 ca bệnh <span class="font-bold text-teal-600">(14.1%)</span></div>
-            </div>
-
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-1.5">
-                <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-mono font-bold text-[10px]">ICD: E11</span>
-                <h4 class="font-bold text-slate-800 text-sm">Đái tháo đường type 2</h4>
-                <div class="text-slate-500 text-[11px]">175 ca bệnh <span class="font-bold text-amber-600">(11.8%)</span></div>
-            </div>
-
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-1.5">
-                <span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-mono font-bold text-[10px]">ICD: J45</span>
-                <h4 class="font-bold text-slate-800 text-sm">Hen phế quản (Suyễn)</h4>
-                <div class="text-slate-500 text-[11px]">118 ca bệnh <span class="font-bold text-purple-600">(7.9%)</span></div>
-            </div>
+            {% if report_stats.top_icd_models %}
+                {% for icd in report_stats.top_icd_models %}
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-1.5">
+                    <span class="px-2 py-0.5 rounded bg-{{ icd.color }}-50 text-{{ icd.color }}-700 font-mono font-bold text-[10px]">ICD: {{ icd.code }}</span>
+                    <h4 class="font-bold text-slate-800 text-sm line-clamp-2" title="{{ icd.name }}">{{ icd.name }}</h4>
+                    <div class="text-slate-500 text-[11px]">{{ icd.count }} ca bệnh <span class="font-bold text-{{ icd.color }}-600">({{ icd.percent }}%)</span></div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="col-span-full py-6 text-center text-slate-400">Chưa có dữ liệu chẩn đoán ICD-10.</div>
+            {% endif %}
         </div>
     </div>
 
@@ -392,19 +348,21 @@
                                 {{ "{:,.0f}".format(dp.doanh_so) }} đ
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
-                                    ★ 4.9/5.0
+                                {% if dp.avg_rating %}
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]" title="{{ dp.rating_count }} lượt đánh giá">
+                                    ★ {{ "%.1f"|format(dp.avg_rating) }}/5.0 ({{ dp.rating_count }})
                                 </span>
+                                {% else %}
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium text-[10px]">
+                                    Chưa có đánh giá
+                                </span>
+                                {% endif %}
                             </td>
                         </tr>
                         {% endfor %}
                     {% else %}
-                        <tr class="hover:bg-slate-50">
-                            <td class="py-3 px-4 font-bold text-slate-900">BS. CKII. Trần Minh Quân</td>
-                            <td class="py-3 px-4 text-slate-600">Nội Khoa - Phòng 101</td>
-                            <td class="py-3 px-4 text-center font-mono font-bold text-medical-700">482 lượt</td>
-                            <td class="py-3 px-4 text-right font-mono font-bold text-slate-800">185.400.000 đ</td>
-                            <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">★ 4.9/5.0</span></td>
+                        <tr>
+                            <td colspan="5" class="py-6 text-center text-slate-400">Chưa có dữ liệu thống kê bác sĩ.</td>
                         </tr>
                     {% endif %}
                 </tbody>

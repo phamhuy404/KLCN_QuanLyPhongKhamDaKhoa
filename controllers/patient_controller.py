@@ -572,7 +572,11 @@ def notifications():
 
     unread_only = request.args.get('unread', '0') == '1'
 
-    notifs = NotificationModel.get_user_notifications(tai_khoan_id, limit=None, loai=loai, unread_only=unread_only)
+    req_limit = request.args.get('limit', 50, type=int)
+
+    safe_limit = min(max(req_limit or 50, 10), 200)
+
+    notifs = NotificationModel.get_user_notifications(tai_khoan_id, limit=safe_limit, loai=loai, unread_only=unread_only)
 
     unread_cnt = NotificationModel.get_unread_count(tai_khoan_id)
 
