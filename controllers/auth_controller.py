@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 from models.user_model import UserModel
 from core.security import login_required, refresh_session_user, safe_next_url
-from core.validators import VIETNAMESE_NAME_PATTERN, VN_PHONE_PATTERN, FORBIDDEN_CHARS_PATTERN, sanitize_text
+from core.validators import VIETNAMESE_NAME_PATTERN, VN_PHONE_PATTERN, FORBIDDEN_CHARS_PATTERN, sanitize_text, validate_email
 from core.password_reset import ResetError, send_otp, verify_otp, reset_password
 import secrets
 import time
@@ -130,6 +130,13 @@ def register():
         # Ràng buộc số điện thoại
         if not sdt or not VN_PHONE_PATTERN.match(sdt):
             return render_template('auth/register.html', error='Số điện thoại không đúng định dạng (10 số, bắt đầu 03, 05, 07, 08, 09)!', form=request.form)
+
+        # Ràng buộc email (nếu có nhập)
+        if email:
+            ok_email, email_or_err = validate_email(email, required=False)
+            if not ok_email:
+                return render_template('auth/register.html', error=email_or_err, form=request.form)
+            email = email_or_err
 
         # Ràng buộc mật khẩu
         if not password or len(password) < 6:

@@ -165,6 +165,119 @@ class MobilePatientContractTests(unittest.TestCase):
             result=self.client.post('/api/v1/mobile/patient/profile/avatar',data={'avatar_url':'https://not-allowed.test/x'},headers={'Authorization':'Bearer '+self.token_a})
             self.assertEqual(result.status_code,400)
 
+    def test_change_password_validation_auth_and_audit(self):
+        from core.security import hash_password, verify_password
+
+        stored_hash = hash_password('oldpass123')
+        queries = []
+
+        class AuthCursor:
+            def __init__(self, state):
+                self.state = state
+                self.rows = []
+                self.lastrowid = None
+
+            def execute(self, sql, params=()):
+                queries.append((sql.strip(), params))
+                norm = ' '.join(sql.split()).lower()
+                if 'sp_getapplock' in norm:
+                    self.rows = [{'calendar_lock_result': 0}]
+                elif 'from tai_khoan t' in norm:
+                    ident = params[0]
+                    if ident == '0912345678':
+                        self.rows = [{'id': 1, 'password': self.state['hash'], 'trang_thai': 1, 'ma_vai_tro': self.state['role']}]
+                    else:
+                        self.rows = []
+                elif 'select id, username, password from tai_khoan' in norm:
+                    self.rows = [{'id': 1, 'username': '0912345678', 'password': self.state['hash']}]
+                elif norm.startswith('update tai_khoan set password'):
+                    self.state['hash'] = params[0]
+                    self.rows = []
+                elif norm.startswith('insert into audit_log'):
+                    self.state['audits'].append(params)
+                    self.rows = []
+                else:
+                    self.rows = []
+                return self
+
+            def fetchall(self):
+                return list(self.rows)
+
+            def fetchone(self):
+                return self.rows[0] if self.rows else None
+
+        state = {'hash': stored_hash, 'role': 'BENHNHAN', 'audits': []}
+
+        class AuthConnection:
+            def cursor(self):
+                return AuthCursor(state)
+            def commit(self):
+                pass
+            def rollback(self):
+                pass
+            def close(self):
+                pass
+
+        with patch.dict(self.app.config, {'DATABASE_CONNECTION_FACTORY': AuthConnection}):
+            # Sai độ dài hoặc có khoảng trắng đầu/cuối
+            bad_short = self.client.post('/api/v1/mobile/auth/change-password',
+                json={'identifier': '0912345678', 'current_password': 'oldpass123', 'new_password': '12345'})
+            self.assertEqual(bad_short.status_code, 400)
+            bad_space = self.client.post('/api/v1/mobile/auth/change-password',
+                json={'identifier': '0912345678', 'current_password': 'oldpass123', 'new_password': ' newpass123'})
+            self.assertEqual(bad_space.status_code, 400)
+
+            # Sai mật khẩu hiện tại hoặc sai tài khoản
+            wrong_pw = self.client.post('/api/v1/mobile/auth/change-password',
+                json={'identifier': '0912345678', 'current_password': 'wrongpass', 'new_password': 'newpass123'})
+            self.assertEqual(wrong_pw.status_code, 401)
+            wrong_id = self.client.post('/api/v1/mobile/auth/change-password',
+                json={'identifier': '0999999999', 'current_password': 'oldpass123', 'new_password': 'newpass123'})
+            self.assertEqual(wrong_id.status_code, 401)
+
+            # Tài khoản không phải bệnh nhân
+            state['role'] = 'BACSI'
+            non_patient = self.client.post('/api/v1/mobile/auth/change-password',
+                json={'identifier': '0912345678', 'current_password': 'oldpass123', 'new_password': 'newpass123'})
+            self.assertEqual(non_patient.status_code, 403)
+            state['role'] = 'BENHNHAN'
+
+            # Đổi mật khẩu thành công, cập nhật hash mới và ghi audit log
+            ok = self.client.post('/api/v1/mobile/auth/change-password',
+                json={'identifier': '0912345678', 'current_password': 'oldpass123', 'new_password': 'newpass123'})
+            self.assertEqual(ok.status_code, 200)
+            self.assertTrue(ok.json['success'])
+            self.assertTrue(verify_password(state['hash'], 'newpass123'))
+            self.assertEqual(len(state['audits']), 1)
+            self.assertEqual(state['audits'][0][2], 'SELF_CHANGE_PASSWORD')
+
+    def test_public_home_exposes_only_safe_4_to_5_star_feedbacks(self):
+        sample_feedbacks = [
+            {'id': i, 'ten_benh_nhan': f'Bệnh nhân {i}', 'diem_danh_gia': 5 if i != 2 else 3,
+             'chu_de': 'Dịch vụ', 'noi_dung': f'Rất tốt {i}', 'thoi_gian': f'2026-10-0{i} 08:00:00',
+             'sdt_benh_nhan': '0909000000', 'cccd': '079123456789', 'email': 'a@test.vn'}
+            for i in range(1, 8)
+        ]
+        with patch('controllers.home_controller.ArticleModel.get_all', return_value=[]), \
+                patch('controllers.home_controller.ArticleModel.get_handbooks', return_value=[]), \
+                patch('controllers.home_controller.ArticleModel.get_categories', return_value=[]), \
+                patch('controllers.home_controller.BannerModel.get_active', return_value=[]), \
+                patch('controllers.home_controller.ClinicModel.get_all_departments', return_value=[]), \
+                patch('controllers.home_controller.UserModel.get_all_doctors', return_value=[]), \
+                patch('controllers.home_controller._query_public_pricing', return_value={
+                    'services': [], 'departments_pricing': [], 'total_services': 0, 'insurance_reduction': 0.0}), \
+                patch('controllers.home_controller.FeedbackModel.get_all', return_value=sample_feedbacks):
+            res = self.client.get('/api/v1/mobile/public/home')
+            self.assertEqual(res.status_code, 200)
+            fbs = res.json['feedbacks']
+            self.assertEqual(len(fbs), 5)
+            for fb in fbs:
+                self.assertGreaterEqual(fb['diem_danh_gia'], 4)
+                self.assertEqual(set(fb.keys()), {'ten_benh_nhan', 'diem_danh_gia', 'chu_de', 'noi_dung', 'ngay_tao'})
+                self.assertNotIn('sdt_benh_nhan', fb)
+                self.assertNotIn('cccd', fb)
+                self.assertNotIn('email', fb)
+
 
 if __name__=='__main__':
     unittest.main()

@@ -18,6 +18,8 @@ class BackupModel:
 
     """Model quản lý quy trình sao lưu và phục hồi dữ liệu chuyên biệt cho Microsoft SQL Server."""
 
+    _auto_backup_started = False
+
 
 
     @staticmethod
@@ -582,13 +584,23 @@ class BackupModel:
 
                 with zipfile.ZipFile(backup_path, 'r') as zf:
 
+                    def _safe_extract(member_name, dest_dir):
+                        norm = os.path.normpath(member_name)
+                        if os.path.isabs(norm) or norm.startswith('..') or ':' in norm:
+                            raise ValueError(f"Đường dẫn tệp nén không hợp lệ: {member_name}")
+                        target_full = os.path.abspath(os.path.join(dest_dir, norm))
+                        base_full = os.path.abspath(dest_dir)
+                        if os.path.commonpath([base_full, target_full]) != base_full:
+                            raise ValueError(f"Phát hiện Zip Slip ngoài thư mục đích: {member_name}")
+                        return zf.extract(member_name, path=dest_dir)
+
                     bak_names = [n for n in zf.namelist() if n.endswith('.bak')]
 
                     if not bak_names:
 
                         return False, "Tệp zip không chứa tệp sao lưu CSDL (.bak)!"
 
-                    temp_extracted_bak = zf.extract(bak_names[0], path=backup_dir)
+                    temp_extracted_bak = _safe_extract(bak_names[0], backup_dir)
 
                     actual_bak_path = temp_extracted_bak
 
@@ -600,9 +612,9 @@ class BackupModel:
 
                     for member in zf.namelist():
 
-                        if member.startswith('private_uploads/') or member.startswith('private_uploads\\'):
+                        if (member.startswith('private_uploads/') or member.startswith('private_uploads\\')) and not member.endswith(('/', '\\')):
 
-                            zf.extract(member, path=proj_root)
+                            _safe_extract(member, proj_root)
 
             except Exception as ze:
 
@@ -704,6 +716,16 @@ class BackupModel:
 
                 master_conn.close()
 
+            if temp_extracted_bak and os.path.exists(temp_extracted_bak):
+
+                try:
+
+                    os.remove(temp_extracted_bak)
+
+                except OSError:
+
+                    pass
+
 
 
     @staticmethod
@@ -762,17 +784,11 @@ class BackupModel:
 
 
 
-        debug = current_app.debug if has_app_context() else getattr(config, 'DEBUG', False)
-
-        if os.environ.get('WERKZEUG_RUN_MAIN') != 'true' and debug:
+        if BackupModel._auto_backup_started or interval_hours <= 0:
 
             return None
 
-
-
-        if interval_hours <= 0:
-
-            return None
+        BackupModel._auto_backup_started = True
 
 
 

@@ -12,6 +12,8 @@ from core.database import get_db
 class NotificationService:
     """Dịch vụ gửi thông báo nhắc lịch khám, nhắc tái khám qua In-App và Email SMTP."""
 
+    _scheduler_started = False
+
     @staticmethod
     def get_smtp_status():
         """Kiểm tra tình trạng cấu hình SMTP trong hệ thống."""
@@ -320,10 +322,9 @@ class NotificationService:
         """Khởi chạy tiến trình kiểm tra định kỳ trong background thread (an toàn không chạy trùng)."""
         if has_app_context() and (current_app.testing or not current_app.config.get('NOTIFICATIONS_ENABLED', True)):
             return
-        # Nếu đang trong môi trường Werkzeug reloader, chỉ khởi chạy ở worker chính
-        debug = current_app.debug if has_app_context() else getattr(config, 'DEBUG', False)
-        if os.environ.get('WERKZEUG_RUN_MAIN') != 'true' and debug:
+        if NotificationService._scheduler_started or interval_hours <= 0:
             return
+        NotificationService._scheduler_started = True
 
         def _worker():
             print("[NotificationService] Background Reminder Worker da khoi dong.")

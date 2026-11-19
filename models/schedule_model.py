@@ -226,13 +226,13 @@ class ScheduleModel:
     def check_doctor_dept_capacity(ngay_lam, ca_lam, chuyen_khoa_id, exclude_schedule_id=None):
 
 
-        """Kiểm tra số bác sĩ cùng chuyên khoa trong một ca trực (tối đa 3 bác sĩ/khoa/ca)."""
+        """Kiểm tra số bác sĩ cùng chuyên khoa trong một ca trực (tối đa 5 bác sĩ/khoa/ca)."""
 
 
         if not chuyen_khoa_id:
 
 
-            return 0, 3, False
+            return 0, 5, False
 
 
         conn = get_db()
@@ -301,7 +301,7 @@ class ScheduleModel:
         cnt = row['cnt'] if row else 0
 
 
-        return cnt, 3, cnt >= 3
+        return cnt, 5, cnt >= 5
 
 
 
@@ -657,7 +657,7 @@ class ScheduleModel:
     def register_schedule(user, ngay_lam, ca_lam, phong_kham_id=None, ghi_chu=None, chuyen_khoa_id=None):
 
 
-        """Nhân sự tự đăng ký ca làm trong 2 tuần tiếp theo với giới hạn tối đa 5 người/ca/role và 3 bác sĩ/khoa/ca."""
+        """Nhân sự tự đăng ký ca làm trong 2 tuần tiếp theo (tối đa 5 bác sĩ/khoa/ca hoặc 5 nhân sự/vị trí/ca)."""
 
 
         if not user or not user.get('id'):
@@ -681,7 +681,10 @@ class ScheduleModel:
             SELECT nv.id AS staff_id, nv.ho_ten, t.vai_tro_id, v.ma_vai_tro, v.ten_vai_tro,
 
 
-                   bs.id AS bac_si_id, bs.phong_kham_chinh_id, bs.chuyen_khoa_id, ck.ten_khoa
+                   bs.id AS bac_si_id,
+                   COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) AS phong_kham_chinh_id,
+                   COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) AS chuyen_khoa_id,
+                   COALESCE(ck.ten_khoa, ck_nv.ten_khoa) AS ten_khoa
 
 
             FROM nhan_vien nv
@@ -697,6 +700,9 @@ class ScheduleModel:
 
 
             LEFT JOIN chuyen_khoa ck ON bs.chuyen_khoa_id = ck.id
+
+
+            LEFT JOIN chuyen_khoa ck_nv ON nv.chuyen_khoa_id = ck_nv.id
 
 
             WHERE t.id = ?
@@ -867,40 +873,43 @@ class ScheduleModel:
 
 
 
-        # 1. Kiểm tra tối đa 5 người/ca cho mỗi vai trò
+        # 1. Bác sĩ: tối đa 5 bác sĩ/khoa/ca; vị trí khác (Lễ tân, KTV, Dược sĩ): tối đa 5 người/vị trí/ca
 
 
-        cnt, max_cap, is_full = ScheduleModel.check_role_shift_capacity(work_date, ca_lam, staff_row['vai_tro_id'])
+        if staff_row.get('bac_si_id'):
 
 
-        if is_full:
+            effective_dept_id = chuyen_khoa_id or staff_row.get('chuyen_khoa_id')
 
 
-            conn.close()
+            if effective_dept_id:
 
 
-            ca_name = ScheduleModel.CA_LAM_INFO.get(ca_lam, {}).get('ten', f'Ca {ca_lam}')
+                bs_cnt, bs_cap, bs_full = ScheduleModel.check_doctor_dept_capacity(work_date, ca_lam, effective_dept_id)
 
 
-            return False, f"{ca_name} ngày {work_date} đã đủ tối đa {max_cap} nhân sự thuộc bộ phận {staff_row['ten_vai_tro']}!"
+                if bs_full:
 
 
+                    conn.close()
 
 
-
-        # 2. Kiểm tra tối đa 3 bác sĩ cùng chuyên khoa trong một ca
-
-
-        effective_dept_id = chuyen_khoa_id or staff_row.get('chuyen_khoa_id')
+                    ca_name = ScheduleModel.CA_LAM_INFO.get(ca_lam, {}).get('ten', f'Ca {ca_lam}')
 
 
-        if effective_dept_id:
+                    dept_name = staff_row.get('ten_khoa') or 'chuyên khoa này'
 
 
-            bs_cnt, bs_cap, bs_full = ScheduleModel.check_doctor_dept_capacity(work_date, ca_lam, effective_dept_id)
+                    return False, f"{ca_name} ngày {work_date} đã đủ tối đa {bs_cap} bác sĩ thuộc {dept_name}!"
 
 
-            if bs_full:
+        else:
+
+
+            cnt, max_cap, is_full = ScheduleModel.check_role_shift_capacity(work_date, ca_lam, staff_row['vai_tro_id'])
+
+
+            if is_full:
 
 
                 conn.close()
@@ -909,10 +918,7 @@ class ScheduleModel:
                 ca_name = ScheduleModel.CA_LAM_INFO.get(ca_lam, {}).get('ten', f'Ca {ca_lam}')
 
 
-                dept_name = staff_row.get('ten_khoa') or 'chuyên khoa này'
-
-
-                return False, f"{ca_name} ngày {work_date} đã đủ tối đa {bs_cap} bác sĩ thuộc {dept_name}!"
+                return False, f"{ca_name} ngày {work_date} đã đủ tối đa {max_cap} nhân sự thuộc vị trí {staff_row['ten_vai_tro']}!"
 
 
 
@@ -1242,7 +1248,7 @@ class ScheduleModel:
     def approve_schedule(schedule_id, reviewer_user, approved=True):
 
 
-        """Duyệt yêu cầu đăng ký ca làm mới kèm kiểm tra hạn mức 5 người/ca/role và 3 bác sĩ/khoa/ca."""
+        """Duyệt yêu cầu đăng ký ca làm mới (tối đa 5 bác sĩ/khoa/ca hoặc 5 nhân sự/vị trí/ca)."""
 
 
         reviewer_role = reviewer_user.get('vai_tro') if reviewer_user else ''
@@ -1335,37 +1341,37 @@ class ScheduleModel:
                               row['so_luong_kham_toi_da'], exclude=row['id'])
 
 
-            # 1. Kiểm tra hạn mức 5 người/role
+            if row.get('bac_si_id'):
 
 
-            cnt, max_cap, is_full = ScheduleModel.check_role_shift_capacity(row['ngay_lam'], row['ca_lam'], row['vai_tro_id'], exclude_schedule_id=schedule_id)
+                if row.get('chuyen_khoa_id'):
 
 
-            if is_full:
+                    bs_cnt, bs_cap, bs_full = ScheduleModel.check_doctor_dept_capacity(row['ngay_lam'], row['ca_lam'], row['chuyen_khoa_id'], exclude_schedule_id=schedule_id)
 
 
-                conn.close()
+                    if bs_full:
 
 
-                ca_name = ScheduleModel.CA_LAM_INFO.get(row['ca_lam'], {}).get('ten', f"Ca {row['ca_lam']}")
+                        conn.close()
 
 
-                return False, f"{ca_name} ngày {row['ngay_lam']} đã đủ tối đa {max_cap} người thuộc bộ phận {row['ten_vai_tro']}!"
+                        ca_name = ScheduleModel.CA_LAM_INFO.get(row['ca_lam'], {}).get('ten', f"Ca {row['ca_lam']}")
 
 
+                        dept_name = row.get('ten_khoa') or 'chuyên khoa'
 
 
-
-            # 2. Kiểm tra hạn mức tối đa 3 bác sĩ cùng chuyên khoa
-
-
-            if row.get('chuyen_khoa_id'):
+                        return False, f"{ca_name} ngày {row['ngay_lam']} đã đủ tối đa {bs_cap} bác sĩ thuộc {dept_name}!"
 
 
-                bs_cnt, bs_cap, bs_full = ScheduleModel.check_doctor_dept_capacity(row['ngay_lam'], row['ca_lam'], row['chuyen_khoa_id'], exclude_schedule_id=schedule_id)
+            else:
 
 
-                if bs_full:
+                cnt, max_cap, is_full = ScheduleModel.check_role_shift_capacity(row['ngay_lam'], row['ca_lam'], row['vai_tro_id'], exclude_schedule_id=schedule_id)
+
+
+                if is_full:
 
 
                     conn.close()
@@ -1374,10 +1380,7 @@ class ScheduleModel:
                     ca_name = ScheduleModel.CA_LAM_INFO.get(row['ca_lam'], {}).get('ten', f"Ca {row['ca_lam']}")
 
 
-                    dept_name = row.get('ten_khoa') or 'chuyên khoa'
-
-
-                    return False, f"{ca_name} ngày {row['ngay_lam']} đã đủ tối đa {bs_cap} bác sĩ thuộc {dept_name}!"
+                    return False, f"{ca_name} ngày {row['ngay_lam']} đã đủ tối đa {max_cap} người thuộc vị trí {row['ten_vai_tro']}!"
 
 
 
@@ -1617,25 +1620,28 @@ class ScheduleModel:
                                       row['so_luong_kham_toi_da'], exclude=row['id'])
 
 
-                    cnt, max_cap, is_full = ScheduleModel.check_role_shift_capacity(row['ngay_lam'], row['ca_lam'], row['vai_tro_id'], exclude_schedule_id=s_id)
+                    if row.get('bac_si_id'):
 
 
-                    if is_full:
+                        if row.get('chuyen_khoa_id'):
 
 
-                        continue
+                            bs_cnt, bs_cap, bs_full = ScheduleModel.check_doctor_dept_capacity(row['ngay_lam'], row['ca_lam'], row['chuyen_khoa_id'], exclude_schedule_id=s_id)
 
 
+                            if bs_full:
 
 
-
-                    if row.get('chuyen_khoa_id'):
-
-
-                        bs_cnt, bs_cap, bs_full = ScheduleModel.check_doctor_dept_capacity(row['ngay_lam'], row['ca_lam'], row['chuyen_khoa_id'], exclude_schedule_id=s_id)
+                                continue
 
 
-                        if bs_full:
+                    else:
+
+
+                        cnt, max_cap, is_full = ScheduleModel.check_role_shift_capacity(row['ngay_lam'], row['ca_lam'], row['vai_tro_id'], exclude_schedule_id=s_id)
+
+
+                        if is_full:
 
 
                             continue
@@ -1896,22 +1902,61 @@ class ScheduleModel:
     @serialized
 
 
-    def assign_doctor_room(doctor_id, room_id):
+    def assign_doctor_room(doctor_id, room_id, staff_id=None):
 
 
         cursor = get_db().cursor()
 
 
-        cursor.execute('SELECT chuyen_khoa_id FROM bac_si WHERE id = ?', (doctor_id,))
+        dept_id = None
 
 
-        doctor = cursor.fetchone()
+        target_staff_id = staff_id
 
 
-        if not doctor:
+        if doctor_id:
 
 
-            raise CalendarError('Không tìm thấy bác sĩ.')
+            cursor.execute('SELECT chuyen_khoa_id, nhan_vien_id FROM bac_si WHERE id = ?', (doctor_id,))
+
+
+            doctor = cursor.fetchone()
+
+
+            if not doctor:
+
+
+                raise CalendarError('Không tìm thấy bác sĩ.')
+
+
+            dept_id = doctor['chuyen_khoa_id']
+
+
+            target_staff_id = doctor['nhan_vien_id']
+
+
+        elif staff_id:
+
+
+            cursor.execute('SELECT id, chuyen_khoa_id FROM nhan_vien WHERE id = ?', (staff_id,))
+
+
+            nv = cursor.fetchone()
+
+
+            if not nv:
+
+
+                raise CalendarError('Không tìm thấy nhân viên.')
+
+
+            dept_id = nv.get('chuyen_khoa_id')
+
+
+        else:
+
+
+            raise CalendarError('Thiếu mã bác sĩ hoặc nhân viên.')
 
 
         room_id = int(room_id) if room_id is not None else None
@@ -1935,7 +1980,7 @@ class ScheduleModel:
             room = cursor.fetchone()
 
 
-            if not room or room['trang_thai'] != 1 or room['chuyen_khoa_id'] != doctor['chuyen_khoa_id']:
+            if not room or room['trang_thai'] != 1 or (dept_id and room['chuyen_khoa_id'] != dept_id):
 
 
                 raise CalendarError('Phòng không hoạt động hoặc không đúng chuyên khoa.')
@@ -1944,7 +1989,16 @@ class ScheduleModel:
             name = room['ten_phong']
 
 
-            cursor.execute('SELECT * FROM lich_lam_viec WHERE bac_si_id = ? AND ngay_lam >= ?', (doctor_id,date.today().isoformat()))
+            if doctor_id:
+
+
+                cursor.execute('SELECT * FROM lich_lam_viec WHERE bac_si_id = ? AND ngay_lam >= ?', (doctor_id,date.today().isoformat()))
+
+
+            else:
+
+
+                cursor.execute('SELECT * FROM lich_lam_viec WHERE nhan_vien_id = ? AND ngay_lam >= ?', (target_staff_id,date.today().isoformat()))
 
 
             rows = cursor.fetchall()
@@ -1971,10 +2025,19 @@ class ScheduleModel:
                     return False, message
 
 
-        cursor.execute('UPDATE bac_si SET phong_kham_chinh_id = ? WHERE id = ?', (room_id,doctor_id))
+        if doctor_id:
 
 
-        return True, {'message':'Đã phân công phòng: '+name,'phong_kham_chinh_id':room_id,'ten_phong':name}
+            cursor.execute('UPDATE bac_si SET phong_kham_chinh_id = ? WHERE id = ?', (room_id,doctor_id))
+
+
+        if target_staff_id:
+
+
+            cursor.execute('UPDATE nhan_vien SET phong_kham_id = ? WHERE id = ?', (room_id, target_staff_id))
+
+
+        return True, {'message':'Đã phân công phòng: '+name,'phong_kham_chinh_id':room_id,'phong_kham_id':room_id,'ten_phong':name}
 
 
 

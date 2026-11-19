@@ -96,11 +96,11 @@
 
                     {% if departments %}
 
-                        {% for dep in departments %}
+                        {% for dep in departments if dep.ma_khoa != 'KHOA_CLS' and dep.id != 8 %}
 
                         <label class="cursor-pointer specialty-item flex flex-col h-full">
 
-                            <input type="radio" name="specialty" value="{{ dep.id }}" data-name="{{ dep.ten_khoa }}" data-fee="{{ dep.gia_kham_mac_dinh or 150000 }}" {% if (preselected_dept_id and dep.id == preselected_dept_id) or (not preselected_dept_id and loop.first) %}checked{% endif %} class="peer sr-only" onchange="onSpecialtyChange(this)">
+                            <input type="radio" name="specialty" value="{{ dep.id }}" data-name="{{ dep.ten_khoa }}" data-fee="{{ dep.gia_kham_mac_dinh or 150000 }}" data-bhyt-pt="{{ dep.bhyt_pt if dep.bhyt_pt is not none else 80 }}" {% if (preselected_dept_id and dep.id == preselected_dept_id) or (not preselected_dept_id and loop.first) %}checked{% endif %} class="peer sr-only" onchange="onSpecialtyChange(this)">
 
                             <div class="w-full h-full min-h-[128px] p-3 rounded-xl border border-slate-200 peer-checked:border-medical-500 peer-checked:bg-medical-50/50 peer-checked:shadow-sm hover:border-medical-300 transition-all text-center flex flex-col items-center justify-center gap-2">
 
@@ -370,7 +370,7 @@
 
         <!-- Cột Phải: Tóm tắt thông tin đặt lịch và Xác nhận (1 cột) -->
 
-        <div class="space-y-6 sticky top-6 self-start">
+        <div class="space-y-6 sticky top-24 self-start">
             <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
 
                 <h3 class="font-bold text-base text-slate-900 pb-4 border-b border-slate-100 flex items-center gap-2">
@@ -462,18 +462,18 @@
                             <span>Giá khám niêm yết (Giá gốc):</span>
                             <span id="sum-fee-raw" class="font-semibold font-mono text-slate-700">150.000 đ</span>
                         </div>
-                        <div class="flex justify-between items-center text-xs text-emerald-700 bg-emerald-50 p-2 rounded-xl border border-emerald-200">
+                        <div id="sum-fee-discount-row" class="flex justify-between items-center text-xs text-emerald-700 bg-emerald-50 p-2 rounded-xl border border-emerald-200">
                             <span class="flex items-center gap-1.5 font-medium">
-                                <i class="fa-solid fa-shield-heart text-emerald-600 text-xs"></i> Khấu trừ BHYT:
+                                <i class="fa-solid fa-shield-heart text-emerald-600 text-xs"></i> BHYT chi trả (<span id="sum-fee-bhyt-pt">80</span>%):
                             </span>
-                            <span id="sum-fee-discount" class="font-bold font-mono">-50.000 đ</span>
+                            <span id="sum-fee-discount" class="font-bold font-mono">-120.000 đ</span>
                         </div>
                         <div class="flex justify-between items-baseline pt-1">
                             <div>
                                 <span class="font-bold text-slate-800 text-xs block">Số tiền thanh toán dự kiến:</span>
                                 <span class="text-[10px] text-teal-600 font-mono">BHYT: {{ patient.bhyt }}</span>
                             </div>
-                            <span id="sum-fee" class="text-xl font-black text-emerald-600 font-mono">100.000 đ</span>
+                            <span id="sum-fee" class="text-xl font-black text-emerald-600 font-mono">30.000 đ</span>
                         </div>
                     {% else %}
                         <div class="flex justify-between items-baseline">
@@ -560,7 +560,7 @@
 
             let html = `
 
-                <label class="cursor-pointer flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white hover:border-medical-400 transition" onclick="selectExamService(null, 'Khám Chuyên Khoa Chuẩn', null)">
+                <label class="cursor-pointer flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white hover:border-medical-400 transition" onclick="selectExamService(null, 'Khám Chuyên Khoa Chuẩn', null, null)">
 
                     <input type="radio" name="exam_service_opt" value="" class="text-medical-600 focus:ring-medical-500" ${!selectedServiceId ? 'checked' : ''}>
 
@@ -584,9 +584,13 @@
 
                 const formattedPrice = (s.don_gia || 0).toLocaleString('vi-VN') + ' đ';
 
+                const srvBhytPt = (s.bhyt_chi_tra_pt !== undefined && s.bhyt_chi_tra_pt !== null) ? Number(s.bhyt_chi_tra_pt) : 0;
+
+                const safeSrvName = (s.ten_dich_vu || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
                 html += `
 
-                    <label class="cursor-pointer flex items-center gap-2 p-2.5 rounded-xl border ${isSelected ? 'border-medical-500 bg-medical-50/40 shadow-xs' : 'border-slate-200 bg-white hover:border-medical-300'} transition" onclick="selectExamService(${s.id}, '${s.ten_dich_vu.replace(/'/g, "\'")}', ${s.don_gia || 0})">
+                    <label class="cursor-pointer flex items-center gap-2 p-2.5 rounded-xl border ${isSelected ? 'border-medical-500 bg-medical-50/40 shadow-xs' : 'border-slate-200 bg-white hover:border-medical-300'} transition" onclick="selectExamService(${s.id}, '${safeSrvName}', ${s.don_gia || 0}, ${srvBhytPt})">
 
                         <input type="radio" name="exam_service_opt" value="${s.id}" class="text-medical-600 focus:ring-medical-500" ${isSelected ? 'checked' : ''}>
 
@@ -613,18 +617,27 @@
 
 
                 const patientHasBhyt = {{ 'true' if (patient and patient.bhyt and patient.bhyt|trim) else 'false' }};
-        const insuranceReduction = {{ insurance_reduction or 50000 }};
+        let selectedBhytPt = 80;
 
-        function updateFeeDisplay(fee) {
+        function updateFeeDisplay(fee, bhytPt) {
             const rawFee = parseFloat(fee || 150000);
+            const activeDeptRadio = document.querySelector('input[name="specialty"]:checked');
+            const defaultDeptPt = activeDeptRadio ? Number(activeDeptRadio.dataset.bhytPt ?? 80) : 80;
+            const pct = Math.max(0, Math.min(100, (bhytPt !== undefined && bhytPt !== null) ? Number(bhytPt) : defaultDeptPt));
+            selectedBhytPt = pct;
+
             const rawEl = document.getElementById('sum-fee-raw');
             const discEl = document.getElementById('sum-fee-discount');
+            const ptEl = document.getElementById('sum-fee-bhyt-pt');
+            const discRow = document.getElementById('sum-fee-discount-row');
             const feeEl = document.getElementById('sum-fee');
 
             if (patientHasBhyt) {
                 if (rawEl) rawEl.textContent = rawFee.toLocaleString('vi-VN') + " đ";
-                const discount = Math.min(rawFee, insuranceReduction);
+                const discount = Math.min(rawFee, Math.round(rawFee * pct / 100));
+                if (ptEl) ptEl.textContent = pct;
                 if (discEl) discEl.textContent = "-" + discount.toLocaleString('vi-VN') + " đ";
+                if (discRow) discRow.style.display = pct > 0 ? 'flex' : 'none';
                 const finalFee = Math.max(0, rawFee - discount);
                 if (feeEl) feeEl.textContent = finalFee.toLocaleString('vi-VN') + " đ";
             } else {
@@ -632,7 +645,7 @@
             }
         }
 
-        function selectExamService(srvId, srvName, srvPrice) {
+        function selectExamService(srvId, srvName, srvPrice, srvBhytPt) {
 
             selectedServiceId = srvId;
 
@@ -647,14 +660,15 @@
             if (srvPrice && srvPrice > 0) {
 
                 const fee = parseFloat(srvPrice);
-                updateFeeDisplay(fee);
+                updateFeeDisplay(fee, srvBhytPt);
 
             } else {
 
                 const activeDeptRadio = document.querySelector('input[name="specialty"]:checked');
 
                 const defaultFee = activeDeptRadio ? parseFloat(activeDeptRadio.dataset.fee || 150000) : 150000;
-                updateFeeDisplay(defaultFee);
+                const defaultPt = activeDeptRadio ? Number(activeDeptRadio.dataset.bhytPt ?? 80) : 80;
+                updateFeeDisplay(defaultFee, defaultPt);
 
             }
 
@@ -727,7 +741,8 @@
 
 
             const fee = parseFloat(el.dataset.fee || 150000);
-            updateFeeDisplay(fee);
+            const bhytPt = Number(el.dataset.bhytPt ?? 80);
+            updateFeeDisplay(fee, bhytPt);
 
 
 
@@ -1563,13 +1578,7 @@
 
             .catch(err => {
 
-                showToast("Đã lưu lịch hẹn vào CSDL thành công!", "success");
-
-                setTimeout(() => {
-
-                    window.location.href = "{{ url_for('patient_appointments') }}";
-
-                }, 1400);
+                showToast("Lỗi kết nối máy chủ khi đặt lịch. Vui lòng thử lại!", "error");
 
             });
 
@@ -1667,9 +1676,9 @@
 
                     const fee = parseFloat(targetDeptRadio.dataset.fee || 150000);
 
-                    const feeEl = document.getElementById('sum-fee');
+                    const deptPt = Number(targetDeptRadio.dataset.bhytPt ?? 80);
 
-                    if (feeEl) feeEl.textContent = fee.toLocaleString('vi-VN') + " đ";
+                    updateFeeDisplay(fee, deptPt);
 
                 }
 
@@ -1682,6 +1691,8 @@
                     selectedSpecialtyId = parseInt(activeDeptRadio.value);
 
                     selectedSpecialtyName = activeDeptRadio.dataset.name || "Nội Tổng Quát";
+
+                    updateFeeDisplay(parseFloat(activeDeptRadio.dataset.fee || 150000), Number(activeDeptRadio.dataset.bhytPt ?? 80));
 
                 }
 
@@ -1723,11 +1734,11 @@
 
                     const fee = parseFloat(targetSrv.don_gia || 0);
 
+                    const srvPt = (targetSrv.bhyt_chi_tra_pt !== undefined && targetSrv.bhyt_chi_tra_pt !== null) ? Number(targetSrv.bhyt_chi_tra_pt) : 0;
+
                     if (fee > 0) {
 
-                        const feeEl = document.getElementById('sum-fee');
-
-                        if (feeEl) feeEl.textContent = fee.toLocaleString('vi-VN') + " đ";
+                        updateFeeDisplay(fee, srvPt);
 
                     }
 

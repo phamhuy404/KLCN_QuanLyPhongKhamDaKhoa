@@ -43,7 +43,17 @@ class BillingModel:
                 bill['giam_gia'] = giam_gia
                 bill['tong'] = tong
                 bill['bhyt_chi_tra'] = bhyt
+                bill['tien_bhyt_chi_tra'] = bhyt
                 bill['thuc_thu'] = thuc_thu
+                bill['ma_hd'] = bill.get('ma_hoa_don')
+                bill['phuong_thuc'] = bill.get('hinh_thuc_thanh_toan') or (
+                    'Chưa thanh toán' if bill.get('trang_thai') == UNPAID else 'Không rõ'
+                )
+                bill['status'] = {
+                    'Đã thanh toán': 'paid',
+                    'Chưa thanh toán': 'pending',
+                    'Đã hủy': 'canceled',
+                }.get(bill.get('trang_thai'), 'unknown')
 
                 bill['ma_the_bhyt'] = str(bn.get('bhyt') or '').strip() if bn else ''
                 bill['has_bhyt'] = invoice_has_insurance(bill['chi_tiet'], bill['ma_the_bhyt'], bhyt)

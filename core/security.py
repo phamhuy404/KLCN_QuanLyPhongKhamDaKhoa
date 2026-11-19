@@ -174,8 +174,10 @@ def filter_lab_orders_for_user(orders, user=None):
             or positive_id(o.get('dich_vu_chuyen_khoa_id')) == dept_id
         ]
     if role == 'KTV':
+        from core.clinical_data import infer_service_room_code
         staff_id = positive_id(user.get('staff_id'))
         room_id = positive_id(user.get('phong_kham_id'))
+        room_code = str(user.get('ma_phong') or '').strip().upper()
         filtered = []
         for o in orders:
             assigned_ktv = positive_id(o.get('ktv_duoc_chon_id'))
@@ -187,6 +189,11 @@ def filter_lab_orders_for_user(orders, user=None):
                 continue
             if assigned_room is not None:
                 if room_id and assigned_room == room_id:
+                    filtered.append(o)
+                continue
+            inferred_code = infer_service_room_code(o)
+            if room_code and inferred_code:
+                if room_code == inferred_code:
                     filtered.append(o)
                 continue
             if dept_id and svc_dept == dept_id:

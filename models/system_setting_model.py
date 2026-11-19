@@ -10,6 +10,7 @@ class SystemSettingModel:
     _cache = None
     _cache_mtime = None
     _loaded_at = 0
+    _table_ensured = False
     _CACHE_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'system_settings.json')
 
     DEFAULT_MAINTENANCE_PAGES = {
@@ -59,7 +60,9 @@ class SystemSettingModel:
 
     @classmethod
     def _ensure_table(cls):
-        """Khởi tạo bảng cai_dat_he_thong trong SQL Server nếu chưa tồn tại."""
+        """Khởi tạo bảng cai_dat_he_thong trong SQL Server một lần mỗi tiến trình nếu chưa tồn tại."""
+        if cls._table_ensured:
+            return
         try:
             conn = get_db()
             cur = conn.cursor()
@@ -77,8 +80,8 @@ class SystemSettingModel:
             """)
             conn.commit()
             conn.close()
-        except Exception as e:
-            # Ghi nhận ngoại lệ nhẹ nếu không kết nối được CSDL
+            cls._table_ensured = True
+        except Exception:
             pass
 
     @classmethod
@@ -132,7 +135,7 @@ class SystemSettingModel:
                 k = row.get('khoa')
                 v = row.get('gia_tri')
                 if k in ('maintenance_patient', 'maintenance_staff'):
-                    settings[k] = (v == '1' or v.lower() == 'true')
+                    settings[k] = (v == '1' or str(v or '').lower() == 'true')
                 elif k == 'maintenance_pages':
                     try:
                         parsed_pages = json.loads(v) if isinstance(v, str) else (v or {})

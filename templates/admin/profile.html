@@ -202,21 +202,21 @@
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <div>
                                         <span class="text-[11px] text-slate-500 block mb-1">Giá khám gốc (VNĐ)</span>
-                                        <input type="number" step="1000" min="10000" name="gia_kham" id="profile_gia_kham" data-insurance-reduction="{{ insurance_reduction|float }}"
+                                        <input type="number" step="1000" min="10000" name="gia_kham" id="profile_gia_kham" data-bhyt-pt="{{ staff.bhyt_pt or 80 }}"
                                                value="{{ '{:.0f}'.format(staff.gia_kham_goc or 150000) }}" oninput="recalcProfileBhyt(this.value)"
                                                class="w-full p-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-medical-500 font-mono font-bold text-slate-800">
                                     </div>
                                     <div class="p-2.5 rounded-xl bg-teal-50/70 border border-teal-200 text-teal-800">
-                                        <span class="text-[11px] text-teal-700 block font-semibold">Giảm BHYT mô phỏng</span>
-                                        <span class="font-mono font-bold text-sm text-teal-800" id="profile_bhyt_support">- {{ "{:,.0f}".format([staff.gia_kham_goc or 0, insurance_reduction]|min) }} đ</span>
+                                        <span class="text-[11px] text-teal-700 block font-semibold">BHYT chi trả ({{ staff.bhyt_pt or 80 }}%)</span>
+                                        <span class="font-mono font-bold text-sm text-teal-800" id="profile_bhyt_support">- {{ "{:,.0f}".format(staff.bhyt_ho_tro or 0) }} đ</span>
                                     </div>
                                     <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-800">
                                         <span class="text-[11px] text-emerald-700 block font-semibold">Bệnh nhân BHYT phải trả</span>
-                                        <span class="font-mono font-bold text-sm text-emerald-700" id="profile_copay">{{ "{:,.0f}".format([0, (staff.gia_kham_goc or 0)-insurance_reduction]|max) }} đ</span>
+                                        <span class="font-mono font-bold text-sm text-emerald-700" id="profile_copay">{{ "{:,.0f}".format(staff.gia_kham_bhyt or 0) }} đ</span>
                                     </div>
                                 </div>
                                 <p class="text-[11px] text-slate-500 italic mt-1">
-                                    BHYT là mức giảm mô phỏng cố định do Admin cấu hình, áp dụng một lần trên tổng hóa đơn. Không có BHYT trả giá gốc.</p>
+                                    BHYT chi trả theo tỷ lệ % cấu hình của dịch vụ khám khoa ({{ staff.bhyt_pt or 80 }}%). Không có BHYT trả giá gốc.</p>
                             </div>
                         </div>
                     </div>
@@ -272,7 +272,8 @@
 <script>
 function recalcProfileBhyt(val) {
     const v = parseFloat(val) || 0;
-    const support = Math.min(v, Number(document.getElementById('profile_gia_kham').dataset.insuranceReduction) || 0);
+    const pct = Number(document.getElementById('profile_gia_kham').dataset.bhytPt) || 80;
+    const support = Math.min(v, Math.round(v * pct / 100));
     const copay = Math.max(0, v - support);
     const sEl = document.getElementById('profile_bhyt_support');
     const cEl = document.getElementById('profile_copay');

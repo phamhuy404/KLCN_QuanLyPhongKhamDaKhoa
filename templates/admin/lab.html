@@ -34,7 +34,12 @@
 
         <div class="flex items-center gap-2.5">
             <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 text-teal-700 text-xs font-bold border border-teal-100">
-                <i class="fa-solid fa-microscope text-teal-600"></i> Phòng Lab và Máy chụp PACS sẵn sàng
+                <i class="fa-solid fa-door-open text-teal-600"></i>
+                {% if current_room_name %}
+                    Phòng phụ trách: {{ current_room_name }}{% if current_room_code %} ({{ current_room_code }}){% endif %}
+                {% else %}
+                    Phòng Lab và Máy chụp PACS sẵn sàng
+                {% endif %}
             </span>
         </div>
     </div>
@@ -164,6 +169,10 @@
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-1">
             <div><span class="text-slate-400">Bệnh nhân:</span> <strong class="text-slate-800" id="modal-patient-name">Hoàng Bảo Nam</strong> (<span id="modal-patient-code" class="font-mono font-bold">BN2609001</span>)</div>
             <div><span class="text-slate-400">Dịch vụ:</span> <strong class="text-teal-700" id="modal-service-name">Nội soi dạ dày tá tràng</strong></div>
+            <div id="modal-room-ref-row" class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-0.5">
+                <span id="modal-room-badge" class="hidden text-sky-700 font-semibold"><i class="fa-solid fa-door-open mr-1"></i><span></span></span>
+                <span id="modal-ref-range-badge" class="hidden text-teal-700 font-semibold"><i class="fa-solid fa-ruler mr-1"></i><span></span></span>
+            </div>
         </div>
 
         <div id="modal-approved-warning" class="hidden p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
@@ -172,21 +181,21 @@
 
         <div class="space-y-3 text-xs">
             <div>
-                <label class="block font-semibold text-slate-700 mb-1">Mô tả chi tiết / Diễn giải hình ảnh</label>
-                <textarea id="modal-result-detail" rows="3" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-medical-500">Kết quả xét nghiệm bình thường.</textarea>
+                <label class="block font-semibold text-slate-700 mb-1">Ghi chú kỹ thuật thực hiện / Diễn giải đo chụp</label>
+                <textarea id="modal-result-detail" rows="2" placeholder="Ghi nhận tình trạng thực hiện kỹ thuật, chất lượng phim/ảnh hoặc diễn giải đo chụp..." class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-medical-500"></textarea>
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-700 mb-1">Kết luận chẩn đoán hình ảnh / xét nghiệm</label>
-                <input type="text" id="modal-conclusion" value="" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-medical-500">
+                <label class="block font-semibold text-slate-700 mb-1">Chỉ số đo / Kết quả ghi nhận <span class="text-[10px] font-normal text-slate-400">(có thể để trống nếu chỉ tải ảnh/tài liệu đo chụp lên cho bác sĩ)</span></label>
+                <input type="text" id="modal-conclusion" value="" placeholder="Ví dụ: 5.2 mmol/L hoặc Nhịp xoang đều 76 l/p..." class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-medical-500">
             </div>
 
-            <!-- Upload ảnh chụp siêu âm, X-quang, nội soi (Tối đa 10 ảnh) -->
+            <!-- Upload ảnh/tài liệu đo chụp (siêu âm, X-quang, nội soi, ECG - Tối đa 10 ảnh) -->
             <div>
                 <label class="block font-semibold text-slate-700 mb-1 flex items-center justify-between">
                     <span class="flex items-center gap-1.5">
                         <i class="fa-solid fa-images text-medical-600"></i>
-                        <span>Ảnh chụp Cận lâm sàng (Tối đa 10 ảnh)</span>
+                        <span>Tài liệu và Ảnh chụp đo đạc CLS (Tối đa 10 ảnh)</span>
                     </span>
                     <span class="text-[11px] text-slate-400 font-mono" id="lab-image-count-badge">0 / 10 ảnh</span>
                 </label>
@@ -242,7 +251,9 @@
 <script>
     let rawLabOrders = JSON.parse(document.getElementById('lab-orders-data').textContent || '[]');
     let labOrders = rawLabOrders.map(o => ({
-        id: o.id,
+        id: o.chi_tiet_id || o.id,
+        phieu_id: o.id,
+        chi_tiet_id: o.chi_tiet_id || o.id,
         ma_cd: o.ma_chi_dinh,
         patient_id: o.patient_id,
         benh_nhan: o.benh_nhan,
@@ -251,7 +262,7 @@
         loai: o.loai || 'Xét nghiệm',
         bac_si: o.bac_si,
         gio: (o.thoi_gian_chi_dinh || '').toString().slice(11, 16) || '08:30',
-        status: o.trang_thai === 'Đã hoàn thành' || o.trang_thai === 'Đã duyệt' ? 'completed' : (o.trang_thai === 'Đang thực hiện' || o.trang_thai === 'Chờ duyệt' ? 'processing' : 'waiting'),
+        status: (o.trang_thai === 'Đã hoàn thành' || o.trang_thai === 'Đã duyệt' || o.trang_thai === 'DA_DUYET') ? 'completed' : ((o.trang_thai === 'Đang thực hiện' || o.trang_thai === 'Chờ duyệt' || o.trang_thai === 'Đã có kết quả') ? 'processing' : 'waiting'),
         trang_thai_raw: o.trang_thai || '',
         trang_thai_thanh_toan: o.trang_thai_thanh_toan || 'Chưa thanh toán',
         ket_qua: o.ket_qua || '',
@@ -433,7 +444,7 @@
 
             // Nút thao tác
             let actionBtn = '';
-            let pdfBtn = `<a href="/admin/lab-order/${order.id}/pdf" target="_blank" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs inline-flex items-center gap-1 ml-1" title="In phiếu chỉ định PDF"><i class="fa-solid fa-file-pdf text-rose-600"></i></a>`;
+            let pdfBtn = `<a href="/admin/lab-order/${order.phieu_id}/pdf" target="_blank" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs inline-flex items-center gap-1 ml-1" title="In phiếu chỉ định PDF"><i class="fa-solid fa-file-pdf text-rose-600"></i></a>`;
             if (order.bac_si_duyet && order.status === 'completed') {
                 actionBtn = `<button type="button" onclick="openResultModal(${order.id})" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-semibold text-xs"><i class="fa-solid fa-eye mr-1"></i> Xem</button>${pdfBtn}`;
             } else if (order.ket_qua && (userRole === 'ADMIN' || userRole === 'BACSI')) {
@@ -480,8 +491,8 @@
 
         const filtered = labOrders.filter(o => {
             const matchQ = !query || (window.fuzzyMatchRecord
-                ? window.fuzzyMatchRecord(query, [o.ma_cd, o.benh_nhan, o.ma_bn, o.dich_vu, o.loai, o.bac_si])
-                : (o.ma_cd.toLowerCase().includes(query) || o.benh_nhan.toLowerCase().includes(query) || o.dich_vu.toLowerCase().includes(query)));
+                ? window.fuzzyMatchRecord(query, [o.ma_cd, o.benh_nhan, o.ma_bn, o.dich_vu, o.loai, o.bac_si, o.phong_ktv, o.ktv_duoc_chon])
+                : (o.ma_cd.toLowerCase().includes(query) || o.benh_nhan.toLowerCase().includes(query) || o.dich_vu.toLowerCase().includes(query) || (o.phong_ktv || '').toLowerCase().includes(query)));
             const matchT = !typeFilter || o.loai === typeFilter;
             const matchS = !statusFilter || o.status === statusFilter;
             return matchQ && matchT && matchS;
@@ -500,6 +511,24 @@
         document.getElementById('modal-patient-name').innerText = o.benh_nhan;
         document.getElementById('modal-patient-code').innerText = o.ma_bn;
         document.getElementById('modal-service-name').innerText = o.dich_vu;
+        const roomBadge = document.getElementById('modal-room-badge');
+        if (roomBadge) {
+            if (o.phong_ktv) {
+                roomBadge.querySelector('span').innerText = `Phòng: ${o.phong_ktv}${o.ktv_duoc_chon ? ' (' + o.ktv_duoc_chon + ')' : ''}`;
+                roomBadge.classList.remove('hidden');
+            } else {
+                roomBadge.classList.add('hidden');
+            }
+        }
+        const refBadge = document.getElementById('modal-ref-range-badge');
+        if (refBadge) {
+            if (o.chi_so_binh_thuong || o.don_vi_do) {
+                refBadge.querySelector('span').innerText = `Tham chiếu: ${o.chi_so_binh_thuong || o.don_vi_do}`;
+                refBadge.classList.remove('hidden');
+            } else {
+                refBadge.classList.add('hidden');
+            }
+        }
         document.getElementById('modal-result-detail').value = o.ket_qua || '';
         document.getElementById('modal-conclusion').value = o.ket_qua ? o.ket_qua.split('\n')[0] : '';
 
@@ -553,10 +582,13 @@
         const orderId = document.getElementById('modal-order-id').value;
         const ketQua = document.getElementById('modal-conclusion').value.trim();
         const moTa = document.getElementById('modal-result-detail').value.trim();
-        if (!orderId || !ketQua) {
-            alert('Vui lòng nhập kết luận xét nghiệm!');
+        if (!orderId || (!ketQua && !moTa && modalSelectedLabImages.length === 0)) {
+            alert('Vui lòng tải lên ảnh/tài liệu đo chụp hoặc nhập ghi chú/kết quả!');
             return;
         }
+        const combinedResult = ketQua
+            ? (ketQua + (moTa && moTa !== ketQua ? '\n' + moTa : ''))
+            : (moTa || `Đã thực hiện đo chụp và tải lên ${modalSelectedLabImages.length} tư liệu hình ảnh CLS`);
 
         const o = labOrders.find(x => x.id === parseInt(orderId));
         if (o && o.trang_thai_thanh_toan !== 'Đã thanh toán') {
@@ -571,7 +603,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     chi_tiet_id: parseInt(orderId),
-                    ket_qua: ketQua + (moTa && moTa !== ketQua ? '\n' + moTa : ''),
+                    ket_qua: combinedResult,
                     images: modalSelectedLabImages
                 })
             });

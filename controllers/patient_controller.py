@@ -247,6 +247,13 @@ def booking():
     departments = ClinicModel.get_all_departments(active_only=True)
     doctors = UserModel.get_all_doctors()
     exam_services = ClinicModel.get_exam_services(active_only=True)
+    dept_bhyt_map = {}
+    for srv in exam_services:
+        ck_id = srv.get('chuyen_khoa_id')
+        if ck_id and srv.get('loai_dich_vu') == 'Khám bệnh' and ck_id not in dept_bhyt_map:
+            dept_bhyt_map[ck_id] = int(srv.get('bhyt_chi_tra_pt') if srv.get('bhyt_chi_tra_pt') is not None else 80)
+    for dep in departments:
+        dep['bhyt_pt'] = dept_bhyt_map.get(dep.get('id'), 80)
 
     preselected_dept_id = request.args.get('chuyen_khoa_id', type=int) or request.args.get('department_id', type=int) or request.args.get('dept_id', type=int) or request.args.get('khoa_id', type=int)
     preselected_service_id = request.args.get('service_id', type=int) or request.args.get('dich_vu_id', type=int) or request.args.get('exam_service_id', type=int)
@@ -538,7 +545,9 @@ def feedbacks():
 
         phieu_kham_id = request.form.get('phieu_kham_id', type=int)
 
-        FeedbackModel.create(patient_id, phieu_kham_id, chu_de, diem_danh_gia, noi_dung)
+        ok, msg = FeedbackModel.create(patient_id, phieu_kham_id, chu_de, diem_danh_gia, noi_dung)
+
+        flash(msg, 'success' if ok else 'error')
 
         return redirect(url_for('patient.feedbacks'))
 

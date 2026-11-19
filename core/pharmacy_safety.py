@@ -57,6 +57,54 @@ def validate_items(cursor, items, stock=False):
     return totals
 
 
+ALLERGY_GROUPS = (
+    (('penicillin', 'amoxicillin', 'ampicillin', 'augmentin', 'beta-lactam', 'beta lactam'),
+     ('penicillin', 'amoxicillin', 'ampicillin', 'augmentin', 'clavulanate', 'cefpodoxime', 'cef', 'ceph')),
+    (('sulfa', 'sulfonamid', 'bactrim'), ('sulfa', 'sulfamethoxazole', 'trimethoprim', 'bactrim')),
+    (('aspirin', 'nsaid', 'ibuprofen', 'diclofenac'), ('aspirin', 'ibuprofen', 'diclofenac', 'naproxen', 'meloxicam', 'celecoxib')),
+    (('paracetamol', 'acetaminophen'), ('paracetamol', 'acetaminophen')),
+)
+
+
+def allergy_conflicts(cursor, patient_id, items):
+    """Trả về danh sách thuốc xung đột với dị ứng của bệnh nhân (so khớp tên, hoạt chất và nhóm chéo)."""
+    import re
+    texts = []
+    try:
+        cursor.execute('SELECT di_ung FROM benh_nhan WHERE id = ?', (patient_id,))
+        row = cursor.fetchone()
+        if row and row.get('di_ung'):
+            texts.append(str(row['di_ung']))
+    except Exception:
+        pass
+    try:
+        cursor.execute('SELECT dm.ten_di_ung FROM benh_nhan_di_ung b JOIN danh_muc_di_ung dm ON b.di_ung_id = dm.id WHERE b.benh_nhan_id = ?', (patient_id,))
+        for row in cursor.fetchall() or []:
+            texts.append(str(row.get('ten_di_ung') or ''))
+    except Exception:
+        pass
+    allergy = ' '.join(texts).lower().strip()
+    if not allergy or any(w in allergy for w in ('không có', 'chưa có', 'chưa ghi nhận')):
+        return []
+    keywords = [k for k in re.split(r'[,;\s]+', allergy) if len(k) > 2]
+    found = []
+    for item in items or []:
+        try:
+            cursor.execute('SELECT ten_thuoc, hoat_chat FROM thuoc WHERE id = ?', (integer(item.get('thuoc_id')),))
+            drug = cursor.fetchone()
+        except Exception:
+            drug = None
+        if not drug:
+            continue
+        label = f"{drug.get('ten_thuoc') or ''} {drug.get('hoat_chat') or ''}".lower()
+        hit = any(k in label for k in keywords) or any(
+            any(a in allergy for a in allergens) and any(d in label for d in drugs)
+            for allergens, drugs in ALLERGY_GROUPS)
+        if hit:
+            found.append(drug.get('ten_thuoc'))
+    return found
+
+
 def invoices(cursor, prescription):
     visit = prescription.get('phieu_kham_id')
     if not visit:

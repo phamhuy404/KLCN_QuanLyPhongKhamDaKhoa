@@ -5,10 +5,10 @@ import os
 SECRET_KEY = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
 DEBUG = True
 
-# VietQR / bank notification. Leave unset until the clinic configures a real account.
+# Cấu hình VietQR mặc định (có thể ghi đè qua biến môi trường)
 BANK_ID = os.environ.get('BANK_ID', 'MB').strip().upper()
-BANK_ACCOUNT_NO = os.environ.get('BANK_ACCOUNT_NO', '0932743258').strip()
-BANK_ACCOUNT_NAME = os.environ.get('BANK_ACCOUNT_NAME', 'Phòng Khám Đa Khoa H2T Care').strip()
+BANK_ACCOUNT_NO = os.environ.get('BANK_ACCOUNT_NO', '0774603405').strip()
+BANK_ACCOUNT_NAME = os.environ.get('BANK_ACCOUNT_NAME', 'PHAM QUOC HUY').strip()
 PAYMENT_WEBHOOK_SECRET = os.environ.get('PAYMENT_WEBHOOK_SECRET', '').strip()
 
 MOBILE_TOKEN_TTL_SECONDS = 3600
@@ -39,13 +39,13 @@ AUTO_RESTORE_ON_STARTUP = os.environ.get('AUTO_RESTORE_ON_STARTUP', 'false').low
 AUTO_BACKUP_INTERVAL_HOURS = int(os.environ.get('AUTO_BACKUP_INTERVAL_HOURS', '2'))
 AUTO_BACKUP_MAX_KEEP = int(os.environ.get('AUTO_BACKUP_MAX_KEEP', '5'))
 
-# Cấu hình Email SMTP (Bảo mật thông tin gửi mail)
+# Cấu hình Email SMTP (Đọc từ biến môi trường, không lưu cứng mật khẩu thật)
 SMTP_SERVER = os.environ.get('SMTP_SERVER', 'smtp.gmail.com')
 SMTP_PORT = int(os.environ.get('SMTP_PORT', '587'))
-SMTP_USERNAME = os.environ.get('SMTP_USERNAME', 'phmhuy74@gmail.com')
-SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', 'cbvu odyp uejx yedn')
+SMTP_USERNAME = os.environ.get('SMTP_USERNAME', '')
+SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
 SMTP_USE_TLS = os.environ.get('SMTP_USE_TLS', 'true').lower() in ('true', '1', 'yes')
-SMTP_SENDER_EMAIL = os.environ.get('SMTP_SENDER_EMAIL', os.environ.get('SMTP_USERNAME', 'phmhuy74@gmail.com'))
+SMTP_SENDER_EMAIL = os.environ.get('SMTP_SENDER_EMAIL', SMTP_USERNAME)
 SMTP_SENDER_NAME = os.environ.get('SMTP_SENDER_NAME', 'Phòng Khám Đa Khoa H2T Care')
 
 # Múi giờ hệ thống (Việt Nam UTC+7)

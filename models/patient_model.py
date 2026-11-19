@@ -420,7 +420,7 @@ class PatientModel:
                         SELECT 
                             pk.id, pk.benh_nhan_id, pk.lich_hen_id, pk.bac_si_id, pk.phong_kham_id, pk.ma_phieu, pk.thoi_gian_kham, pk.ly_do_kham, pk.trieu_chung,
                             pk.chan_doan_so_bo, pk.chan_doan_icd, pk.huong_dieu_tri, pk.loi_dan, pk.ngay_tai_kham,
-                            pk.hinh_anh_kham, pk.trang_thai,
+                            pk.hinh_anh_kham, pk.trang_thai, bs.chuyen_khoa_id AS bac_si_chuyen_khoa_id,
                             COALESCE(nv.ho_ten, N'Bác sĩ trực') AS bac_si,
                             COALESCE(ck.ten_khoa, N'Khoa Nội Tổng Quát') AS khoa,
                             COALESCE(p.ten_phong, N'Phòng Khám Nội 1') AS phong
@@ -438,7 +438,7 @@ class PatientModel:
                         SELECT 
                             pk.id, pk.benh_nhan_id, pk.lich_hen_id, pk.bac_si_id, pk.phong_kham_id, pk.ma_phieu, pk.thoi_gian_kham, pk.ly_do_kham, pk.trieu_chung,
                             pk.chan_doan_so_bo, pk.chan_doan_icd, pk.huong_dieu_tri, pk.loi_dan, pk.ngay_tai_kham,
-                            NULL AS hinh_anh_kham, pk.trang_thai,
+                            NULL AS hinh_anh_kham, pk.trang_thai, bs.chuyen_khoa_id AS bac_si_chuyen_khoa_id,
                             COALESCE(nv.ho_ten, N'Bác sĩ trực') AS bac_si,
                             COALESCE(ck.ten_khoa, N'Khoa Nội Tổng Quát') AS khoa,
                             COALESCE(p.ten_phong, N'Phòng Khám Nội 1') AS phong
@@ -452,6 +452,7 @@ class PatientModel:
                     ''', chunk)
                     encounters.extend([dict(r) for r in cursor.fetchall()])
 
+            encounters = PatientModel._scope_encounters_for_doctor(encounters)
             result_map = {pid: [] for pid in unique_ids}
             if not encounters:
                 return result_map
@@ -467,11 +468,14 @@ class PatientModel:
 
                 cursor.execute(f'''
                     SELECT cd.phieu_kham_id, ct.id AS chi_tiet_id, dv.ten_dich_vu AS ten,
-                           dv.loai_dich_vu AS loai, ct.ket_qua, ct.file_ket_qua,
-                           ct.ktv_thuc_hien AS bac_si_thuc_hien, ct.trang_thai
+                           dv.loai_dich_vu AS loai, dv.don_vi_do, dv.chi_so_binh_thuong,
+                           ct.ket_qua, ct.gia_tri_do, ct.is_panic, ct.file_ket_qua,
+                           COALESCE(ct.ktv_thuc_hien, ct.nguoi_nhap) AS bac_si_thuc_hien,
+                           ct.nguoi_nhap, ct.trang_thai, pk_ktv.ten_phong AS ten_phong_ktv
                     FROM phieu_chi_dinh cd
                     JOIN chi_tiet_chi_dinh ct ON cd.id = ct.phieu_chi_dinh_id
                     JOIN dich_vu dv ON ct.dich_vu_id = dv.id
+                    LEFT JOIN phong_kham pk_ktv ON ct.phong_ktv_id = pk_ktv.id
                     WHERE cd.phieu_kham_id IN ({ph})
                 ''', chunk)
                 for r in cursor.fetchall():
@@ -490,8 +494,8 @@ class PatientModel:
                     dt_map[r['phieu_kham_id']] = dict(r)
 
                 cursor.execute(f'''
-                    SELECT dt.phieu_kham_id, t.ten_thuoc AS ten, t.hoat_chat,
-                           ct.so_luong, t.don_vi_tinh, ct.cach_dung
+                    SELECT dt.phieu_kham_id, ct.thuoc_id, t.ten_thuoc AS ten, t.hoat_chat,
+                           ct.so_luong, t.don_vi_tinh, t.don_gia, ct.cach_dung
                     FROM don_thuoc dt
                     JOIN chi_tiet_don_thuoc ct ON dt.id = ct.don_thuoc_id
                     JOIN thuoc t ON ct.thuoc_id = t.id
@@ -542,6 +546,23 @@ class PatientModel:
                 own_conn.close()
 
     @staticmethod
+    def _scope_encounters_for_doctor(encounters):
+        """Bác sĩ chỉ thấy các phiếu khám thuộc chuyên khoa của mình."""
+        try:
+            from flask import has_request_context, session, g
+            if not has_request_context():
+                return encounters
+            user = getattr(g, 'authenticated_user', None) or session.get('user') or {}
+            if user.get('vai_tro') != 'BACSI':
+                return encounters
+            dept = user.get('chuyen_khoa_id')
+            if not dept:
+                return encounters
+            return [e for e in encounters if e.get('bac_si_chuyen_khoa_id') in (None, dept) or str(e.get('bac_si_chuyen_khoa_id')) == str(dept)]
+        except Exception:
+            return encounters
+
+    @staticmethod
     def get_patient_history(patient_id, approved_only=None):
 
         """Lấy danh sách các phiếu khám, đơn thuốc và cận lâm sàng của bệnh nhân."""
@@ -562,7 +583,7 @@ class PatientModel:
 
                     pk.chan_doan_so_bo, pk.chan_doan_icd, pk.huong_dieu_tri, pk.loi_dan, pk.ngay_tai_kham,
 
-                    pk.hinh_anh_kham, pk.trang_thai,
+                    pk.hinh_anh_kham, pk.trang_thai, bs.chuyen_khoa_id AS bac_si_chuyen_khoa_id,
 
                     COALESCE(nv.ho_ten, N'Bác sĩ trực') AS bac_si,
 
@@ -598,7 +619,7 @@ class PatientModel:
 
                     pk.chan_doan_so_bo, pk.chan_doan_icd, pk.huong_dieu_tri, pk.loi_dan, pk.ngay_tai_kham,
 
-                    NULL AS hinh_anh_kham, pk.trang_thai,
+                    NULL AS hinh_anh_kham, pk.trang_thai, bs.chuyen_khoa_id AS bac_si_chuyen_khoa_id,
 
                     COALESCE(nv.ho_ten, N'Bác sĩ trực') AS bac_si,
 
@@ -624,6 +645,8 @@ class PatientModel:
 
             encounters = [dict(r) for r in cursor.fetchall()]
 
+        encounters = PatientModel._scope_encounters_for_doctor(encounters)
+
         if not encounters:
 
             conn.close()
@@ -648,19 +671,33 @@ class PatientModel:
 
                 dv.loai_dich_vu AS loai,
 
+                dv.don_vi_do,
+
+                dv.chi_so_binh_thuong,
+
                 ct.ket_qua,
+
+                ct.gia_tri_do,
+
+                ct.is_panic,
 
                 ct.file_ket_qua,
 
-                ct.ktv_thuc_hien AS bac_si_thuc_hien,
+                COALESCE(ct.ktv_thuc_hien, ct.nguoi_nhap) AS bac_si_thuc_hien,
 
-                ct.trang_thai
+                ct.nguoi_nhap,
+
+                ct.trang_thai,
+
+                pk_ktv.ten_phong AS ten_phong_ktv
 
             FROM phieu_chi_dinh cd
 
             JOIN chi_tiet_chi_dinh ct ON cd.id = ct.phieu_chi_dinh_id
 
             JOIN dich_vu dv ON ct.dich_vu_id = dv.id
+
+            LEFT JOIN phong_kham pk_ktv ON ct.phong_ktv_id = pk_ktv.id
 
             WHERE cd.phieu_kham_id IN ({placeholders})
 
@@ -905,6 +942,12 @@ class PatientModel:
                     return False, None, res_bhyt
 
                 data['bhyt'] = res_bhyt
+
+            if not clinical_value(data.get('ngay_sinh')):
+
+                conn.close()
+
+                return False, None, 'Ngày sinh là bắt buộc!'
 
             if data.get('ngay_sinh'):
 

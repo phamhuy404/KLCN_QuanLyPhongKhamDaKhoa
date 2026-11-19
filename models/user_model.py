@@ -5,7 +5,7 @@ from core.database import get_db
 from core.security import hash_password, verify_password
 
 from core.audit import AuditLogger
-from core.billing_policy import invoice_totals
+from core.billing_policy import invoice_totals, service_bhyt_percent
 
 from core.scheduling import serialized
 
@@ -47,14 +47,6 @@ class UserModel:
         user_row = cursor.fetchone()
 
         is_valid = verify_password(user_row['password'], password) if user_row else False
-        if user_row and not is_valid:
-            # Ho tro linh hoat ca hai mat khau mau tuong thich giua README va CSDL
-            if user_row.get('username') == 'admin' and password in ('123456', 'admin123'):
-                is_valid = True
-            elif user_row.get('vai_tro_id') == 6 and password in ('123', '123456'):
-                is_valid = True
-            elif user_row.get('vai_tro_id') in (2, 3, 4, 5) and password in ('123', 'Password@123'):
-                is_valid = True
 
         if not user_row or not is_valid:
             conn.close()
@@ -112,11 +104,16 @@ class UserModel:
 
                 SELECT nv.id AS staff_id, nv.ma_nhan_vien, nv.ho_ten, nv.chuc_vu, nv.email, nv.trang_thai AS staff_status,
 
-                       bs.id AS bac_si_id, bs.hoc_vi, bs.chuyen_khoa_id, bs.phong_kham_chinh_id
+                       bs.id AS bac_si_id, bs.hoc_vi,
+                       COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) AS chuyen_khoa_id,
+                       COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) AS phong_kham_chinh_id,
+                       pk_nv.ma_phong, pk_nv.ten_phong
 
                 FROM nhan_vien nv
 
                 LEFT JOIN bac_si bs ON bs.nhan_vien_id = nv.id
+
+                LEFT JOIN phong_kham pk_nv ON COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) = pk_nv.id
 
                 WHERE nv.tai_khoan_id = ?
 
@@ -148,7 +145,13 @@ class UserModel:
 
                     'chuyen_khoa_id': staff_row.get('chuyen_khoa_id'),
 
-                    'phong_kham_chinh_id': staff_row.get('phong_kham_chinh_id')
+                    'phong_kham_chinh_id': staff_row.get('phong_kham_chinh_id'),
+
+                    'phong_kham_id': staff_row.get('phong_kham_chinh_id'),
+
+                    'ma_phong': staff_row.get('ma_phong'),
+
+                    'ten_phong': staff_row.get('ten_phong')
 
                 })
 
@@ -240,6 +243,7 @@ class UserModel:
                        COALESCE(bs.chuyen_khoa_id, nv.chuyen_khoa_id) AS chuyen_khoa_id,
                        COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) AS phong_kham_id,
                        bs.phong_kham_chinh_id,
+                       pk_staff.ma_phong, pk_staff.ten_phong,
                        bs.hoc_vi
 
                 FROM tai_khoan t
@@ -251,6 +255,8 @@ class UserModel:
                 LEFT JOIN nhan_vien nv ON nv.tai_khoan_id = t.id
 
                 LEFT JOIN bac_si bs ON bs.nhan_vien_id = nv.id
+
+                LEFT JOIN phong_kham pk_staff ON COALESCE(bs.phong_kham_chinh_id, nv.phong_kham_id) = pk_staff.id
 
                 WHERE t.id = ?
 
@@ -360,6 +366,16 @@ class UserModel:
                 conn.close()
 
                 return False, 'Số điện thoại này đã được đăng ký tài khoản!'
+
+            if email and str(email).strip():
+
+                cursor.execute('SELECT id FROM tai_khoan WHERE LOWER(email) = LOWER(?)', (str(email).strip(),))
+
+                if cursor.fetchone():
+
+                    conn.close()
+
+                    return False, 'Địa chỉ email này đã được sử dụng cho một tài khoản khác!'
 
 
 
@@ -1668,7 +1684,7 @@ class UserModel:
 
 
 
-            # Cập nhật thông tin bác sĩ nếu là bác sĩ
+            # Cập nhật thông tin chuyên khoa / phòng làm việc cho bác sĩ hoặc KTV
 
             if 'chuyen_khoa_id' in data or 'phong_kham_id' in data or 'hoc_vi' in data:
 
@@ -1676,11 +1692,20 @@ class UserModel:
 
                 bs = cursor.fetchone()
 
+                ck_id = data.get('chuyen_khoa_id') if 'chuyen_khoa_id' in data else None
+
+                pk_id = data.get('phong_kham_id') if 'phong_kham_id' in data else None
+
+                cursor.execute('''
+
+                    UPDATE nhan_vien
+                    SET chuyen_khoa_id = COALESCE(?, chuyen_khoa_id),
+                        phong_kham_id = CASE WHEN ? = 1 THEN ? ELSE phong_kham_id END
+                    WHERE id = ?
+
+                ''', (ck_id, 1 if 'phong_kham_id' in data else 0, pk_id, staff_id))
+
                 if bs:
-
-                    ck_id = data.get('chuyen_khoa_id') or 1
-
-                    pk_id = data.get('phong_kham_id')
 
                     hoc_vi = data.get('hoc_vi', 'Bác sĩ')
 
@@ -1688,7 +1713,7 @@ class UserModel:
 
                         UPDATE bac_si SET chuyen_khoa_id = ?, phong_kham_chinh_id = ?, hoc_vi = ? WHERE id = ?
 
-                    ''', (ck_id, pk_id, hoc_vi, bs['id']))
+                    ''', (ck_id or 1, pk_id, hoc_vi, bs['id']))
 
 
 
@@ -2284,6 +2309,48 @@ class UserModel:
 
 
     @staticmethod
+    def change_own_password(account_id, current_password, new_password):
+        """Người dùng tự đổi mật khẩu sau khi xác thực mật khẩu hiện tại."""
+        if not current_password:
+            return False, 'Vui lòng nhập mật khẩu hiện tại!'
+        if not new_password or len(new_password) < 6:
+            return False, 'Mật khẩu mới phải có tối thiểu 6 ký tự!'
+        if current_password == new_password:
+            return False, 'Mật khẩu mới không được trùng với mật khẩu hiện tại!'
+
+        conn = get_db()
+        cursor = conn.cursor()
+        try:
+            cursor.execute('SELECT id, username, password FROM tai_khoan WHERE id = ? AND trang_thai = 1', (account_id,))
+            acc = cursor.fetchone()
+            if not acc:
+                conn.close()
+                return False, 'Tài khoản không tồn tại hoặc đã bị khóa!'
+            if not verify_password(acc['password'], current_password):
+                conn.close()
+                return False, 'Mật khẩu hiện tại không chính xác!'
+
+            hashed = hash_password(new_password)
+            cursor.execute('UPDATE tai_khoan SET password = ?, yeu_cau_doi_mat_khau = 0 WHERE id = ?', (hashed, account_id))
+            conn.commit()
+            conn.close()
+            AuditLogger.log(
+                table_name='tai_khoan',
+                row_id=account_id,
+                action='SELF_CHANGE_PASSWORD',
+                performed_by=account_id,
+                performed_by_name=acc.get('username'),
+                reason='Người dùng tự đổi mật khẩu trên cổng tài khoản',
+                before_data={'password': '***'},
+                after_data={'password': '***', 'yeu_cau_doi_mat_khau': 0}
+            )
+            return True, 'Đã cập nhật mật khẩu mới thành công!'
+        except Exception as e:
+            conn.rollback()
+            conn.close()
+            return False, f'Lỗi khi đổi mật khẩu: {str(e)}'
+
+    @staticmethod
 
     def reset_account_password(account_id, new_password, audit_user=None):
 
@@ -2549,13 +2616,17 @@ class UserModel:
 
         gia_goc = float(doctor.get('gia_kham') or 150000.0)
 
+        bhyt_pt = float(service_bhyt_percent(cursor, chuyen_khoa_id=doctor.get('chuyen_khoa_id')))
+
         doctor['gia_kham'] = gia_goc
 
         doctor['gia_kham_goc'] = gia_goc
 
-        doctor['bhyt_ho_tro'] = float(invoice_totals(gia_goc, True)['tien_bhyt'])
+        doctor['bhyt_pt'] = int(bhyt_pt)
 
-        doctor['gia_kham_bhyt'] = float(invoice_totals(gia_goc, True)['thanh_tien'])
+        doctor['bhyt_ho_tro'] = float(invoice_totals(gia_goc, True, bhyt_percent=bhyt_pt)['tien_bhyt'])
+
+        doctor['gia_kham_bhyt'] = float(invoice_totals(gia_goc, True, bhyt_percent=bhyt_pt)['thanh_tien'])
 
 
 
@@ -2857,9 +2928,9 @@ class UserModel:
 
             row = cursor.fetchone()
 
-        conn.close()
-
         if not row:
+
+            conn.close()
 
             return None
 
@@ -2867,13 +2938,19 @@ class UserModel:
 
         gia_goc = float(res.get('gia_kham') or 150000.0)
 
+        bhyt_pt = float(service_bhyt_percent(cursor, chuyen_khoa_id=res.get('chuyen_khoa_id')))
+
+        conn.close()
+
         res['gia_kham'] = gia_goc
 
         res['gia_kham_goc'] = gia_goc
 
-        res['bhyt_ho_tro'] = float(invoice_totals(gia_goc, True)['tien_bhyt'])
+        res['bhyt_pt'] = int(bhyt_pt)
 
-        res['gia_kham_bhyt'] = float(invoice_totals(gia_goc, True)['thanh_tien'])
+        res['bhyt_ho_tro'] = float(invoice_totals(gia_goc, True, bhyt_percent=bhyt_pt)['tien_bhyt'])
+
+        res['gia_kham_bhyt'] = float(invoice_totals(gia_goc, True, bhyt_percent=bhyt_pt)['thanh_tien'])
 
         return res
 

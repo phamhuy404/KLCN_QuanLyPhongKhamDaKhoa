@@ -932,10 +932,17 @@ function showChimeAlertModal(notif) {
 
 window.handleChimeAlertClick = function(notifId, targetUrl) {
     stopContinuousAlertChime();
-    if (notifId) {
-        alertedNotificationIds.add(notifId);
-        fetch(`/api/notifications/read/${notifId}`, { method: 'POST' }).catch(() => {});
-    }
+    const markReadPromise = notifId
+        ? (() => {
+            alertedNotificationIds.add(notifId);
+            return fetch('/api/notifications/mark-read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                keepalive: true,
+                body: JSON.stringify({ notification_id: notifId })
+            }).catch(() => {});
+        })()
+        : Promise.resolve();
     if (targetUrl) {
         if (window.location.pathname.includes('/patient/appointments') && targetUrl.includes('/patient/appointments')) {
             try {
@@ -952,12 +959,16 @@ window.handleChimeAlertClick = function(notifId, targetUrl) {
                 }
             } catch (e) {}
         }
-        window.location.href = targetUrl;
+        markReadPromise.finally(() => {
+            window.location.href = targetUrl;
+        });
     }
 };
 
 // Polling định kỳ kiểm tra gọi khám tự động và cảnh báo nguy kịch
 function checkRealtimeNotificationsAndQueue() {
+    const isAuthenticated = Boolean(document.querySelector('a[href*="/logout"]') || window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/patient'));
+    if (!isAuthenticated) return;
     fetch('/api/queue/auto-call', { method: 'POST' }).catch(() => {});
     fetch('/api/notifications')
         .then(res => res.json())
@@ -999,7 +1010,7 @@ window.applyDoubleSubmitProtection = function(btn, loadingText = 'Đang xử lý
     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i><span>${loadingText}</span>`;
     setTimeout(() => {
         window.resetButtonSubmitting(btn);
-    }, 12000);
+    }, 4500);
     return true;
 };
 
@@ -1013,10 +1024,11 @@ window.resetButtonSubmitting = function(btn) {
     }
 };
 
-// Tự động gắn Double-Submit Protection cho toàn bộ biểu mẫu gửi dữ liệu
+// Tự động gắn Double-Submit Protection cho toàn bộ biểu mẫu gửi dữ liệu thông thường
 document.addEventListener('submit', function(e) {
     const form = e.target;
     if (form.tagName === 'FORM') {
+        if (e.defaultPrevented) return;
         const submitBtn = form.querySelector('button[type="submit"], input[type="submit"], button:not([type="button"])');
         if (submitBtn && submitBtn.dataset.submitting === 'true') {
             e.preventDefault();

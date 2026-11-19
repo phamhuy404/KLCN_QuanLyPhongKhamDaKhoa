@@ -280,8 +280,44 @@ def cancel(appt_id):
 @mobile_patient_bp.get('/records')
 @contract
 def records():
-    history = PatientModel.get_patient_history(patient_id(), approved_only=True)
+    pid = patient_id()
+    history = PatientModel.get_patient_history(pid, approved_only=True)
     vitals = profile_data().get('vitals')
+    if history:
+        try:
+            invoices = BillingModel.get_by_patient(pid)
+        except Exception:
+            invoices = []
+        inv_by_visit = {}
+        for inv in invoices:
+            vid = inv.get('phieu_kham_id')
+            if vid is not None and inv.get('trang_thai') != 'Đã hủy':
+                inv_by_visit.setdefault(vid, []).append(inv)
+        locked_statuses = {
+            'Đã duyệt đơn thuốc, vui lòng thanh toán hóa đơn và nhận thuốc tại quầy',
+            'Đã duyệt thành công, xuống chỗ bán thuốc để lấy',
+            'Chờ nhận thuốc',
+            'Chưa nhận thuốc',
+            'Đã nhận thuốc',
+            'Đã cấp thuốc',
+            'Đã cấp phát',
+            'Đã phát',
+            'Đã hủy',
+        }
+        for enc in history:
+            vid = enc.get('id')
+            visit_invs = inv_by_visit.get(vid, [])
+            has_paid_hdt = any(
+                str(i.get('ma_hoa_don') or '').startswith('HDT') and i.get('trang_thai') == 'Đã thanh toán'
+                for i in visit_invs
+            )
+            all_visit_paid = bool(visit_invs) and all(i.get('trang_thai') == 'Đã thanh toán' for i in visit_invs)
+            paid_lock = has_paid_hdt or all_visit_paid
+            dt_status = str(enc.get('trang_thai_don_thuoc') or '').strip()
+            hinh_thuc = str(enc.get('hinh_thuc_mua') or '').strip()
+            is_locked = paid_lock or (dt_status in locked_statuses) or ('Đã duyệt' in dt_status) or (hinh_thuc == 'Mua tại quầy')
+            enc['hoa_don_da_thanh_toan'] = paid_lock
+            enc['is_prescription_locked'] = is_locked
     return respond(records=history, vitals=vitals, latest_vitals=vitals)
 
 
@@ -294,6 +330,24 @@ def purchase_option(prescription_id):
     option = body().get('option')
     if option not in ('Mua tại bệnh viện', 'Tự mua ngoài'):
         fail('VALIDATION_ERROR', 'Hình thức nhận thuốc không hợp lệ.', 400)
+    visit_id = prescription.get('phieu_kham_id')
+    if visit_id:
+        try:
+            visit_invs = [
+                inv for inv in BillingModel.get_by_patient(patient_id())
+                if inv.get('phieu_kham_id') == visit_id and inv.get('trang_thai') != 'Đã hủy'
+            ]
+            has_paid_hdt = any(
+                str(i.get('ma_hoa_don') or '').startswith('HDT') and i.get('trang_thai') == 'Đã thanh toán'
+                for i in visit_invs
+            )
+            all_visit_paid = bool(visit_invs) and all(i.get('trang_thai') == 'Đã thanh toán' for i in visit_invs)
+            if has_paid_hdt or all_visit_paid:
+                fail('UPDATE_FAILED', 'Hóa đơn viện phí của đợt khám này đã thanh toán; đơn thuốc đã bị khóa, không thể thay đổi hình thức nhận thuốc.', 409)
+        except MobileAuthError:
+            raise
+        except Exception:
+            pass
     return respond(message=result_or_fail(PharmacyModel.choose_medicine_purchase_option(
         prescription_id, option, audit_user=g.mobile_patient)))
 
@@ -335,10 +389,89 @@ def lab_image(result_id):
 @mobile_patient_bp.get('/billing')
 @contract
 def billing():
+    from core.billing_policy import DEFAULT_BHYT_PERCENT, insurance_reduction
     invoices = BillingModel.get_by_patient(patient_id())
     patient = profile_data()
-    return respond(invoices=invoices, has_bhyt=bool(patient.get('bhyt')),
-        so_the_bhyt=patient.get('bhyt') or '')
+    raw_bhyt = str(patient.get('bhyt') or '').strip()
+    has_bhyt = bool(raw_bhyt)
+    try:
+        reduction_val = float(insurance_reduction())
+    except Exception:
+        reduction_val = 50000.0
+    bhyt_percent = int(DEFAULT_BHYT_PERCENT)
+
+    for inv in invoices:
+        inv.setdefault('ngay_lap', inv.get('thoi_gian_tao') or inv.get('ngay_tao') or '')
+        inv.setdefault('chan_doan', inv.get('khoan_muc') or 'Chi phí khám bệnh và thuốc')
+
+    active_invoices = [inv for inv in invoices if inv.get('trang_thai') != 'Đã hủy']
+    unpaid_list = [inv for inv in active_invoices if inv.get('trang_thai') == 'Chưa thanh toán']
+    paid_list = [inv for inv in active_invoices if inv.get('trang_thai') == 'Đã thanh toán']
+
+    tong_tien = sum(float(inv.get('tong_tien') or 0) for inv in active_invoices)
+    tien_bhyt = sum(float(inv.get('tien_bhyt_chi_tra') or inv.get('tien_bhyt') or 0) for inv in active_invoices)
+    giam_gia = sum(float(inv.get('giam_gia') or 0) for inv in active_invoices)
+    thanh_tien = sum(float(inv.get('thanh_tien') or 0) for inv in active_invoices)
+    da_thanh_toan = sum(float(inv.get('thanh_tien') or 0) for inv in paid_list)
+    chua_thanh_toan = sum(float(inv.get('thanh_tien') or 0) for inv in unpaid_list)
+
+    stats = {
+        'has_bhyt': has_bhyt,
+        'so_the_bhyt': raw_bhyt,
+        'insurance_reduction': reduction_val,
+        'bhyt_percent': bhyt_percent,
+        'tong_tien': tong_tien,
+        'tien_bhyt': tien_bhyt,
+        'giam_gia': giam_gia,
+        'thanh_tien': thanh_tien,
+        'da_thanh_toan': da_thanh_toan,
+        'chua_thanh_toan': chua_thanh_toan,
+        'so_hoa_don_cho': len(unpaid_list),
+        'so_hoa_don_da_thu': len(paid_list),
+        'tong_so_hoa_don': len(active_invoices),
+    }
+    return respond(
+        invoices=invoices,
+        has_bhyt=has_bhyt,
+        so_the_bhyt=raw_bhyt,
+        insurance_reduction=reduction_val,
+        bhyt_percent=bhyt_percent,
+        stats=stats,
+        billing_stats=stats,
+        unpaid=unpaid_list[0] if unpaid_list else None,
+    )
+
+
+@mobile_patient_bp.get('/billing/export-csv')
+@contract
+def billing_export_csv():
+    import csv
+    import io
+    invoices = BillingModel.get_by_patient(patient_id())
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        'Mã hóa đơn', 'Ngày lập', 'Nội dung chi phí', 'Tổng chi phí (VNĐ)',
+        'Giảm BHYT (VNĐ)', 'Giảm giá khác (VNĐ)', 'Thực thu (VNĐ)',
+        'Trạng thái', 'Phương thức thanh toán', 'Thời gian thanh toán',
+    ])
+    for inv in invoices:
+        writer.writerow([
+            inv.get('ma_hoa_don') or '',
+            inv.get('thoi_gian_tao') or inv.get('ngay_tao') or '',
+            inv.get('khoan_muc') or '',
+            int(float(inv.get('tong_tien') or 0)),
+            int(float(inv.get('tien_bhyt') or 0)),
+            int(float(inv.get('giam_gia') or 0)),
+            int(float(inv.get('thanh_tien') or 0)),
+            inv.get('trang_thai') or '',
+            inv.get('hinh_thuc_thanh_toan') or inv.get('phuong_thuc') or '',
+            inv.get('thoi_gian_thanh_toan') or '',
+        ])
+    return respond(
+        csv_content=buf.getvalue(),
+        filename=f'bang_ke_vien_phi_BN{patient_id()}.csv',
+    )
 
 
 @mobile_patient_bp.post('/billing/<int:invoice_id>/instructions')

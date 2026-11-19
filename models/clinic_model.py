@@ -124,6 +124,7 @@ class ClinicModel:
             ''', (ma_khoa, ten_khoa, mo_ta.strip(), icon, gia_kham, trang_thai, dep_id))
             conn.commit()
             conn.close()
+            ClinicModel._clear_cache('departments_')
             return True, "Cập nhật chuyên khoa thành công!"
         except Exception as e:
             conn.rollback()
@@ -145,6 +146,7 @@ class ClinicModel:
             cursor.execute('UPDATE chuyen_khoa SET trang_thai = ? WHERE id = ?', (new_status, dep_id))
             conn.commit()
             conn.close()
+            ClinicModel._clear_cache('departments_')
             return True, new_status
         except Exception as e:
             conn.rollback()
@@ -176,6 +178,7 @@ class ClinicModel:
             cursor.execute('DELETE FROM chuyen_khoa WHERE id = ?', (dep_id,))
             conn.commit()
             conn.close()
+            ClinicModel._clear_cache('departments_')
             return True, "Đã xóa chuyên khoa thành công!"
         except Exception as e:
             conn.rollback()
@@ -305,6 +308,7 @@ class ClinicModel:
             cursor.execute('UPDATE phong_kham SET trang_thai = ? WHERE id = ?', (new_status, room_id))
             conn.commit()
             conn.close()
+            ClinicModel._clear_cache('departments_')
             return True, new_status
         except Exception as e:
             conn.rollback()
@@ -559,6 +563,7 @@ class ClinicModel:
             cursor.execute('UPDATE dich_vu SET trang_thai = ? WHERE id = ?', (new_status, service_id))
             conn.commit()
             conn.close()
+            ClinicModel._clear_cache('departments_')
             return True, new_status
         except Exception as e:
             conn.rollback()
@@ -613,15 +618,32 @@ class ClinicModel:
         }
 
     @staticmethod
-    def get_report_stats():
-        """Lấy số liệu thống kê chi tiết cho trang báo cáo."""
+    def get_report_stats(timeframe='all'):
+        """Lấy số liệu thống kê chi tiết cho trang báo cáo theo khoảng thời gian chọn."""
         conn = get_db()
         cursor = conn.cursor()
 
-        cursor.execute('SELECT COUNT(*) as total_visits FROM phieu_kham')
+        tf = (timeframe or 'all').strip().lower()
+        if tf == 'today':
+            pk_tf = "CAST(pk.thoi_gian_kham AS DATE) = CAST(GETDATE() AS DATE)"
+            hd_tf = "CAST(COALESCE(thoi_gian_thanh_toan, GETDATE()) AS DATE) = CAST(GETDATE() AS DATE)"
+        elif tf == 'week':
+            pk_tf = "CAST(pk.thoi_gian_kham AS DATE) >= DATEADD(day, -6, CAST(GETDATE() AS DATE))"
+            hd_tf = "CAST(COALESCE(thoi_gian_thanh_toan, GETDATE()) AS DATE) >= DATEADD(day, -6, CAST(GETDATE() AS DATE))"
+        elif tf == 'month':
+            pk_tf = "YEAR(pk.thoi_gian_kham) = YEAR(GETDATE()) AND MONTH(pk.thoi_gian_kham) = MONTH(GETDATE())"
+            hd_tf = "YEAR(COALESCE(thoi_gian_thanh_toan, GETDATE())) = YEAR(GETDATE()) AND MONTH(COALESCE(thoi_gian_thanh_toan, GETDATE())) = MONTH(GETDATE())"
+        elif tf == 'year':
+            pk_tf = "YEAR(pk.thoi_gian_kham) = YEAR(GETDATE())"
+            hd_tf = "YEAR(COALESCE(thoi_gian_thanh_toan, GETDATE())) = YEAR(GETDATE())"
+        else:
+            pk_tf = "1=1"
+            hd_tf = "1=1"
+
+        cursor.execute(f'SELECT COUNT(*) as total_visits FROM phieu_kham pk WHERE {pk_tf}')
         total_visits = cursor.fetchone()['total_visits']
 
-        cursor.execute("SELECT COALESCE(SUM(thanh_tien), 0) as total_revenue FROM hoa_don WHERE trang_thai = N'Đã thanh toán' OR trang_thai = 'Đã thanh toán'")
+        cursor.execute(f"SELECT COALESCE(SUM(thanh_tien), 0) as total_revenue FROM hoa_don WHERE (trang_thai = N'Đã thanh toán' OR trang_thai = 'Đã thanh toán') AND {hd_tf}")
         total_revenue = cursor.fetchone()['total_revenue']
 
         cursor.execute('SELECT COUNT(*) as total_patients FROM benh_nhan')
@@ -631,10 +653,10 @@ class ClinicModel:
         bhyt_patients = cursor.fetchone()['bhyt_patients']
         bhyt_ratio = round((bhyt_patients / total_patients * 100), 1) if total_patients > 0 else 0
 
-        cursor.execute('''
+        cursor.execute(f'''
             SELECT hinh_thuc_thanh_toan, COUNT(*) as so_luong, COALESCE(SUM(thanh_tien), 0) as doanh_thu
             FROM hoa_don
-            WHERE trang_thai = N'Đã thanh toán' OR trang_thai = 'Đã thanh toán'
+            WHERE (trang_thai = N'Đã thanh toán' OR trang_thai = 'Đã thanh toán') AND {hd_tf}
             GROUP BY hinh_thuc_thanh_toan
             ORDER BY doanh_thu DESC
         ''')
@@ -662,17 +684,17 @@ class ClinicModel:
                 p['icon'] = 'fa-solid fa-wallet'
                 p['color'] = 'slate'
 
-        cursor.execute('''
+        cursor.execute(f'''
             SELECT ck.ten_khoa, COUNT(pk.id) as so_luot_kham
             FROM chuyen_khoa ck
             LEFT JOIN bac_si bs ON bs.chuyen_khoa_id = ck.id
-            LEFT JOIN phieu_kham pk ON pk.bac_si_id = bs.id
+            LEFT JOIN phieu_kham pk ON pk.bac_si_id = bs.id AND {pk_tf}
             GROUP BY ck.id, ck.ten_khoa
             ORDER BY so_luot_kham DESC
         ''')
         department_visits = [dict(r) for r in cursor.fetchall()]
 
-        cursor.execute('''
+        cursor.execute(f'''
             SELECT 
                 pk.id, pk.ma_phieu, pk.thoi_gian_kham, pk.chan_doan_so_bo, pk.chan_doan_icd, pk.trang_thai,
                 bn.ho_ten AS ten_benh_nhan, bn.sdt AS sdt_benh_nhan, bn.ma_benh_nhan, bn.bhyt,
@@ -695,19 +717,19 @@ class ClinicModel:
                 FROM hoa_don hd
                 WHERE hd.phieu_kham_id = pk.id
             ) hd_agg
-            WHERE pk.trang_thai IN (N'Đã hoàn thành', N'Hoàn thành', N'Đã khám')
+            WHERE pk.trang_thai IN (N'Đã hoàn thành', N'Hoàn thành', N'Đã khám') AND {pk_tf}
             ORDER BY pk.thoi_gian_kham DESC
         ''')
         completed_examinations = [dict(r) for r in cursor.fetchall()]
 
         # Xu hướng lượt khám theo ngày trong tuần (0=T2 .. 6=CN, độc lập với DATEFIRST)
-        cursor.execute('''
+        cursor.execute(f'''
             SELECT 
-                ((DATEDIFF(day, '1900-01-01', CAST(thoi_gian_kham AS DATE)) % 7) + 7) % 7 AS dow_idx,
+                ((DATEDIFF(day, '1900-01-01', CAST(pk.thoi_gian_kham AS DATE)) % 7) + 7) % 7 AS dow_idx,
                 COUNT(*) AS cnt
-            FROM phieu_kham
-            WHERE thoi_gian_kham IS NOT NULL
-            GROUP BY ((DATEDIFF(day, '1900-01-01', CAST(thoi_gian_kham AS DATE)) % 7) + 7) % 7
+            FROM phieu_kham pk
+            WHERE pk.thoi_gian_kham IS NOT NULL AND {pk_tf}
+            GROUP BY ((DATEDIFF(day, '1900-01-01', CAST(pk.thoi_gian_kham AS DATE)) % 7) + 7) % 7
         ''')
         dow_counts = {int(r['dow_idx']): int(r['cnt']) for r in cursor.fetchall()}
         max_dow = max(dow_counts.values()) if dow_counts and max(dow_counts.values()) > 0 else 1

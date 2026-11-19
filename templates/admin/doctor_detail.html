@@ -131,8 +131,8 @@
                         {{ "{:,.0f}".format(doctor.gia_kham_goc or doctor.gia_kham or 150000) }} đ
                     </div>
                     <div class="text-[10px] space-y-0.5 mt-0.5">
-                        <span class="text-teal-700 block font-medium">Giảm BHYT mô phỏng: -{{ "{:,.0f}".format([doctor.gia_kham or 0, insurance_reduction]|min) }} đ</span>
-                        <span class="text-emerald-700 block font-bold">BN phải trả: {{ "{:,.0f}".format([0, (doctor.gia_kham or 0)-insurance_reduction]|max) }} đ</span>
+                        <span class="text-teal-700 block font-medium">BHYT chi trả ({{ doctor.bhyt_pt or 80 }}%): -{{ "{:,.0f}".format(doctor.bhyt_ho_tro or 0) }} đ</span>
+                        <span class="text-emerald-700 block font-bold">BN phải trả: {{ "{:,.0f}".format(doctor.gia_kham_bhyt or 0) }} đ</span>
                     </div>
                 </div>
                 <div class="w-px h-10 bg-slate-200 mx-1"></div>
@@ -677,7 +677,7 @@
                         Giá Khám Gốc Niêm Yết (Chưa trừ BHYT) <span class="text-rose-500">*</span>
                     </label>
                     <div class="relative">
-                        <input type="number" step="1000" min="10000" name="gia_kham" id="doctor_price_input" data-insurance-reduction="{{ insurance_reduction|float }}"
+                        <input type="number" step="1000" min="10000" name="gia_kham" id="doctor_price_input" data-bhyt-pt="{{ doctor.bhyt_pt or 80 }}"
                                value="{{ '{:.0f}'.format(doctor.gia_kham_goc or doctor.gia_kham or 150000) }}"
                                oninput="recalcDoctorPriceModal(this.value)"
                                class="w-full p-3 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-mono font-bold text-base text-slate-900 pr-12">
@@ -687,22 +687,22 @@
 
                 <div class="grid grid-cols-2 gap-2.5 pt-1">
                     <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-800">
-                        <span class="text-[11px] text-teal-700 block font-semibold">Giảm BHYT mô phỏng</span>
+                        <span class="text-[11px] text-teal-700 block font-semibold">BHYT chi trả ({{ doctor.bhyt_pt or 80 }}%)</span>
                         <span class="font-mono font-bold text-sm text-teal-800" id="doctor_price_bhyt_support">
-                            - {{ "{:,.0f}".format([doctor.gia_kham or 0, insurance_reduction]|min) }} đ
+                            - {{ "{:,.0f}".format(doctor.bhyt_ho_tro or 0) }} đ
                         </span>
                     </div>
 
                     <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
                         <span class="text-[11px] text-emerald-700 block font-semibold">Bệnh nhân phải trả</span>
                         <span class="font-mono font-bold text-sm text-emerald-700" id="doctor_price_copay">
-                            {{ "{:,.0f}".format([0, (doctor.gia_kham or 0)-insurance_reduction]|max) }} đ
+                            {{ "{:,.0f}".format(doctor.gia_kham_bhyt or 0) }} đ
                         </span>
                     </div>
                 </div>
 
                 <p class="text-[11px] text-slate-500 italic leading-relaxed">
-                    BHYT là mức giảm mô phỏng cố định do Admin cấu hình, áp dụng một lần trên tổng hóa đơn. Không có BHYT trả giá gốc.</p>
+                    BHYT chi trả theo tỷ lệ % cấu hình của dịch vụ khám khoa ({{ doctor.bhyt_pt or 80 }}%). Bệnh nhân không có BHYT thanh toán giá gốc.</p>
             </div>
 
             <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -732,7 +732,8 @@ function closeEditDoctorPriceModal() {
 }
 function recalcDoctorPriceModal(val) {
     const v = parseFloat(val) || 0;
-    const support = Math.min(v, Number(document.getElementById('doctor_price_input').dataset.insuranceReduction) || 0);
+    const pct = Number(document.getElementById('doctor_price_input').dataset.bhytPt) || 80;
+    const support = Math.min(v, Math.round(v * pct / 100));
     const copay = Math.max(0, v - support);
     const sEl = document.getElementById('doctor_price_bhyt_support');
     const cEl = document.getElementById('doctor_price_copay');

@@ -246,14 +246,19 @@ def create_app(test_config=None):
                     }), 503
                 return redirect('/maintenance/patient')
 
-        # Kiểm tra chế độ bảo trì Phân hệ Nhân viên y tế (Chỉ chặn khi truy cập nghiệp vụ nội bộ, cho phép vào trang Home)
+        # Kiểm tra chế độ bảo trì Phân hệ Nhân viên y tế (Chỉ chặn nhân viên và API nội bộ, giữ API công khai cho khách vãng lai)
         if settings.get('maintenance_staff'):
+            staff_api_prefixes = (
+                '/api/emr', '/api/schedule', '/api/doctor', '/api/billing',
+                '/api/pharmacy', '/api/catalog', '/api/lab', '/api/backup',
+                '/api/staff', '/api/patients', '/api/admin', '/api/appointment/create',
+                '/api/appointments', '/api/prescription', '/api/maintenance/toggle',
+                '/api/maintenance/update'
+            )
             is_staff_area = (
                 request.path.startswith('/admin') or
-                request.path.startswith('/api/emr') or
-                request.path.startswith('/api/schedule') or
-                request.path.startswith('/api/doctor') or
-                (request.path.startswith('/api/') and role != 'BENHNHAN' and not request.path.startswith('/api/v1/mobile/'))
+                request.path.startswith(staff_api_prefixes) or
+                (role in ('LETAN', 'BACSI', 'DUOCSI', 'KTV') and request.path.startswith('/api/') and not request.path.startswith('/api/v1/mobile/'))
             )
             if is_staff_area:
                 if request.is_json or request.path.startswith('/api/'):
@@ -274,9 +279,9 @@ def create_app(test_config=None):
                 ('patient_booking', 'Đặt Lịch Khám Bệnh', 'patient',
                  lambda p: p.startswith('/patient/booking') or p.startswith('/booking') or p.startswith('/api/appointment/book') or p.startswith('/api/appointment/booking-matrix')),
                 ('patient_records', 'Hồ Sơ và Lịch Sử Khám Bệnh', 'patient',
-                 lambda p: p.startswith('/patient/records') or p.startswith('/patient/patient-details')),
+                 lambda p: p.startswith('/patient/records') or p.startswith('/patient/prescriptions') or p.startswith('/patient/patient-details')),
                 ('patient_lab', 'Kết Quả Xét Nghiệm và Cận Lâm Sàng', 'patient',
-                 lambda p: p.startswith('/patient/lab_results')),
+                 lambda p: p.startswith('/patient/lab-results') or p.startswith('/patient/lab_results')),
                 ('patient_billing', 'Tra Cứu Viện Phí và Hóa Đơn', 'patient',
                  lambda p: p.startswith('/patient/billing') or p.startswith('/patient/invoices')),
                 ('patient_feedbacks', 'Góp Ý và Đánh Giá Dịch Vụ', 'patient',

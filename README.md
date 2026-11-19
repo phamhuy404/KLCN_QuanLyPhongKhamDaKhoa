@@ -17,8 +17,8 @@ Hệ thống ứng dụng Web quản lý toàn diện phòng khám đa khoa và 
 2. [Cấu Trúc Thư Mục Dự Án](#2-cấu-trúc-thư-mục-dự-án)
 3. [Hướng Dẫn Cài Đặt & Khởi Chạy Nhanh](#3-hướng-dẫn-cài-đặt--khởi-chạy-nhanh)
 4. [Ma Trận Phân Quyền Hệ Thống (RBAC)](#4-ma-trận-phân-quyền-hệ-thống-rbac)
-5. [Toàn Bộ Danh Sách 71 Tài Khoản Mẫu](#5-toàn-bộ-danh-sách-71-tài-khoản-mẫu)
-6. [Chi Tiết 28 Bảng Cơ Sở Dữ Liệu SQL Server](#6-chi-tiết-28-bảng-cơ-sở-dữ-liệu-sql-server)
+5. [Toàn Bộ Danh Sách 80 Tài Khoản Mẫu](#5-toàn-bộ-danh-sách-80-tài-khoản-mẫu)
+6. [Chi Tiết 33 Bảng Cơ Sở Dữ Liệu SQL Server](#6-chi-tiết-33-bảng-cơ-sở-dữ-liệu-sql-server)
 7. [Các Phân Hệ Chức Năng Nòng Cốt](#7-các-phân-hệ-chức-năng-nòng-cốt)
 8. [Hệ Thống REST API & Mobile API](#8-hệ-thống-rest-api--mobile-api)
 9. [Cơ Chế Nghiệp Vụ Nâng Cao & Thuật Toán](#9-cơ-chế-nghiệp-vụ-nâng-cao--thuật-toán)
@@ -64,7 +64,7 @@ flowchart TD
     ControllerLayer --> ModelLayer
 
     subgraph DatabaseLayer["Hệ Quản Trị CSDL Microsoft SQL Server"]
-        SQL[(Database: quan_ly_phong_kham<br>28 Bảng Thực Thể Chuẩn T-SQL)]
+        SQL[(Database: quan_ly_phong_kham<br>33 Bảng Thực Thể Chuẩn T-SQL)]
     end
     
     ModelLayer -->|pyodbc Connection Pooling / Parameterized SQL| DatabaseLayer
@@ -342,32 +342,32 @@ Gồm 35 bác sĩ chia đều cho 7 chuyên khoa lâm sàng (mỗi khoa 5 bác s
 ### 5.6 Khách Hàng / Bệnh Nhân (`BENHNHAN`) - 20 Tài khoản mẫu (Mật khẩu: `123` hoặc `123456`)
 | STT | Tên đăng nhập / Mã BN | Số điện thoại | Họ và tên | Tình trạng thẻ BHYT |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | `hoangbaonam` | `0901234561` | Hoàng Bảo Nam | **Đã có BHYT** (`DN4790123456789`) |
+| 1 | `hoangbaonam` | `0901234561` | Hoàng Bảo Nam | **Đã có BHYT** (`0790900001`) |
 | 2 | `0926677889` | `0926677889` | Hoàng Mỹ Duyên | **Đã có BHYT** (`4790445566`) |
 | 3 | `0989900112` | `0989900112` | Mai Văn Khiêm | **Chưa có BHYT** (Khám thu 100% giá gốc) |
-| 4 | `0901234562` | `0901234562` | Trần Thị Thu Hà | Đã có thẻ BHYT |
-| 5 | `0901234563` | `0901234563` | Nguyễn Văn Hùng | Đã có thẻ BHYT |
-| 6 | `0901234564` | `0901234564` | Lê Minh Anh | Đã có thẻ BHYT |
-| 7 | `0901234565` | `0901234565` | Phạm Đức Trọng | Đã có thẻ BHYT |
-| 8 | `0901234566` | `0901234566` | Đỗ Thị Bích Ngân | Đã có thẻ BHYT |
-| 9 | `0901234567` | `0901234567` | Vũ Đình Khang | Đã có thẻ BHYT |
-| 10 | `0901234568` | `0901234568` | Bùi Tuyết Mai | Đã có thẻ BHYT |
-| 11 | `0901234569` | `0901234569` | Đặng Quốc Bảo | Đã có thẻ BHYT |
-| 12 | `0901234570` | `0901234570` | Phan Mỹ Duyên | Đã có thẻ BHYT |
-| 13 | `0981122334` | `0981122334` | Lê Hoàng Long | Đã có thẻ BHYT |
-| 14 | `0972233445` | `0972233445` | Vũ Thị Bích Ngọc | Đã có thẻ BHYT |
-| 15 | `0963344556` | `0963344556` | Đặng Quốc Bảo | Đã có thẻ BHYT |
-| 16 | `0944455667` | `0944455667` | Phạm Thanh Thảo | Đã có thẻ BHYT |
-| 17 | `0935566778` | `0935566778` | Trịnh Đình Trọng | Đã có thẻ BHYT |
-| 18 | `0917788990` | `0917788990` | Bùi Hải Đăng | Đã có thẻ BHYT |
-| 19 | `0908899001` | `0908899001` | Nguyễn Khánh Vy | Đã có thẻ BHYT |
-| 20 | `0970011223` | `0970011223` | Đỗ Thị Kim Chi | Đã có thẻ BHYT |
+| 4 | `0901234562` | `0901234562` | Trần Thị Thu Hà | **Đã có BHYT** (`0791950002`) |
+| 5 | `0901234563` | `0901234563` | Nguyễn Văn Hùng | **Đã có BHYT** (`0791860003`) |
+| 6 | `0901234564` | `0901234564` | Lê Minh Anh | **Đã có BHYT** (`0792010004`) |
+| 7 | `0901234565` | `0901234565` | Phạm Đức Trọng | **Đã có BHYT** (`0791780005`) |
+| 8 | `0901234566` | `0901234566` | Đỗ Thị Bích Ngân | **Đã có BHYT** (`0791930006`) |
+| 9 | `0901234567` | `0901234567` | Vũ Đình Khang | **Đã có BHYT** (`0791680007`) |
+| 10 | `0901234568` | `0901234568` | Bùi Tuyết Mai | **Đã có BHYT** (`0791880008`) |
+| 11 | `0901234569` | `0901234569` | Đặng Quốc Bảo | **Đã có BHYT** (`0792040009`) |
+| 12 | `0901234570` | `0901234570` | Phan Mỹ Duyên | **Đã có BHYT** (`0791970010`) |
+| 13 | `0981122334` | `0981122334` | Lê Hoàng Long | **Chưa có BHYT** |
+| 14 | `0972233445` | `0972233445` | Vũ Thị Bích Ngọc | **Đã có BHYT** (`4790112233`) |
+| 15 | `0963344556` | `0963344556` | Đặng Quốc Bảo | **Chưa có BHYT** |
+| 16 | `0944455667` | `0944455667` | Phạm Thanh Thảo | **Chưa có BHYT** |
+| 17 | `0935566778` | `0935566778` | Trịnh Đình Trọng | **Chưa có BHYT** |
+| 18 | `0917788990` | `0917788990` | Bùi Hải Đăng | **Chưa có BHYT** |
+| 19 | `0908899001` | `0908899001` | Nguyễn Khánh Vy | **Chưa có BHYT** |
+| 20 | `0970011223` | `0970011223` | Đỗ Thị Kim Chi | **Chưa có BHYT** |
 
 ---
 
-## 6. CHI TIẾT 28 BẢNG CƠ SỞ DỮ LIỆU SQL SERVER
+## 6. CHI TIẾT 33 BẢNG CƠ SỞ DỮ LIỆU SQL SERVER
 
-Cơ sở dữ liệu Microsoft SQL Server `quan_ly_phong_kham` gồm **28 bảng** chuẩn hóa:
+Cơ sở dữ liệu Microsoft SQL Server `quan_ly_phong_kham` gồm **33 bảng** chuẩn hóa (bao gồm các bảng mở rộng chuẩn hóa dị ứng, tiền sử bệnh, OTP khôi phục mật khẩu, giao dịch thanh toán và nhật ký):
 
 | Bảng CSDL | Số Bản Ghi | Mục Đích Nghiệp Vụ và Quan Hệ Chính |
 | :--- | :---: | :--- |

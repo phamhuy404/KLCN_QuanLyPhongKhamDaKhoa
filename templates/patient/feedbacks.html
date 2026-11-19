@@ -45,26 +45,27 @@
                             {{ fb.chu_de or 'Góp ý chung' }}
                         </span>
                         <div class="flex text-amber-400 text-xs">
-                            {% for i in range(fb.danh_gia or 5) %}
+                            {% set rating_val = (fb.diem_danh_gia or 5) | int %}
+                            {% for i in range(rating_val) %}
                             <i class="fas fa-star"></i>
                             {% endfor %}
-                            {% for i in range(5 - (fb.danh_gia or 5)) %}
+                            {% for i in range(5 - rating_val) %}
                             <i class="far fa-star text-gray-300"></i>
                             {% endfor %}
                         </div>
                     </div>
                     <div class="flex items-center gap-3">
                         <span class="text-xs text-gray-400">
-                            <i class="far fa-clock mr-1"></i> {{ fb.ngay_tao }}
+                            <i class="far fa-clock mr-1"></i> {{ fb.thoi_gian | format_datetime_vn }}
                         </span>
-                        {% if fb.trang_thai == 'DaPhanHoi' %}
-                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">Đã phản hồi</span>
-                        {% elif fb.trang_thai == 'DangXuLy' %}
+                        {% if fb.trang_thai in ['Đã giải quyết', 'DaPhanHoi'] %}
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">Đã giải quyết</span>
+                        {% elif fb.trang_thai in ['Đang xử lý', 'DangXuLy'] %}
                         <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-700">Đang xử lý</span>
-                        {% elif fb.trang_thai == 'DaDong' %}
+                        {% elif fb.trang_thai in ['Đóng', 'DaDong'] %}
                         <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-600">Đã đóng</span>
                         {% else %}
-                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-700">Đã tiếp nhận</span>
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-700">{{ fb.trang_thai or 'Chờ tiếp nhận' }}</span>
                         {% endif %}
                     </div>
                 </div>

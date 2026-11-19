@@ -50,16 +50,62 @@ def consultation_price(cursor, doctor_id, record_id=None):
     return money(row['gia_kham'] if row['gia_kham'] is not None else row['gia_kham_mac_dinh'])
 
 
+DEFAULT_BHYT_PERCENT = Decimal(80)
+
+
+def percent(value):
+    """Kiểm tra tỷ lệ BHYT chi trả hợp lệ (0 đến 100%)."""
+    if isinstance(value, bool):
+        raise CalendarError('Tỷ lệ BHYT không hợp lệ.')
+    try:
+        pct = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        raise CalendarError('Tỷ lệ BHYT phải là số hợp lệ.')
+    if not pct.is_finite() or pct < 0 or pct > Decimal(100):
+        raise CalendarError('Tỷ lệ BHYT phải từ 0% đến 100%.')
+    return pct
+
+
+def service_bhyt_percent(cursor, chuyen_khoa_id=None, service_id=None):
+    """Lấy tỷ lệ % BHYT chi trả của dịch vụ hoặc gói khám chuẩn theo khoa."""
+    if service_id is not None:
+        cursor.execute('SELECT bhyt_chi_tra_pt FROM dich_vu WHERE id=?', (integer(service_id),))
+        row = cursor.fetchone()
+        if row and row.get('bhyt_chi_tra_pt') is not None:
+            return percent(row['bhyt_chi_tra_pt'])
+        return Decimal(0)
+    if chuyen_khoa_id is not None:
+        cursor.execute('''SELECT TOP 1 bhyt_chi_tra_pt FROM dich_vu
+            WHERE chuyen_khoa_id=? AND loai_dich_vu=N'Khám bệnh' AND trang_thai=1
+            ORDER BY id ASC''', (integer(chuyen_khoa_id),))
+        row = cursor.fetchone()
+        if row and row.get('bhyt_chi_tra_pt') is not None:
+            return percent(row['bhyt_chi_tra_pt'])
+    return DEFAULT_BHYT_PERCENT
+
+
 def insurance_reduction():
-    """Fixed VND simulation, configured by Admin; never a coverage percentage."""
+    """Giữ tương thích cấu hình hệ thống cũ; mặc định không dùng làm giảm phẳng khi tính theo % dịch vụ."""
     from models.system_setting_model import SystemSettingModel
     return money(SystemSettingModel.get_settings().get('insurance_fixed_reduction', 50000))
 
 
-def invoice_totals(gross, has_insurance, reduction=None):
+def invoice_totals(gross, has_insurance, bhyt_percent=None, items=None):
+    """Tính khấu trừ BHYT theo tỷ lệ % từng dịch vụ trên tổng hóa đơn."""
     gross = money(gross)
-    configured = insurance_reduction() if reduction is None else money(reduction)
-    applied = min(gross, configured) if has_insurance else Decimal(0)
+    if not has_insurance:
+        return {'tong_tien': gross, 'tien_bhyt': Decimal(0), 'thanh_tien': gross}
+    if items is not None:
+        applied = Decimal(0)
+        for item in items:
+            amt = money(item.get('amount') if isinstance(item, dict) else item[0])
+            raw_pct = item.get('bhyt_chi_tra_pt') if isinstance(item, dict) else item[1]
+            pct = percent(0 if raw_pct is None else raw_pct)
+            applied += min(amt, (amt * pct / Decimal(100)).quantize(Decimal('1')))
+        applied = min(gross, applied)
+        return {'tong_tien': gross, 'tien_bhyt': applied, 'thanh_tien': gross - applied}
+    pct = DEFAULT_BHYT_PERCENT if bhyt_percent is None else percent(bhyt_percent)
+    applied = min(gross, (gross * pct / Decimal(100)).quantize(Decimal('1')))
     return {'tong_tien': gross, 'tien_bhyt': applied, 'thanh_tien': gross - applied}
 
 

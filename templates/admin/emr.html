@@ -274,7 +274,7 @@
 
 
 
-        <div class="lg:col-span-4 sticky top-4 self-start space-y-4 max-h-[calc(100vh-2rem)] overflow-y-auto pr-1">
+        <div class="lg:col-span-4 sticky top-24 self-start space-y-4 max-h-[calc(100vh-7rem)] overflow-y-auto pr-1">
 
 
 
@@ -769,7 +769,7 @@
 
 
 
-            <div class="sticky top-[76px] z-20 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs font-semibold select-none">
+            <div class="sticky top-[76px] z-10 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs font-semibold select-none">
 
 
 
@@ -1569,7 +1569,7 @@
 
 
 
-                                <input type="checkbox" name="cls_service_id" value="{{ s.id }}" data-price="{{ s.don_gia or 0 }}" data-type="{{ s.loai_dich_vu or '' }}" onchange="updateClsCount()" class="mt-1 w-4 h-4 rounded text-medical-600 focus:ring-0">
+                                <input type="checkbox" name="cls_service_id" value="{{ s.id }}" data-code="{{ s.ma_dich_vu or '' }}" data-dept-id="{{ s.chuyen_khoa_id or '' }}" data-price="{{ s.don_gia or 0 }}" data-type="{{ s.loai_dich_vu or '' }}" onchange="updateClsCount()" class="mt-1 w-4 h-4 rounded text-medical-600 focus:ring-0">
 
 
 
@@ -1813,7 +1813,7 @@
 
 
 
-                                <option value="{{ ktv.id }}" data-room-id="{{ ktv.phong_kham_id or '' }}" data-room-name="{{ ktv.ten_phong or '' }}" data-specialty="{{ ktv.chuyen_mon or '' }}">
+                                <option value="{{ ktv.id }}" data-room-id="{{ ktv.phong_kham_id or '' }}" data-room-code="{{ ktv.ma_phong or '' }}" data-room-name="{{ ktv.ten_phong or '' }}" data-dept-id="{{ ktv.chuyen_khoa_id or '' }}" data-specialty="{{ ktv.chuyen_mon or '' }}">
 
 
 
@@ -3696,7 +3696,7 @@
 
 
 
-            && (isAdminOrLetan || ['Đang khám','Đang kê đơn','Chờ kết quả CLS','Chờ kết luận'].includes(r.trang_thai)));
+            && (isAdminOrLetan || ['Đang khám','Ðang khám','Đang kê đơn','Chờ kết quả CLS','Đã có kết quả CLS','Chờ kết luận'].includes(r.trang_thai)));
 
 
 
@@ -5329,6 +5329,15 @@
 
 
 
+    function getEmrVitalsPayload() {
+        return {
+            huyet_ap: document.getElementById('emr-ha')?.value?.trim() || '',
+            mach: document.getElementById('emr-mach')?.value?.trim() || '',
+            nhiet_do: document.getElementById('emr-t')?.value?.trim() || '',
+            spo2: document.getElementById('emr-spo2')?.value?.trim() || ''
+        };
+    }
+
     function advanceEmrStep(fromStep, toStep) {
 
 
@@ -5370,6 +5379,10 @@
 
 
             tien_su_benh: document.getElementById('emr-history-input')?.value || '',
+
+
+
+            vitals: getEmrVitalsPayload(),
 
 
 
@@ -6336,6 +6349,18 @@ Xác nhận lưu chỉ định?`;
 
 
 
+            ktv_id: document.getElementById('emr-select-ktv')?.value || null,
+
+
+
+            phong_ktv_id: document.getElementById('emr-ktv-room-id')?.value || null,
+
+
+
+            vitals: getEmrVitalsPayload(),
+
+
+
             medicines: [],
 
 
@@ -6654,151 +6679,103 @@ Xác nhận lưu chỉ định?`;
 
                             <th class="py-2.5 px-3">Tên xét nghiệm / Kỹ thuật</th>
 
+                            <th class="py-2.5 px-3">Phòng thực hiện</th>
 
+                            <th class="py-2.5 px-3">KTV / Người nhập</th>
 
-                            <th class="py-2.5 px-3">Phân loại</th>
+                            <th class="py-2.5 px-3">Chỉ số / Kết quả</th>
 
-
-
-                            <th class="py-2.5 px-3">Đợt khám</th>
-
-
-
-                            <th class="py-2.5 px-3">KTV Thực hiện</th>
-
-
-
-                            <th class="py-2.5 px-3">Kết quả / Nhận xét</th>
-
-
-
-                            <th class="py-2.5 px-3 text-center">Ảnh chụp / Tư liệu</th>
-
-
+                            <th class="py-2.5 px-3 text-center">Tài liệu đo chụp</th>
 
                             <th class="py-2.5 px-3 text-center">Trạng thái</th>
 
-
+                            <th class="py-2.5 px-3 text-center">Thao tác BS</th>
 
                         </tr>
 
-
-
                     </thead>
-
-
 
                     <tbody class="divide-y divide-slate-100">
 
-
-
         `;
 
-
-
-
-
-
+        const userRoleEmr = "{{ session.get('user', {}).get('vai_tro', '') }}";
+        const escHtml = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
         allCls.forEach(c => {
 
-
-
             const images = parseImageFiles(c.file_ket_qua);
-
-
 
             let imgBtnHtml = '<span class="text-slate-400 text-[11px]">Không có ảnh</span>';
 
-
-
             if (images.length > 0) {
-
-
 
                 imgBtnHtml = `
 
-
-
-                    <button type="button" onclick="openEmrImageModal('${images[0]}', '${c.ten}', '${c.ket_qua || ''}')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all shadow-sm cursor-pointer">
-
-
+                    <button type="button" onclick="openEmrImageModal('${escHtml(images[0])}', '${escHtml(c.ten)}', '${escHtml(c.ket_qua || '')}')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all shadow-sm cursor-pointer">
 
                         <i class="fa-solid fa-images"></i>
 
-
-
                         <span>${images.length > 1 ? images.length + ' ảnh' : 'Xem ảnh'}</span>
-
-
 
                     </button>
 
-
-
                 `;
-
-
 
             }
 
+            const isApprovedCls = ['Đã duyệt', 'DA_DUYET', 'Đã hoàn thành'].includes(c.trang_thai);
+            const hasResultText = !!(c.ket_qua && String(c.ket_qua).trim());
+            const canDoctorEdit = ['ADMIN', 'BACSI'].includes(userRoleEmr) && !isApprovedCls && c.chi_tiet_id;
+            const refHtml = c.chi_so_binh_thuong ? `<div class="text-[10px] text-slate-400 mt-0.5">Tham chiếu: ${escHtml(c.chi_so_binh_thuong)}</div>` : '';
+            const panicBadge = c.is_panic ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold">NGUY KỊCH</span>' : '';
 
+            let docActionsHtml = '<span class="text-slate-400 text-[10px]">--</span>';
+            if (canDoctorEdit) {
+                docActionsHtml = `<div class="flex items-center justify-center gap-1 flex-wrap">
+                    <button type="button" onclick="openEmrLabEntryModal(${Number(c.chi_tiet_id)}, '${escHtml(c.ten)}', '${escHtml(c.ket_qua || '')}', '${escHtml(c.don_vi_do || '')}', '${escHtml(c.chi_so_binh_thuong || '')}')" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-[10px] cursor-pointer" title="Bác sĩ nhập hoặc cập nhật chỉ số xét nghiệm">
+                        <i class="fa-solid fa-pen-to-square mr-0.5"></i> Nhập chỉ số
+                    </button>
+                    ${hasResultText ? `<button type="button" onclick="doctorApproveCls(${Number(c.chi_tiet_id)})" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[10px] cursor-pointer">Ký duyệt</button>` : ''}
+                    ${hasResultText ? `<button type="button" onclick="doctorRequestRedoCls(${Number(c.chi_tiet_id)})" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold text-[10px] cursor-pointer">Làm lại</button>` : ''}
+                </div>`;
+            } else if (isApprovedCls) {
+                docActionsHtml = '<span class="text-[10px] text-emerald-700 font-semibold"><i class="fa-solid fa-check-double mr-0.5"></i>Đã duyệt</span>';
+            }
 
             html += `
 
-
-
                 <tr class="hover:bg-slate-50/50">
 
+                    <td class="py-2.5 px-3">
+                        <div class="font-bold text-slate-800">${escHtml(c.ten || 'Chỉ định CLS')}</div>
+                        <div class="text-[10px] text-slate-400">${escHtml(c.loai || 'CĐHA')} • <span class="font-mono">${escHtml(c.ma_phieu || 'EMR')}</span></div>
+                    </td>
 
+                    <td class="py-2.5 px-3 text-sky-700 font-medium text-[11px]">${escHtml(c.ten_phong_ktv || 'Phòng chuyên môn')}</td>
 
-                    <td class="py-2.5 px-3 font-bold text-slate-800">${c.ten || 'Chỉ định CLS'}</td>
+                    <td class="py-2.5 px-3 text-slate-600 text-[11px]">${escHtml(c.nguoi_nhap || c.bac_si_thuc_hien || 'KTV')}</td>
 
-
-
-                    <td class="py-2.5 px-3 text-slate-500">${c.loai || 'CĐHA'}</td>
-
-
-
-                    <td class="py-2.5 px-3 text-slate-500 font-mono text-[11px]">${c.ma_phieu || 'EMR'}</td>
-
-
-
-                    <td class="py-2.5 px-3 text-slate-600">${c.bac_si_thuc_hien || 'KTV'}</td>
-
-
-
-                    <td class="py-2.5 px-3 text-teal-800 font-medium">${c.ket_qua || 'Chưa có kết luận'}</td>
-
-
+                    <td class="py-2.5 px-3 ${c.is_panic ? 'text-rose-700 font-bold' : 'text-teal-800 font-medium'}">
+                        <div>${escHtml(c.ket_qua || 'Chưa có kết quả')}${panicBadge}</div>
+                        ${refHtml}
+                    </td>
 
                     <td class="py-2.5 px-3 text-center">${imgBtnHtml}</td>
 
-
-
                     <td class="py-2.5 px-3 text-center">
 
+                        <span class="px-2 py-0.5 rounded-full ${isApprovedCls ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'} text-[10px] font-bold">
 
-
-                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-
-
-
-                            ${c.trang_thai || 'Hoàn tất'}
-
-
+                            ${escHtml(c.trang_thai || 'Chờ thực hiện')}
 
                         </span>
 
-
-
                     </td>
 
-
+                    <td class="py-2.5 px-3 text-center">${docActionsHtml}</td>
 
                 </tr>
-
-
 
             `;
 
@@ -7203,15 +7180,35 @@ Xác nhận lưu chỉ định?`;
 
         if (feeEl) {
 
-
-
             feeEl.innerText = `${Math.round(totalFee).toLocaleString('vi-VN')} đ`;
-
-
 
         }
 
+        const ktvSelect = document.getElementById('emr-select-ktv');
+        if (ktvSelect && checked.length > 0 && !ktvSelect.value) {
+            const firstLab = checked.find(cb => !['Khám bệnh', 'Khám chuyên khoa', 'Thủ thuật'].includes(cb.getAttribute('data-type') || ''));
+            if (firstLab) {
+                const code = String(firstLab.getAttribute('data-code') || '').toUpperCase();
+                const type = firstLab.getAttribute('data-type') || '';
+                const deptId = firstLab.getAttribute('data-dept-id') || '';
+                let desiredRoomCode = '';
+                if (code.includes('NUOCTIEU') || code.includes('VI_SINH')) desiredRoomCode = 'CLS_VS01';
+                else if (code.includes('XQUANG')) desiredRoomCode = 'CLS_XQ01';
+                else if (code.includes('SIEU_AM') || code.includes('_SA_')) desiredRoomCode = 'CLS_SA01';
+                else if (code.includes('ECG') || code.includes('DIEN_TIM') || (deptId === '8' && type === 'Thăm dò chức năng')) desiredRoomCode = 'CLS_TD01';
+                else if (deptId === '8' && (type === 'Xét nghiệm' || code.startsWith('DV_XN_'))) desiredRoomCode = 'CLS_XN01';
 
+                const matchedOpt = Array.from(ktvSelect.options).find(opt => {
+                    if (!opt.value) return false;
+                    if (desiredRoomCode) return (opt.getAttribute('data-room-code') || '').toUpperCase() === desiredRoomCode;
+                    return deptId && opt.getAttribute('data-dept-id') === deptId;
+                });
+                if (matchedOpt) {
+                    ktvSelect.value = matchedOpt.value;
+                    onEmrKtvChanged(ktvSelect);
+                }
+            }
+        }
 
     }
 
@@ -7229,7 +7226,7 @@ Xác nhận lưu chỉ định?`;
 
 
 
-        d.setDate(d.getDate() + 2);
+        d.setDate(d.getDate() + 1);
 
 
 
@@ -8549,6 +8546,18 @@ Xác nhận lưu chỉ định?`;
 
 
 
+            ktv_id: document.getElementById('emr-select-ktv')?.value || null,
+
+
+
+            phong_ktv_id: document.getElementById('emr-ktv-room-id')?.value || null,
+
+
+
+            vitals: getEmrVitalsPayload(),
+
+
+
             medicines: prescriptionItems.map(x => ({
 
 
@@ -9065,6 +9074,62 @@ Xác nhận lưu chỉ định?`;
 
 
 
+    function openEmrLabEntryModal(chiTietId, tenDichVu, ketQua, donVi, chiSoBt) {
+        document.getElementById('emr-lab-entry-id').value = chiTietId || '';
+        document.getElementById('emr-lab-entry-name').innerText = tenDichVu || 'Xét nghiệm CLS';
+        const refParts = [];
+        if (chiSoBt) refParts.push(`Ngưỡng bình thường: ${chiSoBt}`);
+        if (donVi && (!chiSoBt || !chiSoBt.includes(donVi))) refParts.push(`Đơn vị: ${donVi}`);
+        document.getElementById('emr-lab-entry-ref').innerText = refParts.join(' • ') || 'Nhập chỉ số hoặc kết luận cận lâm sàng';
+        document.getElementById('emr-lab-entry-value').value = ketQua || '';
+        document.getElementById('modal-emr-lab-entry').classList.remove('hidden');
+    }
+
+    function closeEmrLabEntryModal() {
+        document.getElementById('modal-emr-lab-entry')?.classList.add('hidden');
+    }
+
+    async function submitEmrLabEntry() {
+        const chiTietId = Number(document.getElementById('emr-lab-entry-id').value);
+        const val = (document.getElementById('emr-lab-entry-value').value || '').trim();
+        const approveNow = !!document.getElementById('emr-lab-entry-approve')?.checked;
+        if (!chiTietId || !val) {
+            alert('Vui lòng nhập giá trị chỉ số hoặc kết quả xét nghiệm!');
+            return;
+        }
+        const btn = document.getElementById('btn-save-emr-lab-entry');
+        btn.disabled = true;
+        try {
+            const res = await fetch('/api/lab/result/save', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({chi_tiet_id: chiTietId, ket_qua: val})
+            });
+            const d = await res.json();
+            if (!d.success) {
+                alert(d.message || 'Không thể lưu chỉ số xét nghiệm');
+                return;
+            }
+            if (approveNow) {
+                const resApp = await fetch('/api/lab/result/approve', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({chi_tiet_id: chiTietId})
+                });
+                const dApp = await resApp.json();
+                if (!dApp.success) {
+                    alert((d.message || 'Đã lưu chỉ số') + '\nLưu ý ký duyệt: ' + (dApp.message || ''));
+                }
+            }
+            closeEmrLabEntryModal();
+            window.location.reload();
+        } catch (e) {
+            alert('Lỗi kết nối máy chủ: ' + e.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
     async function doctorApproveCls(chiTietId) {
 
 
@@ -9319,12 +9384,41 @@ Xác nhận lưu chỉ định?`;
 
         </div>
 
-
-
     </div>
 
+</div>
 
-
+<!-- Modal Bác Sĩ Nhập / Cập Nhật Chỉ Số Xét Nghiệm Máu & CLS -->
+<div id="modal-emr-lab-entry" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-100 text-xs">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-vial-circle-check text-sky-600"></i> Nhập Chỉ Số / Kết Quả Xét Nghiệm
+            </h3>
+            <button type="button" onclick="closeEmrLabEntryModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+        <input type="hidden" id="emr-lab-entry-id" value="">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-bold text-slate-800" id="emr-lab-entry-name">Xét nghiệm máu</div>
+            <div class="text-[11px] text-teal-700 font-medium" id="emr-lab-entry-ref"></div>
+        </div>
+        <div class="space-y-1.5">
+            <label class="font-semibold text-slate-700 block">Giá trị chỉ số đo / Nhận định của Bác sĩ <span class="text-rose-500">*</span></label>
+            <textarea id="emr-lab-entry-value" rows="3" placeholder="Ví dụ: 5.4 mmol/L - Đường huyết lúc đói trong giới hạn bình thường" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+        <label class="flex items-center gap-2 text-slate-700 font-semibold cursor-pointer">
+            <input type="checkbox" id="emr-lab-entry-approve" checked class="rounded text-emerald-600 focus:ring-0">
+            <span>Lưu và Ký duyệt kết quả ngay cho hồ sơ khám</span>
+        </label>
+        <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="closeEmrLabEntryModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">Hủy</button>
+            <button type="button" id="btn-save-emr-lab-entry" onclick="submitEmrLabEntry()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-sm cursor-pointer">
+                <i class="fa-solid fa-check mr-1"></i> Lưu Chỉ Số
+            </button>
+        </div>
+    </div>
 </div>
 
 <!-- Modal Tạo Lịch Hẹn Khám Mới / Chuyển Chuyên Khoa (+30p Ca Kế Tiếp) -->
@@ -9419,7 +9513,7 @@ Xác nhận lưu chỉ định?`;
 const allExamServicesForReferral = JSON.parse(document.getElementById('emr-exam-services-json')?.textContent || '[]');
 
 function getActiveEmrPatientContext() {
-    const pid = (typeof currentPatientId !== 'undefined' && currentPatientId) ? currentPatientId : (rawPatients[0]?.id || null);
+    const pid = (typeof currentSelectedPatientId !== 'undefined' && currentSelectedPatientId) ? currentSelectedPatientId : (rawPatients[0]?.id || null);
     const pObj = (typeof rawPatients !== 'undefined') ? rawPatients.find(x => String(x.id) === String(pid)) : null;
     return { pid, pObj };
 }
@@ -9574,8 +9668,9 @@ async function submitReferralAppointment(e) {
                 ngay_kham: dateVal,
                 gio_kham: timeVal,
                 ly_do_kham: reason,
-                walk_in: true,
-                allow_current_shift: true,
+                walk_in: false,
+                allow_current_shift: false,
+                is_doctor_scheduled: true,
                 initial_status: 'Đã duyệt'
             })
         });

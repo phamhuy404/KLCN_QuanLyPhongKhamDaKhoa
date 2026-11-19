@@ -163,7 +163,7 @@ def departments():
     return render_template(
         'departments.html',
         departments=depts,
-        total_departments=len(depts)
+        total_departments=len(depts), total_rooms=len(rooms)
     )
 
 @home_bp.route('/doctors')
@@ -245,13 +245,13 @@ def pricing():
     for s in services:
         don_gia = float(s.get('don_gia') or 0)
         from core.billing_policy import invoice_totals
-        totals = invoice_totals(don_gia, True)
+        bhyt_pt = int(s.get('bhyt_chi_tra_pt') if s.get('bhyt_chi_tra_pt') is not None else 0); s['bhyt_chi_tra_pt'] = bhyt_pt; totals = invoice_totals(don_gia, bhyt_pt > 0, bhyt_percent=bhyt_pt)
         tien_bhyt = float(totals['tien_bhyt'])
         gia_sau_bhyt = float(totals['thanh_tien'])
         s['don_gia_val'] = don_gia
         s['tien_bhyt_val'] = tien_bhyt
         s['gia_sau_bhyt_val'] = gia_sau_bhyt
-        s['has_bhyt'] = True
+        s['has_bhyt'] = bhyt_pt > 0
 
         ck_id = s.get('chuyen_khoa_id') or 0
         ck_name = s.get('ten_khoa') or 'Dịch Vụ Đa Khoa & Cận Lâm Sàng'
@@ -349,11 +349,13 @@ def _query_public_pricing():
     departments_map = {}
     for s in services:
         don_gia = float(s.get('don_gia') or 0)
-        totals = invoice_totals(don_gia, True)
+        bhyt_pt = int(s.get('bhyt_chi_tra_pt') if s.get('bhyt_chi_tra_pt') is not None else 0)
+        totals = invoice_totals(don_gia, bhyt_pt > 0, bhyt_percent=bhyt_pt)
         s['don_gia_val'] = don_gia
+        s['bhyt_chi_tra_pt'] = bhyt_pt
         s['tien_bhyt_val'] = float(totals['tien_bhyt'])
         s['gia_sau_bhyt_val'] = float(totals['thanh_tien'])
-        s['has_bhyt'] = True
+        s['has_bhyt'] = bhyt_pt > 0
 
         ck_id = s.get('chuyen_khoa_id') or 0
         ck_name = s.get('ten_khoa') or 'Dịch Vụ Đa Khoa và Cận Lâm Sàng'
@@ -399,6 +401,23 @@ def mobile_public_home():
     departments = list(ClinicModel.get_all_departments(active_only=True) or [])
     doctors = list(UserModel.get_all_doctors() or [])[:8]
     pricing_data = _query_public_pricing()
+    raw_feedbacks = FeedbackModel.get_all() or []
+    public_feedbacks = []
+    for item in raw_feedbacks:
+        try:
+            score = int(item.get('diem_danh_gia') or 0)
+        except (TypeError, ValueError):
+            score = 0
+        if 4 <= score <= 5:
+            public_feedbacks.append({
+                'ten_benh_nhan': item.get('ten_benh_nhan') or 'Bệnh nhân',
+                'diem_danh_gia': score,
+                'chu_de': item.get('chu_de') or '',
+                'noi_dung': item.get('noi_dung') or '',
+                'ngay_tao': item.get('ngay_tao') or item.get('thoi_gian'),
+            })
+            if len(public_feedbacks) >= 5:
+                break
     return jsonify(_json_safe({
         'success': True,
         'banners': banners,
@@ -407,6 +426,7 @@ def mobile_public_home():
         'articles': articles,
         'handbooks': handbooks,
         'categories': categories,
+        'feedbacks': public_feedbacks,
         'pricing_preview': pricing_data['services'][:8],
         'departments_pricing': pricing_data['departments_pricing'],
         'total_services': pricing_data['total_services'],

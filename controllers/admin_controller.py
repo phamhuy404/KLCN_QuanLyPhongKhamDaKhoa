@@ -410,14 +410,19 @@ def emr():
     catalogs = get_all_catalogs()
     conn_ktv = get_db()
     cur_ktv = conn_ktv.cursor()
-    cur_ktv.execute('''
+    ktv_sql = '''
         SELECT nv.id, nv.ho_ten, nv.chuyen_mon, nv.chuyen_khoa_id, nv.phong_kham_id, pk.ten_phong, pk.ma_phong
         FROM nhan_vien nv
         JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
         LEFT JOIN phong_kham pk ON nv.phong_kham_id = pk.id
         WHERE tk.vai_tro_id = 5 AND nv.trang_thai = 1
-        ORDER BY pk.ma_phong ASC, nv.ho_ten ASC
-    ''')
+    '''
+    ktv_params = ()
+    if user_role == 'BACSI' and current_doctor_dept_id:
+        ktv_sql += ' AND nv.chuyen_khoa_id IN (?, 8)'
+        ktv_params = (int(current_doctor_dept_id),)
+    ktv_sql += ' ORDER BY pk.ma_phong ASC, nv.ho_ten ASC'
+    cur_ktv.execute(ktv_sql, ktv_params)
     ktv_list = [dict(r) for r in cur_ktv.fetchall()]
     conn_ktv.close()
     return render_template(
@@ -463,15 +468,35 @@ def lab():
 
         'cho_thuc_hien': len([o for o in lab_orders if o.get('trang_thai') == 'Chờ thực hiện']),
 
-        'dang_thuc_hien': len([o for o in lab_orders if o.get('trang_thai') == 'Đang thực hiện']),
+        'dang_thuc_hien': len([o for o in lab_orders if o.get('trang_thai') in ('Đang thực hiện', 'Chờ duyệt')]),
 
-        'da_hoan_thanh': len([o for o in lab_orders if o.get('trang_thai') == 'Đã hoàn thành']),
+        'da_hoan_thanh': len([o for o in lab_orders if o.get('trang_thai') in ('Đã duyệt', 'DA_DUYET', 'Đã hoàn thành')]),
 
         'tong_chi_dinh': len(lab_orders)
 
     }
 
-    return render_template('admin/lab.html', active_page='admin_lab', patients=patients_list, services=services, departments=departments, lab_orders=lab_orders, stats=stats)
+    return render_template(
+
+        'admin/lab.html',
+
+        active_page='admin_lab',
+
+        patients=patients_list,
+
+        services=services,
+
+        departments=departments,
+
+        lab_orders=lab_orders,
+
+        stats=stats,
+
+        current_room_name=curr_user.get('ten_phong') or '',
+
+        current_room_code=curr_user.get('ma_phong') or ''
+
+    )
 
 
 
@@ -545,11 +570,13 @@ def reports():
 
     """Báo cáo thống kê doanh thu, lưu lượng bệnh nhân và hiệu suất phòng khám."""
 
+    timeframe = request.args.get('range', 'all')
+
     stats = ClinicModel.get_dashboard_stats()
 
-    report_stats = ClinicModel.get_report_stats()
+    report_stats = ClinicModel.get_report_stats(timeframe=timeframe)
 
-    return render_template('admin/reports.html', active_page='admin_reports', stats=stats, report_stats=report_stats)
+    return render_template('admin/reports.html', active_page='admin_reports', stats=stats, report_stats=report_stats, selected_range=timeframe)
 
 
 
@@ -822,6 +849,18 @@ def staff():
             'nhan_vien_id': s.get('nhan_vien_id'),
 
             'bac_si_id': s.get('bac_si_id'),
+
+            'chuyen_khoa_id': s.get('chuyen_khoa_id'),
+
+            'ma_vai_tro': s.get('ma_vai_tro') or '',
+
+            'chuc_vu': s.get('chuc_vu') or '',
+
+            'ho_ten': s.get('ho_ten') or s.get('ten_nhan_vien') or s.get('ten_bac_si') or '',
+
+            'username': s.get('username') or '',
+
+            'sdt': s.get('sdt') or '',
 
             'ten_bac_si': s.get('ten_bac_si') or s.get('ten_nhan_vien') or '',
 

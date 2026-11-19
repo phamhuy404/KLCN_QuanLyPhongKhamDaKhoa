@@ -782,9 +782,9 @@
 </div>
 
 <div class="bg-white border border-slate-200 rounded-2xl p-5 my-4">
-<label for="insurance-fixed-reduction" class="font-bold">Mức giảm BHYT mô phỏng (VNĐ/hóa đơn)</label>
+<label for="insurance-fixed-reduction" class="font-bold">Cấu hình BHYT dự phòng (VNĐ) — Hiện áp dụng giảm theo % từng dịch vụ</label>
 <input id="insurance-fixed-reduction" type="number" min="0" step="1" value="{{ insurance_reduction }}" class="border rounded-xl p-2 ml-3">
-<p class="text-sm text-slate-500">Giảm một lần trên tổng hóa đơn, tối đa bằng tổng tiền. Lưu bằng nút Lưu cấu hình bảo trì.</p>
+<p class="text-sm text-slate-500">Hệ thống hiện khấu trừ BHYT theo tỷ lệ % (bhyt_chi_tra_pt) của từng dịch vụ trong danh mục. Thông số dự phòng lưu cùng nút Lưu cấu hình bảo trì.</p>
 </div>
 <script>
 let currentRestoreFile = '';

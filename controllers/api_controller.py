@@ -6,7 +6,7 @@ from core.security import (login_required, roles_required, require_own_patient,
 
                            require_patient_access, positive_id, deny, filter_patient_records,
 
-                           patient_scope_ids)
+                           filter_lab_orders_for_user, patient_scope_ids)
 
 from models.user_model import UserModel
 
@@ -28,11 +28,30 @@ from core.database import get_db
 
 from core.clinical_data import result_is_published, clinical_value
 
-from core.emr_workflow import atomic_emr_request
+from core.emr_workflow import atomic_emr_request, validate_reexam_date
 
 
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
+
+
+def _require_doctor_department(department_id):
+    """Bác sĩ chỉ được thao tác trên dữ liệu thuộc đúng chuyên khoa của mình."""
+    user = session.get('user') or {}
+    if user.get('vai_tro') == 'BACSI':
+        own = positive_id(user.get('chuyen_khoa_id'))
+        if not own or positive_id(department_id) != own:
+            deny()
+
+
+def _enforce_lab_item_scope(chi_tiet_id):
+    """Kiểm tra quyền trên mục chỉ định CLS: bệnh nhân trong phạm vi và đúng khoa bác sĩ chỉ định."""
+    item = MedicalRecordModel.get_lab_item_by_id(chi_tiet_id)
+    if not item:
+        deny(404, 'Lab item not found')
+    require_patient_access(item.get('patient_id'))
+    _require_doctor_department(item.get('bac_si_chuyen_khoa_id'))
+    return item
 
 
 
@@ -656,7 +675,7 @@ def update_patient_admin():
 
 @api_bp.route('/patient/create', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN', 'BACSI')
+@roles_required('ADMIN', 'LETAN')
 
 def create_patient():
 
@@ -667,6 +686,10 @@ def create_patient():
     if not data.get('ho_ten') or not data.get('sdt'):
 
         return jsonify({'success': False, 'message': 'Họ tên và số điện thoại là bắt buộc!'}), 400
+
+    if not clinical_value(data.get('ngay_sinh')):
+
+        return jsonify({'success': False, 'message': 'Ngày sinh là bắt buộc!'}), 400
 
 
 
@@ -698,7 +721,11 @@ def save_emr_examination():
 
     image_patient_id = require_patient_access(payload.get('patient_id') or payload.get('benh_nhan_id'))
 
-    if clinical_value(payload.get('diagnosis') or payload.get('chan_doan_xac_dinh') or payload.get('chan_doan_so_bo')) is None:
+    raw_lab_services = payload.get('lab_services') or payload.get('dich_vu_chi_dinh')
+
+    has_lab_services = bool(raw_lab_services) and str(raw_lab_services).strip() not in ('[]', '')
+
+    if not has_lab_services and clinical_value(payload.get('diagnosis') or payload.get('chan_doan_xac_dinh') or payload.get('chan_doan_so_bo')) is None:
 
         return jsonify(success=False, message='Vui lòng ghi nhận chẩn đoán trước khi lưu hồ sơ!'), 400
 
@@ -828,17 +855,21 @@ def save_emr_examination():
 
         return jsonify({'success': False, 'message': 'Thiếu ID bệnh nhân!'}), 400
 
+    if has_lab_services and clinical_value(diagnosis) is None:
+
+        diagnosis = clinical_value(symptoms) or 'Chẩn đoán sơ bộ: chờ kết quả cận lâm sàng'
+
 
 
     if reexam_date and str(reexam_date).strip():
 
-        from datetime import timedelta
+        ok_rx, norm_or_err = validate_reexam_date(reexam_date)
 
-        min_reexam = (datetime.now() + timedelta(days=2)).strftime('%Y-%m-%d')
+        if not ok_rx:
 
-        if str(reexam_date)[:10] < min_reexam:
+            return jsonify(success=False, message=norm_or_err), 400
 
-            return jsonify(success=False, message=f'Ngày hẹn tái khám phải cách ít nhất 2 ngày so với ngày hiện tại (sớm nhất từ ngày {min_reexam})!'), 400
+        reexam_date = norm_or_err
 
     else:
 
@@ -846,7 +877,9 @@ def save_emr_examination():
 
         reexam_time = None
 
-
+    vitals = payload.get('vitals') if isinstance(payload.get('vitals'), dict) else {
+        k: payload.get(k) for k in ('huyet_ap', 'mach', 'nhiet_do', 'spo2') if payload.get(k) is not None
+    }
 
     success, result = MedicalRecordModel.save_examination(
 
@@ -884,7 +917,15 @@ def save_emr_examination():
 
         record_id=payload.get('record_id'),walk_in=payload.get('walk_in') is True or payload.get('walk_in') == 'true',
 
-        encounter_key=payload.get('encounter_key')
+        encounter_key=payload.get('encounter_key'),
+
+        ktv_duoc_chon_id=payload.get('ktv_id') or payload.get('ktv_duoc_chon_id'),
+
+        phong_ktv_id=payload.get('phong_ktv_id'),
+
+        vitals=vitals,
+
+        confirm_allergy_override=payload.get('confirm_allergy_override') in (True, 'true', '1', 1)
 
     )
 
@@ -922,6 +963,10 @@ def save_emr_step():
 
     user = session['user']
 
+    vitals = data.get('vitals') if isinstance(data.get('vitals'), dict) else {
+        k: data.get(k) for k in ('huyet_ap', 'mach', 'nhiet_do', 'spo2') if data.get(k) is not None
+    }
+
     ok, result = MedicalRecordModel.save_step(patient_id,
 
         doctor_id=data.get('doctor_id') or data.get('bac_si_id') or user.get('bac_si_id'),
@@ -934,7 +979,7 @@ def save_emr_step():
 
         appointment_id=data.get('lich_hen_id') or data.get('appointment_id'),record_id=data.get('record_id'),
 
-        walk_in=data.get('walk_in') is True,encounter_key=data.get('encounter_key'),audit_user=user)
+        walk_in=data.get('walk_in') is True,encounter_key=data.get('encounter_key'),audit_user=user,vitals=vitals)
 
     if ok:
 
@@ -1094,13 +1139,13 @@ def finish_emr_examination():
 
     if reexam_date and str(reexam_date).strip():
 
-        from datetime import timedelta
+        ok_rx, norm_or_err = validate_reexam_date(reexam_date)
 
-        min_reexam = (datetime.now() + timedelta(days=2)).strftime('%Y-%m-%d')
+        if not ok_rx:
 
-        if str(reexam_date)[:10] < min_reexam:
+            return jsonify(success=False, message=norm_or_err), 400
 
-            return jsonify(success=False, message=f'Ngày hẹn tái khám phải cách ít nhất 2 ngày so với ngày hiện tại (sớm nhất từ ngày {min_reexam})!'), 400
+        reexam_date = norm_or_err
 
     else:
 
@@ -1346,11 +1391,11 @@ def pharmacy_stock_history(medicine_id):
 
 @api_bp.route('/prescription/reject', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN')
+@roles_required('ADMIN', 'LETAN', 'DUOCSI')
 
 def reject_prescription_api():
 
-    """API Tiếp tân hoặc Admin từ chối duyệt đơn thuốc mua tại viện."""
+    """API Dược sĩ, Tiếp tân hoặc Admin từ chối duyệt đơn thuốc mua tại viện."""
 
     data = request.get_json() or {}
 
@@ -1368,7 +1413,7 @@ def reject_prescription_api():
 
     success, msg = PharmacyModel.reject_prescription(ma_don, reason=reason, reviewer_user=user)
 
-    return jsonify({'success': success, 'message': msg})
+    return jsonify({'success': success, 'message': msg}), (200 if success else 400)
 
 
 
@@ -1975,25 +2020,23 @@ def delete_department():
 
 def assign_doctor_room():
 
-    """Phân công phòng làm việc cho bác sĩ (chỉ cho phép gán các phòng thuộc khoa của bác sĩ đó)."""
+    """Phân công phòng làm việc cho bác sĩ hoặc KTV theo đúng chuyên khoa."""
 
     data = request.get_json() or {}
 
     doctor_id = data.get('doctor_id') or data.get('bac_si_id')
 
+    staff_id = data.get('staff_id') or data.get('nhan_vien_id')
+
     room_id = data.get('phong_kham_id') or data.get('room_id')
 
-    
+    if not doctor_id and not staff_id:
 
-    if not doctor_id:
-
-        return jsonify({'success': False, 'message': 'Thiếu ID bác sĩ!'}), 400
-
-        
+        return jsonify({'success': False, 'message': 'Thiếu ID bác sĩ hoặc nhân viên!'}), 400
 
     from models.schedule_model import ScheduleModel
 
-    ok, result = ScheduleModel.assign_doctor_room(doctor_id, room_id)
+    ok, result = ScheduleModel.assign_doctor_room(doctor_id, room_id, staff_id=staff_id)
 
     if not ok:
 
@@ -2029,7 +2072,7 @@ def get_catalog_rooms():
 
 @api_bp.route('/catalog/room/create', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN')
+@roles_required('ADMIN')
 
 def create_room():
 
@@ -2061,7 +2104,7 @@ def create_room():
 
 @api_bp.route('/catalog/room/update', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN')
+@roles_required('ADMIN')
 
 def update_room():
 
@@ -2103,7 +2146,7 @@ def update_room():
 
 @api_bp.route('/catalog/room/toggle', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN')
+@roles_required('ADMIN')
 
 def toggle_room():
 
@@ -2133,7 +2176,7 @@ def toggle_room():
 
 @api_bp.route('/catalog/room/delete', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN')
+@roles_required('ADMIN')
 
 def delete_room():
 
@@ -2591,7 +2634,7 @@ def approve_cancellation_schedule():
 
 def approve_registration_schedule():
 
-    """API duyệt hoặc từ chối yêu cầu đăng ký ca làm (tối đa 5 người/ca/role và 3 bác sĩ/khoa/ca)."""
+    """API duyệt hoặc từ chối yêu cầu đăng ký ca làm (tối đa 5 bác sĩ/khoa/ca và 5 nhân sự/vị trí/ca)."""
 
     from models.schedule_model import ScheduleModel
 
@@ -2799,7 +2842,7 @@ def get_available_doctors():
 
 @api_bp.route('/admin/accounts/list', methods=['GET'])
 
-@roles_required('ADMIN', 'LETAN', 'BACSI', 'DUOCSI', 'KTV')
+@roles_required('ADMIN', 'LETAN')
 
 def list_accounts():
 
@@ -2838,7 +2881,7 @@ def list_accounts():
 
 @api_bp.route('/admin/account/<int:account_id>', methods=['GET'])
 
-@roles_required('ADMIN', 'LETAN', 'BACSI', 'DUOCSI', 'KTV')
+@roles_required('ADMIN', 'LETAN')
 
 def get_account_detail_api(account_id):
 
@@ -3030,7 +3073,7 @@ def get_lab_orders_api():
 
     else:
 
-        orders = filter_patient_records(MedicalRecordModel.get_all_lab_orders(), key='patient_id')
+        orders = filter_lab_orders_for_user(MedicalRecordModel.get_all_lab_orders())
 
     return jsonify({'success': True, 'orders': orders})
 
@@ -3038,15 +3081,11 @@ def get_lab_orders_api():
 
 @api_bp.route('/lab/result/save', methods=['POST'])
 
-@roles_required('ADMIN', 'KTV')
+@roles_required('ADMIN', 'KTV', 'BACSI')
 
 def save_lab_result():
 
     user = session.get('user', {})
-
-    if user.get('vai_tro') == 'BACSI':
-
-        return jsonify(success=False, message="Bác sĩ không được sửa trực tiếp thông số kỹ thuật do KTV nhập vào. Vui lòng bấm 'Ký duyệt' hoặc 'Yêu cầu làm lại'!"), 403
 
     import json
 
@@ -3060,9 +3099,9 @@ def save_lab_result():
 
     result = clinical_value(data.get('ket_qua'))
 
-    if not item_id or result is None:
+    if not item_id:
 
-        return jsonify(success=False, message='A lab item and recorded result are required'), 400
+        return jsonify(success=False, message='Thiếu mã mục chỉ định cận lâm sàng.'), 400
 
     item = MedicalRecordModel.get_lab_item_by_id(item_id)
 
@@ -3072,9 +3111,15 @@ def save_lab_result():
 
     if item.get('trang_thai') == 'Đã duyệt':
 
-        return jsonify(success=False, message="Kết quả cận lâm sàng này đã được Bác sĩ ký duyệt nội bộ, KTV không thể chỉnh sửa nữa!"), 403
+        return jsonify(success=False, message="Kết quả cận lâm sàng này đã được Bác sĩ ký duyệt nội bộ, không thể chỉnh sửa nữa!"), 403
 
     patient_id = require_patient_access(item.get('patient_id'))
+
+    _require_doctor_department(item.get('bac_si_chuyen_khoa_id'))
+
+    if user.get('vai_tro') == 'KTV' and not filter_lab_orders_for_user([item], user):
+
+        return jsonify(success=False, message='Chỉ định này thuộc phòng chuyên môn khác, KTV không có quyền thao tác.'), 403
 
     images = data.get('images') or data.get('file_ket_qua') or []
 
@@ -3106,9 +3151,19 @@ def save_lab_result():
 
         paths.append(path)
 
+    if result is None:
+
+        if paths:
+
+            result = f"Đã thực hiện đo chụp và tải lên {len(paths)} tư liệu hình ảnh CLS"
+
+        else:
+
+            return jsonify(success=False, message='Vui lòng nhập chỉ số/kết quả hoặc tải lên tài liệu đo chụp!'), 400
+
     stored = json.dumps(paths) if len(paths) > 1 else paths[0] if paths else None
 
-    ok, message = MedicalRecordModel.update_lab_result(item_id, result, file_ket_qua=stored, audit_user=session['user'])
+    ok, message = MedicalRecordModel.update_lab_result(item_id, result, file_ket_qua=stored, audit_user=user)
 
     return jsonify(success=ok, message=message, file_ket_qua=stored), 200 if ok else 400
 
@@ -3137,6 +3192,8 @@ def approve_lab_result_api():
     if not chi_tiet_id:
 
         return jsonify({'success': False, 'message': 'Thiếu ID chỉ định cận lâm sàng cần duyệt!'}), 400
+
+    _enforce_lab_item_scope(chi_tiet_id)
 
 
 
@@ -3171,6 +3228,8 @@ def request_redo_lab_result_api():
     if not chi_tiet_id:
 
         return jsonify({'success': False, 'message': 'Thiếu ID chỉ định cận lâm sàng cần yêu cầu làm lại!'}), 400
+
+    _enforce_lab_item_scope(chi_tiet_id)
 
     ok, msg = MedicalRecordModel.request_redo_lab_result(chi_tiet_id, reason=reason, audit_user=user)
 
@@ -3585,11 +3644,13 @@ def account_toggle_alias():
 
 def account_reset_password_alias():
 
-    """Alias: /api/account/reset-password cấp lại mật khẩu cố định 123."""
+    """Cấp lại mật khẩu theo giá trị nhập vào (hoặc mặc định 123 nếu bỏ trống)."""
 
     data = request.get_json() or {}
 
     account_id = data.get('id') or data.get('account_id')
+
+    new_password = (data.get('new_password') or '').strip()
 
     user = session.get('user')
 
@@ -3597,13 +3658,30 @@ def account_reset_password_alias():
 
         return jsonify({'success': False, 'message': 'Vui lòng cung cấp ID tài khoản!'}), 400
 
-    ok, msg = UserModel.reset_account_password(account_id, '123', audit_user=user)
+    pw_to_set = new_password if new_password else '123'
+
+    ok, msg = UserModel.reset_account_password(account_id, pw_to_set, audit_user=user)
 
     if ok:
 
-        return jsonify({'success': True, 'message': msg, 'default_password': '123'})
+        return jsonify({'success': True, 'message': msg})
 
     return jsonify({'success': False, 'message': msg}), 400
+
+
+@api_bp.route('/account/change-password', methods=['POST'])
+@login_required
+def account_change_own_password():
+    """API người dùng tự đổi mật khẩu khi đang đăng nhập."""
+    data = request.get_json() or {}
+    user = session.get('user') or {}
+    current_password = data.get('current_password') or ''
+    new_password = (data.get('new_password') or '').strip()
+    confirm_password = (data.get('confirm_password') or '').strip()
+    if confirm_password and new_password != confirm_password:
+        return jsonify({'success': False, 'message': 'Mật khẩu xác nhận không khớp!'}), 400
+    ok, msg = UserModel.change_own_password(user.get('id'), current_password, new_password)
+    return jsonify({'success': ok, 'message': msg}), (200 if ok else 400)
 
 
 
@@ -3721,6 +3799,8 @@ def appointment_create_alias():
 
     init_status = data.get('initial_status') or 'Đã duyệt'
 
+    is_doc_sched = bool(data.get('is_doctor_scheduled') or (user and user.get('vai_tro') == 'BACSI' and not allow_cur_shift))
+
 
 
     success, result = AppointmentModel.create_by_staff(
@@ -3741,7 +3821,11 @@ def appointment_create_alias():
 
         allow_current_shift=allow_cur_shift,
 
-        initial_status=init_status
+        skip_spacing=bool(data.get('walk_in')),
+
+        initial_status=init_status,
+
+        is_doctor_scheduled=is_doc_sched
 
     )
 
@@ -4263,6 +4347,7 @@ def update_maintenance_api():
 
 
 @api_bp.route('/queue/auto-call', methods=['GET', 'POST'])
+@roles_required('ADMIN', 'LETAN', 'BACSI')
 def auto_call_queue_api():
     """API tự động quét hàng đợi hôm nay và kích hoạt gọi số khám theo giờ hẹn."""
     from models.appointment_model import AppointmentModel
@@ -4271,9 +4356,21 @@ def auto_call_queue_api():
 
 
 @api_bp.route('/appointments/<int:appt_id>/call-early', methods=['POST'])
+@roles_required('ADMIN', 'LETAN', 'BACSI')
 def call_appointment_early_api(appt_id):
     """API gọi ca khám vào trước lượt (chỉ áp dụng ca trong ngày)."""
     from models.appointment_model import AppointmentModel
+    conn_ce = get_db()
+    try:
+        cur_ce = conn_ce.cursor()
+        cur_ce.execute('SELECT benh_nhan_id, chuyen_khoa_id FROM lich_hen WHERE id = ?', (appt_id,))
+        appt_row = cur_ce.fetchone()
+    finally:
+        conn_ce.close()
+    if not appt_row:
+        return jsonify({'success': False, 'message': 'Không tìm thấy thông tin lịch hẹn!'}), 404
+    require_patient_access(appt_row['benh_nhan_id'])
+    _require_doctor_department(appt_row.get('chuyen_khoa_id'))
     success, msg = AppointmentModel.call_appointment_early(appt_id)
     if success:
         return jsonify({'success': True, 'message': msg})
@@ -4291,6 +4388,9 @@ def kiosk_live_queue_api():
 
     from core.database import get_db
 
+    user = session.get('user') or {}
+    is_staff = bool(session.get('logged_in') and user.get('vai_tro') in ('ADMIN', 'LETAN', 'BACSI', 'DUOCSI', 'KTV'))
+
     conn = get_db()
 
     cursor = conn.cursor()
@@ -4299,7 +4399,7 @@ def kiosk_live_queue_api():
 
         SELECT pk.id, pk.ten_phong, pk.loai_phong, pk.vi_tri_tang,
 
-               COALESCE(nv.ho_ten, N'Bác sĩ phụ trách') AS ten_bac_si,
+               COALESCE(doc.ho_ten, N'Bác sĩ phụ trách') AS ten_bac_si,
 
                ck.ten_khoa
 
@@ -4307,9 +4407,43 @@ def kiosk_live_queue_api():
 
         LEFT JOIN chuyen_khoa ck ON pk.chuyen_khoa_id = ck.id
 
-        LEFT JOIN bac_si bs ON bs.chuyen_khoa_id = pk.chuyen_khoa_id
+        OUTER APPLY (
 
-        LEFT JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+            SELECT TOP 1 t.ho_ten
+
+            FROM (
+
+                SELECT bs.id AS sort_id, 0 AS prio, nv.ho_ten
+
+                FROM lich_lam_viec llv
+
+                JOIN bac_si bs ON llv.bac_si_id = bs.id
+
+                JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+
+                WHERE llv.phong_kham_id = pk.id
+
+                  AND CAST(llv.ngay_lam AS DATE) = CAST(GETDATE() AS DATE)
+
+                  AND llv.trang_thai = 1
+
+                  AND (llv.trang_thai_duyet IS NULL OR llv.trang_thai_duyet IN (N'DA_DUYET', N'Đã duyệt'))
+
+                UNION ALL
+
+                SELECT bs.id AS sort_id, 1 AS prio, nv.ho_ten
+
+                FROM bac_si bs
+
+                JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+
+                WHERE bs.phong_kham_chinh_id = pk.id AND nv.trang_thai = 1
+
+            ) t
+
+            ORDER BY t.prio ASC, t.sort_id ASC
+
+        ) doc
 
         WHERE pk.trang_thai = 1
 
@@ -4343,6 +4477,12 @@ def kiosk_live_queue_api():
 
     conn.close()
 
+    if not is_staff:
+        for a in appts:
+            stt_label = a.get('stt_ngay') or a.get('id')
+            a['ten_benh_nhan'] = f"Bệnh nhân #{stt_label}"
+            a['ma_benh_nhan'] = ''
+
 
 
     room_map = {}
@@ -4355,7 +4495,7 @@ def kiosk_live_queue_api():
 
         current_appt = next((a for a in room_appts if a['trang_thai'] == 'Đang khám' or a.get('da_goi_kham') == 1), None)
 
-        waiting = [a for a in room_appts if a['trang_thai'] in ['Đã tiếp nhận', 'Đã duyệt', 'Chờ khám', 'Chờ tiếp nhận'] and a != current_appt]
+        waiting = [a for a in room_appts if a['trang_thai'] in ['Đã tiếp nhận', 'Đã duyệt', 'Đã xác nhận', 'Chờ khám', 'Chờ tiếp nhận'] and a != current_appt]
 
         room_map[rid] = {
 
@@ -4453,30 +4593,47 @@ def emr_suggest_next_slot():
     booked = [dict(r) for r in cursor.fetchall()]
     conn.close()
 
-    booked_by_doc_time = {(b['bac_si_id'], str(b['gio_hen'] or '')[:5]) for b in booked if b.get('bac_si_id')}
-    patient_booked_times = {str(b['gio_hen'] or '')[:5] for b in booked if patient_id and b.get('benh_nhan_id') == patient_id}
+    def _to_min(hhmm):
+        try:
+            parts = str(hhmm or '').strip()[:5].split(':')
+            return int(parts[0]) * 60 + int(parts[1])
+        except Exception:
+            return None
+
+    booked_doc_mins = {}
+    patient_booked_mins = []
+    for b in booked:
+        b_min = _to_min(b.get('gio_hen'))
+        if b_min is None:
+            continue
+        if b.get('bac_si_id'):
+            booked_doc_mins.setdefault(b['bac_si_id'], []).append(b_min)
+        if patient_id and b.get('benh_nhan_id') == patient_id:
+            patient_booked_mins.append(b_min)
 
     shift_docs_by_ca = {1: [], 2: [], 3: []}
     for s in shifts:
         if doctor_id and s['bac_si_id'] != doctor_id:
             continue
-        if (s.get('so_luong_da_dang_ky') or 0) < (s.get('so_luong_kham_toi_da') or 20):
-            shift_docs_by_ca.setdefault(s['ca_lam'], []).append(s['bac_si_id'])
+        shift_docs_by_ca.setdefault(s['ca_lam'], []).append(s['bac_si_id'])
 
     available_slots = []
     min_time_allowed = target_30m if ngay_hen == today_iso else '07:00'
 
     for slot_time, ca in standard_slots:
-        if ngay_hen == today_iso and slot_time < now.strftime('%H:%M'):
+        if ngay_hen == today_iso and slot_time <= now.strftime('%H:%M'):
             continue
-        if slot_time in patient_booked_times:
+        s_min = _to_min(slot_time)
+        if s_min is not None and any(abs(bm - s_min) < 30 for bm in patient_booked_mins):
             continue
-        # Kiểm tra có bác sĩ trực rảnh ở khung giờ này không (hoặc fallback nếu ngày không có ca trực riêng thì vẫn cho đặt phòng khám tự xếp)
+        # Kiểm tra có bác sĩ trực rảnh khung 30 phút (1 bác sĩ / 1 bệnh nhân / khung 30 phút)
         docs_in_ca = shift_docs_by_ca.get(ca, [])
-        free_docs = [did for did in docs_in_ca if (did, slot_time) not in booked_by_doc_time]
-        if shifts:
-            if not free_docs:
-                continue
+        free_docs = [
+            did for did in docs_in_ca
+            if not any(abs(bm - s_min) < 30 for bm in booked_doc_mins.get(did, []))
+        ]
+        if shifts and not free_docs:
+            continue
         available_slots.append({
             'time': slot_time,
             'ca_lam': ca,

@@ -342,7 +342,7 @@
                                     <i class="fa-solid fa-door-open text-sky-500"></i>
                                     <span>{{ st.ten_phong }}</span>
                                 </div>
-                                {% elif st.ma_vai_tro == 'BACSI' or st.bac_si_id %}
+                                {% elif st.ma_vai_tro in ['BACSI', 'KTV'] or st.bac_si_id %}
                                 <div class="text-[10px] text-slate-400 italic mt-0.5">Chưa phân phòng cố định</div>
                                 {% endif %}
                             </td>
@@ -365,8 +365,8 @@
                             {% endif %}
                             <td class="px-5 py-3.5 text-right">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    {% if user_role in ['ADMIN', 'LETAN'] and (st.ma_vai_tro == 'BACSI' or st.bac_si_id) %}
-                                    <button type="button" onclick="openAssignRoomModal({{ st.bac_si_id }}, '{{ st.ho_ten }}', {{ st.chuyen_khoa_id or 'null' }}, '{{ st.ten_khoa or '' }}', {{ st.phong_kham_chinh_id or 'null' }})" class="px-2 py-1 text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg transition text-[10px] font-bold flex items-center gap-1 cursor-pointer" title="Phân công phòng làm việc trong khoa">
+                                    {% if user_role in ['ADMIN', 'LETAN'] and (st.ma_vai_tro in ['BACSI', 'KTV'] or st.bac_si_id) %}
+                                    <button type="button" onclick="openAssignRoomModal({{ st.bac_si_id or 'null' }}, '{{ st.ho_ten }}', {{ st.chuyen_khoa_id or 'null' }}, '{{ st.ten_khoa or '' }}', {{ st.phong_kham_chinh_id or 'null' }}, {{ st.id }})" class="px-2 py-1 text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg transition text-[10px] font-bold flex items-center gap-1 cursor-pointer" title="Phân công phòng làm việc trong khoa">
                                         <i class="fa-solid fa-door-open text-[10px]"></i> Phân phòng
                                     </button>
                                     {% endif %}
@@ -383,8 +383,8 @@
                                     </span>
                                     {% endif %}
 
-                                    <!-- Cấp lại mật khẩu (Admin toàn quyền hoặc chính mình, không cho role dưới tác động tài khoản Admin) -->
-                                    {% if user_role == 'ADMIN' or (st.tai_khoan_id == curr_user.get('id') and st.ma_vai_tro != 'ADMIN') %}
+                                    <!-- Cấp lại mật khẩu (Admin và Lễ tân theo phân quyền API; không cho Lễ tân tác động tài khoản Admin) -->
+                                    {% if user_role in ['ADMIN', 'LETAN'] and (st.ma_vai_tro != 'ADMIN' or user_role == 'ADMIN') %}
                                     <button onclick="openResetPasswordModal('{{ st.tai_khoan_id }}', '{{ st.username }}', '{{ st.ho_ten }}')" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition" title="{{ 'Đổi mật khẩu của bạn' if st.tai_khoan_id == curr_user.get('id') else 'Cấp lại mật khẩu mới' }}">
                                         <i class="fa-solid fa-key text-xs"></i>
                                     </button>
@@ -719,7 +719,7 @@
                         <li><strong>Khoảng thời gian mở đăng ký:</strong> Bạn có thể tự do đăng ký và điều chỉnh lịch làm trong <strong>2 tuần tiếp theo</strong> (từ ngày <strong class="text-white">{{ week_bounds.next_week_1[0] }}</strong> đến <strong class="text-white">{{ week_bounds.next_week_2[1] }}</strong>).</li>
                         <li><strong>Tuần hiện tại đã khóa cứng:</strong> Sau khi tuần làm việc bắt đầu, toàn bộ ca trực sẽ bị khóa để đảm bảo vận hành. Nếu có việc đột xuất cần nghỉ, vui lòng vào tab <em>"Lịch trực toàn viện"</em> và bấm nút <em>"Xin hủy ca"</em> để gửi đơn duyệt.</li>
                         <li><strong>Chọn nhiều ca cùng lúc:</strong> Bấm trực tiếp vào các ô ca còn trống trên bảng bên dưới, sau đó bấm nút <em>"Xác nhận đăng ký lịch làm"</em> để gửi đăng ký hàng loạt.</li>
-                        <li><strong>Hạn mức ca trực:</strong> Mỗi ca trực (Sáng / Chiều / Tối) giới hạn <strong>tối đa 5 người</strong> cho mỗi vai trò/bộ phận.</li>
+                        <li><strong>Hạn mức ca trực:</strong> Mỗi ca trực (Sáng / Chiều / Tối) giới hạn <strong>tối đa 5 bác sĩ/khoa</strong> và <strong>tối đa 5 người/vị trí</strong> (Lễ tân, Kỹ thuật viên, Dược sĩ).</li>
                     </ul>
                 </div>
             </div>
@@ -807,7 +807,7 @@
                 </select>
             </div>
             <div class="text-xs text-slate-500">
-                Quy định: Mỗi ca trực kiểm soát tối đa <strong>5 người</strong> cho mỗi vai trò/bộ phận.
+                Quy định: Mỗi ca trực kiểm soát tối đa <strong>5 bác sĩ/khoa</strong> và <strong>5 người/vị trí</strong> (Lễ tân, KTV, Dược sĩ).
             </div>
         </div>
 
@@ -885,7 +885,7 @@
                     <span>Yêu cầu đăng ký ca làm việc mới chờ duyệt</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="text-[11px] text-blue-600 font-medium hidden md:inline">Tối đa 5 người/role • Tối đa 3 bác sĩ/khoa/ca</span>
+                    <span class="text-[11px] text-blue-600 font-medium hidden md:inline">Tối đa 5 bác sĩ/khoa/ca • Tối đa 5 người/vị trí/ca</span>
                     <button type="button" onclick="bulkApproveRegistrations(true)" id="btn-bulk-approve" disabled class="px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5">
                         <i class="fa-solid fa-check-double"></i> Duyệt hàng loạt (<span id="bulk-approve-count">0</span>)
                     </button>
@@ -927,7 +927,7 @@
                                         <i class="fa-solid fa-stethoscope text-[10px] mr-1"></i>{{ item.ten_khoa or 'Toàn viện' }}
                                     </div>
                                     {% if item.ma_vai_tro == 'BACSI' %}
-                                    <div class="text-[10px] text-slate-400 mt-0.5">(Quy tắc: Tối đa 3 BS/khoa/ca)</div>
+                                    <div class="text-[10px] text-slate-400 mt-0.5">(Quy tắc: Tối đa 5 BS/khoa/ca)</div>
                                     {% endif %}
                                 </td>
                                 <td class="px-5 py-3.5">
@@ -1035,7 +1035,7 @@
                         <option value="">Tất cả</option>
                         {% for s in staff_list %}
                         <option value="{{ s.id }}" {% if request.args.get('stats_staff_id') == s.id|string %}selected{% endif %}>
-                            {{ s.ho_ten }} ({{ s.vai_tro }})
+                            {{ s.ho_ten }} ({{ s.ma_vai_tro or s.vai_tro or '' }})
                         </option>
                         {% endfor %}
                     </select>
@@ -1169,13 +1169,13 @@
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="px-4 py-3 font-bold text-slate-800 flex items-center gap-2">
                                 <i class="fa-regular fa-calendar text-blue-500"></i>
-                                <span>{{ ms.label }}</span>
+                                <span>{{ ms.month_label or ms.label }}</span>
                                 {% if loop.first %}
                                 <span class="px-1.5 py-0.5 text-[9px] bg-emerald-100 text-emerald-700 font-bold rounded">Hiện tại</span>
                                 {% endif %}
                             </td>
                             <td class="px-4 py-3 text-center">
-                                <span class="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{{ ms.tong_ca_truc }} ca</span>
+                                <span class="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{{ ms.so_ca_da_duyet or ms.tong_ca_truc or 0 }} ca</span>
                             </td>
                             <td class="px-4 py-3 text-right font-extrabold text-blue-700">
                                 {{ ms.gio_cong_da_lam }} h
@@ -1950,7 +1950,7 @@
                 <div class="p-3 bg-purple-50/70 border border-purple-200/80 rounded-xl">
                     <span class="text-slate-400 block text-[10px] uppercase font-bold">Bác sĩ chuyên khoa</span>
                     <strong id="shift-modal-doctors-count" class="text-purple-700 text-lg font-extrabold">0</strong>
-                    <span class="text-[9px] text-purple-600 block">(Tối đa 3 BS/khoa)</span>
+                    <span class="text-[9px] text-purple-600 block">(Tối đa 5 BS/khoa)</span>
                 </div>
                 <div class="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl">
                     <span class="text-slate-400 block text-[10px] uppercase font-bold">Đã phê duyệt</span>
@@ -1993,15 +1993,19 @@
 // Quản lý phòng khám & phân phòng (Admin & Lễ tân)
 let currentAssignDoctorId = null;
 
-function openAssignRoomModal(doctorId, doctorName, deptId, deptName, currentRoomId) {
-    currentAssignDoctorId = doctorId;
-    document.getElementById('assign_doctor_name').innerText = (doctorName.startsWith('BS') ? '' : 'BS. ') + doctorName;
-    document.getElementById('assign_doctor_dept').innerText = 'Chuyên khoa: ' + (deptName || 'Chưa rõ');
+let currentAssignStaffId = null;
+
+function openAssignRoomModal(doctorId, doctorName, deptId, deptName, currentRoomId, staffId = null) {
+    currentAssignDoctorId = doctorId || null;
+    currentAssignStaffId = staffId || null;
+    const prefix = (!doctorId || /^(BS|KTV)/i.test(doctorName)) ? '' : 'BS. ';
+    document.getElementById('assign_doctor_name').innerText = prefix + doctorName;
+    document.getElementById('assign_doctor_dept').innerText = 'Chuyên khoa / Bộ phận: ' + (deptName || 'Chưa rõ');
 
     const selectEl = document.getElementById('assign_room_select');
     selectEl.innerHTML = '<option value="">-- Chưa phân phòng (để trống) --</option>';
 
-    // Lọc chỉ lấy các phòng thuộc chuyên khoa của bác sĩ đó
+    // Lọc chỉ lấy các phòng thuộc chuyên khoa của bác sĩ/KTV đó
     const allRooms = window.allRoomsData || [];
     const deptRooms = allRooms.filter(r => !deptId || Number(r.chuyen_khoa_id) === Number(deptId));
 
@@ -2023,7 +2027,7 @@ function closeAssignRoomModal() {
 }
 
 async function submitAssignRoom() {
-    if (!currentAssignDoctorId) return;
+    if (!currentAssignDoctorId && !currentAssignStaffId) return;
     const selectEl = document.getElementById('assign_room_select');
     const roomId = selectEl.value ? parseInt(selectEl.value) : null;
     const btn = document.getElementById('btnSubmitAssignRoom');
@@ -2036,6 +2040,7 @@ async function submitAssignRoom() {
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
                 doctor_id: currentAssignDoctorId,
+                staff_id: currentAssignStaffId,
                 phong_kham_id: roomId
             })
         });
@@ -2387,6 +2392,40 @@ function filterShiftHistoryTable() {
         }
     });
 }
+
+function populateDynamicWeekDropdowns() {
+    const getWeekRangeLabel = (offset, includeYear) => {
+        const now = new Date();
+        const day = now.getDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day) + (offset * 7);
+        const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+        const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+        const fmt = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` + (includeYear ? `/${d.getFullYear()}` : '');
+        const thu = new Date(Date.UTC(mon.getFullYear(), mon.getMonth(), mon.getDate()));
+        thu.setUTCDate(thu.getUTCDate() + 3);
+        const yearStart = new Date(Date.UTC(thu.getUTCFullYear(), 0, 1));
+        const weekNo = Math.ceil((((thu - yearStart) / 86400000) + 1) / 7);
+        const tag = offset === 0 ? ' [Tuần hiện tại]' : (offset === 1 ? ' [Tuần tới]' : (offset === 2 ? ' [Kế tiếp]' : ''));
+        return `Tuần ${weekNo}/${thu.getUTCFullYear()} (${fmt(mon)} - ${fmt(sun)})${tag}`;
+    };
+    const ttSel = document.getElementById('timetable-week-select');
+    if (ttSel) {
+        Array.from(ttSel.options).forEach(opt => {
+            const off = parseInt(opt.value, 10);
+            if (!Number.isNaN(off)) opt.textContent = getWeekRangeLabel(off, true);
+        });
+    }
+    const qSel = document.getElementById('schedule-quick-week');
+    if (qSel) {
+        const keyMap = { current: 0, next1: 1, next2: 2, prev1: -1, prev2: -2, prev3: -3, prev4: -4, prev5: -5, prev6: -6, prev7: -7 };
+        Array.from(qSel.options).forEach(opt => {
+            if (opt.value in keyMap) {
+                opt.textContent = getWeekRangeLabel(keyMap[opt.value], false);
+            }
+        });
+    }
+}
+document.addEventListener('DOMContentLoaded', populateDynamicWeekDropdowns);
 
 // Chuyen tuan trong Thoi khoa bieu (Tab 2) voi do lech tuan bat ky
 function switchTimetableWeekOffset(offset) {
@@ -2809,15 +2848,16 @@ function renderRegisterGrid(weekType) {
                 s.trang_thai_duyet !== 'TU_CHOI'
             );
 
+            const userRoleCode = currUser.ma_vai_tro || currUser.vai_tro || '';
+            const isDoctor = (userRoleCode === 'BACSI' || Boolean(currUser.bac_si_id));
             const sameRoleCount = allSchedules.filter(s => 
                 s.ngay_lam === d.date_str && 
                 Number(s.ca_lam) === Number(caId) && 
-                s.ma_vai_tro === currUser.ma_vai_tro && 
+                s.ma_vai_tro === userRoleCode && 
                 s.trang_thai_duyet !== 'DA_HUY' &&
                 s.trang_thai_duyet !== 'TU_CHOI'
             ).length;
 
-            const isDoctor = (currUser.ma_vai_tro === 'BACSI' || currUser.bac_si_id);
             const userDeptId = currUser.chuyen_khoa_id;
             const sameDeptDoctorsCount = allSchedules.filter(s => 
                 s.ngay_lam === d.date_str && 
@@ -2829,8 +2869,8 @@ function renderRegisterGrid(weekType) {
             ).length;
 
             const isSelected = registerSelectedShifts.has(shiftKey);
-            const isRoleFull = sameRoleCount >= 5 && !myShift;
-            const isDeptFull = isDoctor && sameDeptDoctorsCount >= 3 && !myShift;
+            const isRoleFull = !isDoctor && sameRoleCount >= 5 && !myShift;
+            const isDeptFull = isDoctor && sameDeptDoctorsCount >= 5 && !myShift;
             const isBlocked = (isRoleFull || isDeptFull) && !myShift;
             const deptName = currUser.ten_khoa || 'Khoa Đa Khoa';
 
@@ -2885,13 +2925,13 @@ function renderRegisterGrid(weekType) {
                         <div class="pt-1.5 border-t border-white/20 mt-1.5">
                             <div class="flex items-center justify-between text-[10px] mb-1">
                                 ${statusBadge}
-                                <span class="text-[10px] opacity-85 font-semibold">${isDoctor ? `Khoa: ${sameDeptDoctorsCount}/3` : `Vai trò: ${sameRoleCount}/5`}</span>
+                                <span class="text-[10px] opacity-85 font-semibold">${isDoctor ? `Khoa: ${sameDeptDoctorsCount}/5` : `Vị trí: ${sameRoleCount}/5`}</span>
                             </div>
                             ${actionBtn}
                         </div>
                     </div>`;
             } else if (isBlocked) {
-                const blockReason = isDeptFull ? `Đủ 3 BS/${deptName}` : 'Đủ 5 người/role';
+                const blockReason = isDeptFull ? `Đủ 5 BS/${deptName}` : 'Đủ 5 người/vị trí';
                 html += `
                     <div class="bg-slate-100 text-slate-400 border border-slate-200 rounded-2xl p-3 h-full flex flex-col justify-between select-none cursor-not-allowed">
                         <div>
@@ -2906,7 +2946,7 @@ function renderRegisterGrid(weekType) {
                         </div>
                         <div class="pt-2 border-t border-slate-200 mt-2 text-[10px] text-rose-500 font-bold flex items-center justify-between">
                             <span class="truncate">${blockReason}</span>
-                            <span class="px-1.5 py-0.2 bg-rose-50 text-rose-600 rounded text-[9px] shrink-0">${isDeptFull ? '3/3' : '5/5'}</span>
+                            <span class="px-1.5 py-0.2 bg-rose-50 text-rose-600 rounded text-[9px] shrink-0">5/5</span>
                         </div>
                     </div>`;
             } else if (isSelected) {
@@ -2927,7 +2967,7 @@ function renderRegisterGrid(weekType) {
                             <span class="font-bold bg-white/25 px-2 py-0.5 rounded-lg text-[9px] uppercase flex items-center gap-1">
                                 <i class="fa-solid fa-check text-[8px]"></i> Đang chọn
                             </span>
-                            <span class="text-[9px] opacity-90">${isDoctor ? `Khoa: ${sameDeptDoctorsCount}/3` : `Còn ${5 - sameRoleCount}`}</span>
+                            <span class="text-[9px] opacity-90">${isDoctor ? `Khoa: ${sameDeptDoctorsCount}/5` : `Còn ${5 - sameRoleCount}`}</span>
                         </div>
                     </div>`;
             } else {
@@ -2948,7 +2988,7 @@ function renderRegisterGrid(weekType) {
                             <span class="font-semibold text-[9px] flex items-center gap-1">
                                 <i class="fa-solid fa-plus text-[8px]"></i> Chọn ca
                             </span>
-                            <span class="text-[9px]">${isDoctor ? `BS khoa: ${sameDeptDoctorsCount}/3` : `Còn ${5 - sameRoleCount}`}</span>
+                            <span class="text-[9px]">${isDoctor ? `BS khoa: ${sameDeptDoctorsCount}/5` : `Còn ${5 - sameRoleCount}`}</span>
                         </div>
                     </div>`;
             }
@@ -3500,8 +3540,10 @@ function filterSchedulesTable() {
         if (sc.is_my_shift && sc.is_next_2_weeks) {
             actionBtns += `<button onclick="deleteSchedule('${sc.id}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 border border-rose-200"><i class="fa-solid fa-trash-can text-[10px]"></i> Hủy lịch</button>`;
         }
+        if (canManage && !sc.is_past && sc.bac_si_id) {
+            actionBtns += `<button type="button" onclick="openAssignRoomModal(${sc.bac_si_id}, '${(sc.ten_bac_si || '').replace(/'/g, "\\'")}', ${sc.chuyen_khoa_id || 'null'}, '${(sc.ten_khoa || '').replace(/'/g, "\\'")}', ${sc.phong_kham_id || 'null'})" class="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 border border-sky-200" title="Phân phòng khám"><i class="fa-solid fa-door-open text-[10px]"></i> Phân phòng</button>`;
+        }
         if (canManage && !sc.is_past) {
-            actionBtns += `<button type="button" onclick="openAssignRoomModal(${sc.nhan_vien_id || sc.staff_id}, '${(sc.ten_bac_si || '').replace(/'/g, "\\'")}', ${sc.phong_kham_id || 'null'}, '${sc.ngay_lam}', ${sc.ca_lam})" class="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 border border-sky-200" title="Phân phòng khám"><i class="fa-solid fa-door-open text-[10px]"></i> Phân phòng</button>`;
             actionBtns += `<button onclick="editScheduleById('${sc.id}')" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Sửa ca"><i class="fa-solid fa-pen text-xs"></i></button>`;
             actionBtns += `<button onclick="deleteSchedule('${sc.id}')" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition" title="Xóa ca"><i class="fa-solid fa-trash-can text-xs"></i></button>`;
         }

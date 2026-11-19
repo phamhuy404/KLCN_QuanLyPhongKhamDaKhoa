@@ -12,7 +12,7 @@ from core.medical_media import protected_image_value
 
 from core.audit import AuditLogger
 
-from core.billing_policy import consultation_price, invoice_totals, money
+from core.billing_policy import consultation_price, invoice_totals, money, service_bhyt_percent
 
 
 
@@ -59,6 +59,71 @@ class MedicalRecordModel:
 
 
     @staticmethod
+    def _save_emr_vitals(cursor, patient_id, vitals):
+        """Kiểm tra và lưu chỉ số sinh hiệu từ phiên khám EMR nếu có thay đổi."""
+        if not vitals or not isinstance(vitals, dict):
+            return
+        ha = str(vitals.get('huyet_ap') or '').strip()
+        mach = str(vitals.get('mach') or '').strip()
+        nhiet_do = str(vitals.get('nhiet_do') or '').strip()
+        spo2 = str(vitals.get('spo2') or '').strip()
+        if not any((ha, mach, nhiet_do, spo2)):
+            return
+
+        val_payload = {}
+        tam_thu, tam_truong = None, None
+        if ha:
+            if '/' not in ha:
+                raise CalendarError('Huyết áp phải đúng định dạng Tâm thu/Tâm trương (ví dụ: 120/80)!')
+            parts = [p.strip() for p in ha.split('/', 1)]
+            val_payload['huyet_ap_tam_thu'] = parts[0]
+            val_payload['huyet_ap_tam_truong'] = parts[1]
+            try:
+                tam_thu, tam_truong = int(parts[0]), int(parts[1])
+            except (ValueError, TypeError):
+                raise CalendarError('Chỉ số huyết áp phải là số nguyên hợp lệ!')
+        if mach:
+            val_payload['mach'] = mach
+        if nhiet_do:
+            val_payload['nhiet_do'] = nhiet_do
+        if spo2:
+            val_payload['spo2'] = spo2
+
+        from core.validators import validate_vital_signs
+        ok_v, errs_v = validate_vital_signs(val_payload)
+        if not ok_v:
+            raise CalendarError(next(iter(errs_v.values())))
+
+        cursor.execute('''
+            SELECT TOP 1 huyet_ap, mach, nhiet_do, spo2
+            FROM chi_so_sinh_ton
+            WHERE benh_nhan_id = ?
+            ORDER BY id DESC
+        ''', (patient_id,))
+        latest = cursor.fetchone()
+        if latest and (
+            str(latest.get('huyet_ap') or '').strip() == ha
+            and str(latest.get('mach') or '').strip() == mach
+            and str(latest.get('nhiet_do') or '').strip() == nhiet_do
+            and str(latest.get('spo2') or '').strip() == spo2
+        ):
+            return
+
+        mach_num = int(mach) if mach else None
+        nhiet_do_num = float(nhiet_do) if nhiet_do else None
+        spo2_num = int(spo2) if spo2 else None
+        cursor.execute('''
+            INSERT INTO chi_so_sinh_ton (
+                benh_nhan_id, mach, nhiet_do, huyet_ap, spo2,
+                huyet_ap_tam_thu, huyet_ap_tam_truong, mach_num, nhiet_do_num, spo2_num
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            patient_id, mach or None, nhiet_do or None, ha or None, spo2 or None,
+            tam_thu, tam_truong, mach_num, nhiet_do_num, spo2_num
+        ))
+
+    @staticmethod
 
     @serialized
 
@@ -66,7 +131,7 @@ class MedicalRecordModel:
 
                   di_ung=None, tien_su_benh=None, appointment_id=None, record_id=None,
 
-                  walk_in=False, encounter_key=None, audit_user=None):
+                  walk_in=False, encounter_key=None, audit_user=None, vitals=None):
 
         cursor = get_db().cursor()
 
@@ -119,6 +184,10 @@ class MedicalRecordModel:
             cursor.execute('UPDATE benh_nhan SET di_ung=COALESCE(?,di_ung),tien_su_benh=COALESCE(?,tien_su_benh) WHERE id=?',
 
                            (di_ung, tien_su_benh, patient_id))
+
+        if vitals:
+
+            MedicalRecordModel._save_emr_vitals(cursor, patient_id, vitals)
 
         if appointment:
 
@@ -190,7 +259,7 @@ class MedicalRecordModel:
 
                 COALESCE(nv.ho_ten, N'Bác sĩ trực') AS bac_si,
 
-                dv.id AS dich_vu_id, dv.ten_dich_vu AS dich_vu, dv.loai_dich_vu AS loai, dv.don_gia,
+                dv.id AS dich_vu_id, dv.ma_dich_vu, dv.ten_dich_vu AS dich_vu, dv.loai_dich_vu AS loai, dv.don_gia,
                 dv.chuyen_khoa_id AS dich_vu_chuyen_khoa_id, bs.chuyen_khoa_id AS bac_si_chuyen_khoa_id,
 
                 ct.id AS chi_tiet_id, ct.ket_qua, ct.file_ket_qua, ct.ktv_thuc_hien, ct.thoi_gian_thuc_hien,
@@ -416,6 +485,9 @@ class MedicalRecordModel:
 
             SELECT ct.*, cd.ma_chi_dinh, cd.phieu_kham_id, cd.bac_si_id,
 
+                   dv.ma_dich_vu, dv.chuyen_khoa_id AS dich_vu_chuyen_khoa_id,
+                   bs_cd.chuyen_khoa_id AS bac_si_chuyen_khoa_id,
+
                    dv.ten_dich_vu, dv.loai_dich_vu,
 
                    bn.id AS patient_id, bn.ho_ten AS ten_benh_nhan, bn.ma_benh_nhan
@@ -423,6 +495,8 @@ class MedicalRecordModel:
             FROM chi_tiet_chi_dinh ct
 
             JOIN phieu_chi_dinh cd ON ct.phieu_chi_dinh_id = cd.id
+
+            LEFT JOIN bac_si bs_cd ON cd.bac_si_id = bs_cd.id
 
             JOIN phieu_kham pk ON cd.phieu_kham_id = pk.id
 
@@ -480,7 +554,11 @@ class MedicalRecordModel:
 
             now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
+            actor_role = str(audit_user.get('vai_tro') or '').upper() if isinstance(audit_user, dict) else ''
+
             ktv_str = ktv_name or (audit_user.get('ho_ten') if audit_user else 'Kỹ thuật viên')
+
+            is_doctor_entry = (actor_role == 'BACSI')
 
             
 
@@ -528,11 +606,13 @@ class MedicalRecordModel:
 
                 SET ket_qua = ?, gia_tri_do = ?, is_panic = ?, file_ket_qua = COALESCE(?, file_ket_qua),
 
-                    ktv_thuc_hien = ?, nguoi_nhap = ?, thoi_gian_thuc_hien = ?, trang_thai = ?
+                    ktv_thuc_hien = CASE WHEN ? = 1 THEN COALESCE(ktv_thuc_hien, ?) ELSE ? END,
+
+                    nguoi_nhap = ?, thoi_gian_thuc_hien = ?, trang_thai = ?
 
                 WHERE id = ?
 
-            ''', (ket_qua, gia_tri_do, is_panic, file_ket_qua, ktv_str, ktv_str, now_str, 'Chờ duyệt', chi_tiet_id))
+            ''', (ket_qua, gia_tri_do, is_panic, file_ket_qua, 1 if is_doctor_entry else 0, ktv_str, ktv_str, ktv_str, now_str, 'Chờ duyệt', chi_tiet_id))
 
             
 
@@ -794,7 +874,7 @@ class MedicalRecordModel:
 
             return False, "Không tìm thấy chỉ định xét nghiệm!"
 
-        if not item.get('ket_qua') or item.get('ket_qua').strip() == '':
+        if (not item.get('ket_qua') or str(item.get('ket_qua')).strip() == '') and not str(item.get('file_ket_qua') or '').strip():
 
             return False, "Chưa có kết quả xét nghiệm từ KTV, không thể duyệt!"
 
@@ -1369,7 +1449,7 @@ class MedicalRecordModel:
 
     @staticmethod
 
-    def finish_examination(record_id, diagnosis, icd, treatment, advice, reexam_date=None, medicines=None, images=None, audit_user=None, reexam_time=None):
+    def finish_examination(record_id, diagnosis, icd, treatment, advice, reexam_date=None, medicines=None, images=None, audit_user=None, reexam_time=None, confirm_allergy_override=False):
 
         """Bác sĩ kết luận chẩn đoán xác định, kê đơn thuốc và hoàn tất phiên khám sau khi có kết quả CLS."""
 
@@ -1405,6 +1485,11 @@ class MedicalRecordModel:
             ensure_results_ready(cursor, record_id)
 
             medicines = validate_medicines(cursor, [] if medicines is None else medicines)
+            if medicines and not confirm_allergy_override:
+                from core.pharmacy_safety import allergy_conflicts
+                conflicts = allergy_conflicts(cursor, old_rec['benh_nhan_id'], medicines)
+                if conflicts:
+                    raise CalendarError('Cảnh báo dị ứng: bệnh nhân có tiền sử dị ứng trùng hoặc chéo với thuốc ' + ', '.join(str(c) for c in conflicts) + '. Cần bác sĩ xác nhận kê thuốc.')
 
             cursor.execute("SELECT id FROM hoa_don WHERE phieu_kham_id=? AND trang_thai != ? AND ma_hoa_don NOT LIKE 'HDT%'", (record_id, 'Đã hủy'))
 
@@ -1574,7 +1659,7 @@ class MedicalRecordModel:
 
     @staticmethod
 
-    def save_examination(patient_id, doctor_id, room_id, reason, symptoms, diagnosis, icd, treatment, advice, reexam_date=None, lab_service_ids=None, medicines=None, images=None, audit_user=None, reexam_time=None, appointment_id=None, record_id=None, walk_in=False, encounter_key=None):
+    def save_examination(patient_id, doctor_id, room_id, reason, symptoms, diagnosis, icd, treatment, advice, reexam_date=None, lab_service_ids=None, medicines=None, images=None, audit_user=None, reexam_time=None, appointment_id=None, record_id=None, walk_in=False, encounter_key=None, ktv_duoc_chon_id=None, phong_ktv_id=None, vitals=None, confirm_allergy_override=False):
 
         """Lưu toàn bộ phiên khám EMR (Phiếu khám, khám chuyên ngành/chỉ định CLS, đơn thuốc và hóa đơn viện phí)."""
 
@@ -1600,7 +1685,7 @@ class MedicalRecordModel:
 
                 appointment_id=appointment_id, record_id=record_id, walk_in=walk_in,
 
-                encounter_key=encounter_key, audit_user=audit_user)
+                encounter_key=encounter_key, audit_user=audit_user, vitals=vitals)
 
             if not ok:
 
@@ -1634,6 +1719,11 @@ class MedicalRecordModel:
                 raise CalendarError('Vui lòng ghi nhận chẩn đoán.')
 
             validated_medicines = validate_medicines(cursor, [] if medicines is None else medicines)
+            if validated_medicines and not confirm_allergy_override:
+                from core.pharmacy_safety import allergy_conflicts
+                conflicts = allergy_conflicts(cursor, patient_id, validated_medicines)
+                if conflicts:
+                    raise CalendarError('Cảnh báo dị ứng: bệnh nhân có tiền sử dị ứng trùng hoặc chéo với thuốc ' + ', '.join(str(c) for c in conflicts) + '. Cần bác sĩ xác nhận kê thuốc.')
 
             if lab_service_ids is not None and not isinstance(lab_service_ids, list):
 
@@ -1655,7 +1745,7 @@ class MedicalRecordModel:
 
             for identifier in lab_service_ids:
 
-                cursor.execute('SELECT id, chuyen_khoa_id, ten_dich_vu, loai_dich_vu, don_gia FROM dich_vu WHERE id=? AND trang_thai=1', (identifier,))
+                cursor.execute('SELECT id, ma_dich_vu, chuyen_khoa_id, ten_dich_vu, loai_dich_vu, don_gia, bhyt_chi_tra_pt FROM dich_vu WHERE id=? AND trang_thai=1', (identifier,))
 
                 dv_row = cursor.fetchone()
 
@@ -1663,6 +1753,8 @@ class MedicalRecordModel:
 
                     raise CalendarError('Dịch vụ CLS không tồn tại.')
 
+                if dv_row['loai_dich_vu'] in ('Khám bệnh', 'Khám chuyên khoa'):
+                    raise CalendarError('Không được chỉ định gói khám ban đầu hoặc khám chuyên khoa trong phiên khám; hãy đặt lịch chuyển khoa.')
                 if dv_row['loai_dich_vu'] in CLINICAL_DIRECT_SERVICE_TYPES and dv_row['chuyen_khoa_id'] not in (None, service_department):
 
                     raise CalendarError('Dịch vụ khám/thủ thuật không thuộc khoa đang khám. Vui lòng chuyển đến khoa phù hợp.')
@@ -1733,6 +1825,10 @@ class MedicalRecordModel:
 
             tong_tien_kham = money(primary_exam['don_gia']) if primary_exam else consultation_price(cursor, valid_doctor_id)
 
+            primary_bhyt_pt = (primary_exam.get('bhyt_chi_tra_pt') if primary_exam and primary_exam.get('bhyt_chi_tra_pt') is not None else service_bhyt_percent(cursor, chuyen_khoa_id=service_department))
+
+            bhyt_items = [{'amount': tong_tien_kham, 'bhyt_chi_tra_pt': primary_bhyt_pt}]
+
             tien_bhyt = Decimal(0)
 
             exam_label = primary_exam['ten_dich_vu'] if primary_exam else 'Khám Chuyên Khoa Ngoại Trú'
@@ -1775,6 +1871,10 @@ class MedicalRecordModel:
 
 
 
+                from core.clinical_data import infer_service_room_code
+
+                notified_ktv_ids = set()
+
                 for dv_row in selected_services:
 
                     s_id = dv_row['id']
@@ -1782,6 +1882,8 @@ class MedicalRecordModel:
                     dg = money(dv_row['don_gia'])
 
                     tong_tien_kham += dg
+
+                    bhyt_items.append({'amount': dg, 'bhyt_chi_tra_pt': dv_row.get('bhyt_chi_tra_pt') or 0})
 
                     raw_loai = dv_row.get('loai_dich_vu') or 'Cận lâm sàng'
 
@@ -1794,14 +1896,62 @@ class MedicalRecordModel:
                     assigned_cls_names.append(dv_row['ten_dich_vu'])
 
                     is_direct = dv_row['loai_dich_vu'] in CLINICAL_DIRECT_SERVICE_TYPES
+                    sel_ktv = None
+                    sel_room_ktv = None
+                    if not is_direct:
+                        pref_ktv = integer(ktv_duoc_chon_id) if ktv_duoc_chon_id else None
+                        pref_room = integer(phong_ktv_id) if phong_ktv_id else None
+                        target_code = infer_service_room_code(dv_row)
+                        target_room_id = None
+                        if target_code:
+                            cursor.execute('SELECT id FROM phong_kham WHERE ma_phong = ? AND trang_thai = 1', (target_code,))
+                            rm_row = cursor.fetchone()
+                            if rm_row:
+                                target_room_id = rm_row['id']
+                        elif dv_row.get('chuyen_khoa_id'):
+                            cursor.execute('''
+                                SELECT TOP 1 nv.id AS ktv_id, nv.phong_kham_id
+                                FROM nhan_vien nv
+                                JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
+                                WHERE tk.vai_tro_id = 5 AND nv.trang_thai = 1
+                                  AND nv.chuyen_khoa_id = ? AND nv.phong_kham_id IS NOT NULL
+                                ORDER BY nv.id ASC
+                            ''', (dv_row['chuyen_khoa_id'],))
+                            ktv_dept_row = cursor.fetchone()
+                            if ktv_dept_row:
+                                target_room_id = ktv_dept_row['phong_kham_id']
+                                sel_ktv = ktv_dept_row['ktv_id']
+
+                        if pref_room and (target_room_id is None or pref_room == target_room_id):
+                            sel_room_ktv = pref_room
+                            sel_ktv = pref_ktv
+                        elif target_room_id:
+                            sel_room_ktv = target_room_id
+                            if not sel_ktv:
+                                cursor.execute('''
+                                    SELECT TOP 1 nv.id AS ktv_id
+                                    FROM nhan_vien nv
+                                    JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
+                                    WHERE tk.vai_tro_id = 5 AND nv.trang_thai = 1 AND nv.phong_kham_id = ?
+                                    ORDER BY nv.id ASC
+                                ''', (target_room_id,))
+                                ktv_rm_row = cursor.fetchone()
+                                if ktv_rm_row:
+                                    sel_ktv = ktv_rm_row['ktv_id']
+                        else:
+                            sel_ktv = pref_ktv
+                            sel_room_ktv = pref_room
+
+                        if sel_ktv:
+                            notified_ktv_ids.add(sel_ktv)
 
                     cursor.execute('''
 
-                        INSERT INTO chi_tiet_chi_dinh (phieu_chi_dinh_id, dich_vu_id, ket_qua, trang_thai)
+                        INSERT INTO chi_tiet_chi_dinh (phieu_chi_dinh_id, dich_vu_id, ket_qua, trang_thai, ktv_duoc_chon_id, phong_ktv_id)
 
-                        VALUES (?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?)
 
-                    ''', (chi_dinh_id, s_id, 'Đã thực hiện tại phòng khám' if is_direct else None, 'Đã duyệt' if is_direct else 'Chờ thực hiện'))
+                    ''', (chi_dinh_id, s_id, 'Đã thực hiện tại phòng khám' if is_direct else None, 'Đã duyệt' if is_direct else 'Chờ thực hiện', sel_ktv, sel_room_ktv))
 
 
 
@@ -1833,21 +1983,55 @@ class MedicalRecordModel:
 
                         ))
 
-                    from models.notification_model import NotificationModel
+                    notified_specific = False
 
-                    NotificationModel.notify_role(
+                    if notified_ktv_ids:
 
-                        'KTV',
+                        for ktv_nv_id in notified_ktv_ids:
 
-                        tieu_de=f"Chỉ định Cận lâm sàng mới: {ma_cd}",
+                            cursor.execute('SELECT tai_khoan_id FROM nhan_vien WHERE id = ? AND trang_thai = 1', (ktv_nv_id,))
 
-                        noi_dung=f"Bác sĩ vừa chỉ định cận lâm sàng cho bệnh nhân {p_name} ({', '.join(assigned_cls_names)}). Vui lòng tiếp nhận thực hiện.",
+                            ktv_acc = cursor.fetchone()
 
-                        loai_thong_bao='Cận lâm sàng',
+                            if ktv_acc and ktv_acc.get('tai_khoan_id'):
 
-                        lien_ket='/admin/emr?tab=tests'
+                                cursor.execute('''
 
-                    )
+                                    INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
+
+                                    VALUES (?, ?, ?, N'Cận lâm sàng', '/admin/lab', 0, ?)
+
+                                ''', (
+
+                                    ktv_acc['tai_khoan_id'],
+
+                                    f"Chỉ định Cận lâm sàng mới tại phòng: {ma_cd}",
+
+                                    f"Bác sĩ vừa chỉ định cận lâm sàng cho bệnh nhân {p_name} ({', '.join(assigned_cls_names)}). Vui lòng tiếp nhận theo phòng.",
+
+                                    now_exec_str
+
+                                ))
+
+                                notified_specific = True
+
+                    if not notified_specific:
+
+                        from models.notification_model import NotificationModel
+
+                        NotificationModel.notify_role(
+
+                            'KTV',
+
+                            tieu_de=f"Chỉ định Cận lâm sàng mới: {ma_cd}",
+
+                            noi_dung=f"Bác sĩ vừa chỉ định cận lâm sàng cho bệnh nhân {p_name} ({', '.join(assigned_cls_names)}). Vui lòng tiếp nhận thực hiện.",
+
+                            loai_thong_bao='Cận lâm sàng',
+
+                            lien_ket='/admin/lab'
+
+                        )
 
 
 
@@ -1887,7 +2071,7 @@ class MedicalRecordModel:
 
             ma_hd = f"HD2609{str(hd_next).zfill(3)}"
 
-            totals = invoice_totals(tong_tien_kham, has_bhyt)
+            totals = invoice_totals(tong_tien_kham, has_bhyt, items=bhyt_items)
 
             tien_bhyt, thanh_tien = totals['tien_bhyt'], totals['thanh_tien']
 

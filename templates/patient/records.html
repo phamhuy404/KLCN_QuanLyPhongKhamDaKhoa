@@ -23,8 +23,8 @@
             <p class="text-xs text-slate-400 mt-0.5">Theo dõi lịch sử khám bệnh, chẩn đoán của bác sĩ và các toa thuốc điều trị</p>
         </div>
         <div class="flex gap-2">
-            <button onclick="showToast('Đang tạo file PDF trích xuất toàn bộ hồ sơ...', 'info')" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center gap-2">
-                <i class="fa-solid fa-file-pdf text-rose-500"></i> Xuất toàn bộ EMR
+            <button type="button" onclick="window.print()" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center gap-2">
+                <i class="fa-solid fa-print text-rose-500"></i> In toàn bộ EMR
             </button>
         </div>
     </div>
@@ -161,9 +161,15 @@
                     </div>
 
                     <div class="flex gap-2">
-                        <button onclick="window.print()" class="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm">
-                            <i class="fa-solid fa-print"></i> In toa thuốc
+                        {% if enc.don_thuoc_id %}
+                        <a href="{{ url_for('patient.prescription_pdf', prescription_id=enc.don_thuoc_id) }}" target="_blank" class="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-file-pdf text-rose-600"></i> Tải PDF toa thuốc
+                        </a>
+                        {% else %}
+                        <button type="button" onclick="window.print()" class="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-print"></i> In phiếu khám
                         </button>
+                        {% endif %}
                         <a href="{{ url_for('patient_lab_results') }}" class="bg-medical-50 hover:bg-medical-100 text-medical-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5">
                             <i class="fa-solid fa-flask"></i> Xem xét nghiệm
                         </a>
@@ -226,6 +232,10 @@
                                 {% elif enc.hinh_thuc_mua in ['Tự mua ngoài', 'NGOAI'] %}
                                     <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200 inline-flex items-center gap-1">
                                         <i class="fa-solid fa-store"></i> Mua ngoài
+                                    </span>
+                                {% elif enc.hinh_thuc_mua == 'Mua tại quầy' or enc.trang_thai_don_thuoc == 'Đã phát' %}
+                                    <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 inline-flex items-center gap-1">
+                                        <i class="fa-solid fa-circle-check"></i> Đã phát thuốc tại quầy
                                     </span>
                                 {% else %}
                                     <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200 inline-flex items-center gap-1">

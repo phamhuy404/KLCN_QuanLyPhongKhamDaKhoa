@@ -178,7 +178,7 @@
                 </h2>
 
                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    H2T Healthcare cam kết công khai, minh bạch toàn bộ biểu giá dịch vụ kỹ thuật y tế, viện phí khám bệnh và mức giảm BHYT mô phỏng cố định do Admin cấu hình.
+                    H2T Healthcare cam kết công khai, minh bạch toàn bộ biểu giá dịch vụ kỹ thuật y tế, viện phí khám bệnh và tỷ lệ BHYT chi trả (%) theo từng danh mục dịch vụ.
                 </p>
 
                 <!-- 3 Feature Highlights -->
@@ -189,7 +189,7 @@
                         </div>
                         <div>
                             <h4 class="font-bold text-xs text-white">BHYT Toàn Quốc</h4>
-                            <p class="text-[11px] text-slate-300">Giảm cố định một lần trên tổng hóa đơn</p>
+                            <p class="text-[11px] text-slate-300">Chi trả theo tỷ lệ % từng dịch vụ danh mục</p>
                         </div>
                     </div>
 
@@ -287,7 +287,7 @@
                                     <tr class="bg-slate-50/80 text-slate-500 font-semibold border-y border-slate-200/80">
                                         <th class="py-3 px-4">Tên Dịch Vụ / Kỹ Thuật</th>
                                         <th class="py-3 px-4 text-right">Giá Gốc<br><span class="text-[10px] text-slate-400 font-normal">(Chưa BHYT)</span></th>
-                                        <th class="py-3 px-4 text-right">Giá Nếu Có BHYT<br><span class="text-[10px] text-teal-600 font-bold">(Mô phỏng, hóa đơn 1 dịch vụ)</span></th>
+                                        <th class="py-3 px-4 text-right">Giá Nếu Có BHYT<br><span class="text-[10px] text-teal-600 font-bold">(Áp dụng theo % BHYT từng dịch vụ)</span></th>
                                         <th class="py-3 px-4 text-center w-28">Đặt Lịch</th>
                                     </tr>
                                 </thead>
@@ -312,7 +312,7 @@
                                                 {{ "{:,.0f}".format(s.gia_sau_bhyt_val) }} đ
                                             </div>
                                             <div class="text-[10px] text-emerald-600 font-medium flex items-center justify-end gap-1">
-                                                <i class="fa-solid fa-shield-heart text-[9px]"></i> Giảm mô phỏng tối đa {{ "{:,.0f}".format(insurance_reduction) }} đ/hóa đơn
+                                                <i class="fa-solid fa-shield-heart text-[9px]"></i> BHYT chi trả {{ s.bhyt_chi_tra_pt }}% (-{{ "{:,.0f}".format(s.tien_bhyt_val) }} đ)
                                             </div>
                                             {% else %}
                                             <div class="text-xs font-semibold text-slate-600 font-mono">
@@ -341,9 +341,9 @@
         </div>
 
         <aside class="bg-teal-50 rounded-2xl p-6 border border-teal-100 text-sm text-slate-700">
-<strong>BHYT — mức giảm mô phỏng của hệ thống</strong>
-<p>Có BHYT: giảm cố định {{ "{:,.0f}".format(insurance_reduction) }} VNĐ một lần trên tổng hóa đơn, tối đa bằng tổng tiền. Không có BHYT: trả giá gốc.</p>
-<p>Cột giá có BHYT minh họa hóa đơn chỉ gồm một dịch vụ. Khi chọn nhiều dịch vụ, cộng giá gốc rồi trừ một lần; không cộng các giá đã giảm.</p>
+<strong>BHYT — tỷ lệ chi trả theo từng dịch vụ</strong>
+<p>Có thẻ BHYT: được quỹ BHYT chi trả theo tỷ lệ % cấu hình của từng dịch vụ (thường 50% đến 80% tùy danh mục; một số dịch vụ theo yêu cầu/tiêm chủng là 0%). Không có BHYT: thanh toán 100% giá gốc.</p>
+<p>Đơn thuốc cấp phát ngoại trú áp dụng giá thuốc niêm yết (0% BHYT). Khi chỉ định nhiều dịch vụ trong một lần khám, phần giảm BHYT được cộng gộp theo từng dịch vụ tương ứng trên hóa đơn.</p>
 </aside>
     </main>
 

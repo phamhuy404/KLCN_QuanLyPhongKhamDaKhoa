@@ -123,6 +123,43 @@ def me():
         conn.close()
 
 
+@mobile_auth_bp.post('/change-password')
+@contract
+def change_password():
+    data = body()
+    identifier = text(data, 'identifier', 254)
+    current_password = text(data, 'current_password', 128, trim=False)
+    new_password = text(data, 'new_password', 128, trim=False)
+    if len(new_password) < 6 or new_password != new_password.strip():
+        fail('VALIDATION_ERROR', 'Mật khẩu mới tối thiểu 6 ký tự và không có khoảng trắng đầu hoặc cuối.', 400)
+    if new_password == current_password:
+        fail('VALIDATION_ERROR', 'Mật khẩu mới không được trùng với mật khẩu hiện tại.', 400)
+
+    def operation():
+        cursor = get_db().cursor()
+        cursor.execute('''SELECT DISTINCT t.id, t.password, t.trang_thai, v.ma_vai_tro
+            FROM tai_khoan t
+            LEFT JOIN vai_tro v ON t.vai_tro_id=v.id
+            LEFT JOIN benh_nhan bn ON bn.tai_khoan_id=t.id
+            LEFT JOIN nhan_vien nv ON nv.tai_khoan_id=t.id
+            WHERE t.username=? OR t.sdt=? OR t.email=? OR bn.sdt=? OR bn.email=? OR nv.sdt=? OR nv.email=?''',
+            (identifier,) * 7)
+        accounts = cursor.fetchall()
+        if len(accounts) != 1 or not verify_password(accounts[0]['password'], current_password):
+            fail('INVALID_CREDENTIALS', 'Tài khoản hoặc mật khẩu hiện tại không chính xác.', 401)
+        account = accounts[0]
+        if account.get('trang_thai') in (0, False):
+            fail('ACCOUNT_UNAVAILABLE', 'Tài khoản không tồn tại hoặc đã bị khóa.', 401)
+        if account.get('ma_vai_tro') and account.get('ma_vai_tro') != 'BENHNHAN':
+            fail('ROLE_NOT_ALLOWED', 'Chỉ tài khoản bệnh nhân được sử dụng Mobile.', 403)
+        ok, msg = UserModel.change_own_password(account['id'], current_password, new_password)
+        if not ok:
+            fail('CHANGE_PASSWORD_FAILED', msg, 400)
+        return dict(success=True, message=msg)
+
+    return jsonify(mutation(operation))
+
+
 @mobile_auth_bp.post('/logout')
 @contract
 def logout():

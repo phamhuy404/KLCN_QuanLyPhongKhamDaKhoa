@@ -122,7 +122,7 @@ def medical_references(url):
         for row in cursor.fetchall():
             match = reference_match(row.get('file_ket_qua'), location)
             if match:
-                references.append({'patient_id': row['benh_nhan_id'], 'kind': 'lab' if match == 'exact' else 'quarantine', 'trang_thai': row.get('trang_thai')})
+                references.append({'patient_id': row['benh_nhan_id'], 'kind': 'lab' if match == 'exact' else 'quarantine', 'trang_thai': row.get('trang_thai'), 'chi_tiet_id': row.get('id')})
         return references
     finally:
         conn.close()
@@ -135,6 +135,13 @@ def can_use_reference(reference, expected_patient_id=None):
         return False
     if refresh_session_user()['vai_tro'] == 'BENHNHAN' and reference['kind'] == 'lab' and not result_is_published(reference):
         return False
+    viewer = refresh_session_user()
+    if reference['kind'] == 'lab' and viewer['vai_tro'] in ('KTV', 'BACSI') and reference.get('chi_tiet_id'):
+        from models.medical_record_model import MedicalRecordModel
+        from core.security import filter_lab_orders_for_user
+        item = MedicalRecordModel.get_lab_item_by_id(reference['chi_tiet_id'])
+        if not item or not filter_lab_orders_for_user([item], viewer):
+            return False
     try:
         require_patient_access(reference['patient_id'])
     except HTTPException as error:

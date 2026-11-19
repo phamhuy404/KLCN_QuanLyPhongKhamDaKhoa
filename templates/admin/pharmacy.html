@@ -778,6 +778,7 @@ async function showStockHistory(id) {
                 const d = dispensingOrders.find(x => x.ma_don === maDon);
                 if (d) {
                     d.status = 'completed';
+                    d.trang_thai = 'Đã nhận thuốc';
                     renderDispensing();
                 }
                 alert(data.message || `Đã hoàn tất xuất kho cho đơn #${maDon}!`);

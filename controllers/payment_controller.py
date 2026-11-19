@@ -1,4 +1,6 @@
 """VietQR status polling, bank webhook, and local demonstration confirmation."""
+from datetime import date, datetime, time
+from decimal import Decimal
 import hmac
 
 from flask import Blueprint, current_app, jsonify, request
@@ -12,6 +14,18 @@ from models.billing_model import BillingModel
 
 
 payment_bp = Blueprint('payment', __name__, url_prefix='/api/payment')
+
+
+def _json_safe(value):
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, (date, datetime, time)):
+        return str(value)
+    if isinstance(value, Decimal):
+        return float(value)
+    return value
 
 
 def requested_invoice(invoice_id):
@@ -49,9 +63,10 @@ def status(invoice_id):
         return error
     state = {'Đã thanh toán': 'PAID', 'Chưa thanh toán': 'PENDING', 'Đã hủy': 'CANCELED'}.get(
         invoice['trang_thai'], 'UNKNOWN')
-    invoice['clinic_name'] = 'Phòng Khám Đa Khoa H2T Care'
-    invoice['clinic_address'] = current_app.config.get('CLINIC_ADDRESS', '')
-    response = jsonify(success=True, status=state, invoice=invoice)
+    payload_invoice = _json_safe(dict(invoice))
+    payload_invoice['clinic_name'] = 'Phòng Khám Đa Khoa H2T Care'
+    payload_invoice['clinic_address'] = current_app.config.get('CLINIC_ADDRESS', '')
+    response = jsonify(success=True, status=state, invoice=payload_invoice)
     response.headers['Cache-Control'] = 'private, no-store'
     return response
 

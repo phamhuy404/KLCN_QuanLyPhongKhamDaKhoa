@@ -178,7 +178,7 @@
                 </h2>
 
                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    H2T Healthcare quy tụ 8 chuyên khoa trọng điểm với cơ sở vật chất khang trang, phòng khám hiện đại và đội ngũ chuyên gia đầu ngành cam kết mang đến dịch vụ y tế chuẩn mực.
+                    H2T Healthcare quy tụ {{ total_departments or departments|length }} chuyên khoa trọng điểm với cơ sở vật chất khang trang, phòng khám hiện đại và đội ngũ chuyên gia đầu ngành cam kết mang đến dịch vụ y tế chuẩn mực.
                 </p>
 
                 <!-- 3 Highlights -->
@@ -188,7 +188,7 @@
                             <i class="fa-solid fa-stethoscope text-sm"></i>
                         </div>
                         <div>
-                            <h4 class="font-bold text-xs text-white">8 Khoa Trọng Điểm</h4>
+                            <h4 class="font-bold text-xs text-white">{{ total_departments or departments|length }} Khoa Trọng Điểm</h4>
                             <p class="text-[11px] text-slate-300">Điều trị chuyên sâu, liên chuyên khoa</p>
                         </div>
                     </div>
@@ -198,7 +198,7 @@
                             <i class="fa-solid fa-door-open text-sm"></i>
                         </div>
                         <div>
-                            <h4 class="font-bold text-xs text-white">40 Phòng Khám Chức Năng</h4>
+                            <h4 class="font-bold text-xs text-white">{{ total_rooms or 61 }} Phòng Khám Chức Năng</h4>
                             <p class="text-[11px] text-slate-300">Phân bố khoa học từ Tầng 1 đến Tầng 3</p>
                         </div>
                     </div>

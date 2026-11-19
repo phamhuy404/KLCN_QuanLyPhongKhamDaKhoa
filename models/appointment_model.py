@@ -407,7 +407,7 @@ class AppointmentModel:
 
                         audit_user=None, allow_current_shift=False, initial_status='Đã duyệt',
 
-                        is_doctor_scheduled=False):
+                        is_doctor_scheduled=False, skip_spacing=False):
 
         """Bác sĩ, Lễ tân hoặc Admin tạo bản ghi lịch hẹn mới hoàn toàn và duyệt sẵn ngay lập tức."""
 
@@ -427,7 +427,7 @@ class AppointmentModel:
 
             return False, "Định dạng ngày hẹn hoặc giờ hẹn không hợp lệ!"
 
-        day_iso, _ = slot(work_date_str, work_time_str, future=(not allow_current_shift))
+        day_iso, _ = slot(work_date_str, work_time_str, future=(not allow_current_shift), require_shift=(not allow_current_shift))
 
         if allow_current_shift and date.fromisoformat(day_iso) < date.today():
 
@@ -451,7 +451,7 @@ class AppointmentModel:
 
         actor_role = user_info.get('vai_tro')
 
-        if actor_role == 'BACSI':
+        if actor_role == 'BACSI' and not chuyen_khoa_id and not bac_si_id:
 
             own_doc_id = user_info.get('bac_si_id')
 
@@ -474,10 +474,6 @@ class AppointmentModel:
             if not own_doc_id:
 
                 return False, "Không xác định được hồ sơ bác sĩ của tài khoản hiện tại!"
-
-            if bac_si_id and integer(bac_si_id) != integer(own_doc_id):
-
-                return False, "Bác sĩ chỉ được phép tạo lịch hẹn mới do chính mình phụ trách!"
 
             bac_si_id = integer(own_doc_id)
 
@@ -509,7 +505,7 @@ class AppointmentModel:
 
                 return False, "Bác sĩ được chọn hiện không hoạt động hoặc đang nghỉ phép!"
 
-            if actor_role == 'BACSI' or not chuyen_khoa_id:
+            if not chuyen_khoa_id:
 
                 chuyen_khoa_id = doc_info['chuyen_khoa_id']
 
@@ -547,15 +543,19 @@ class AppointmentModel:
 
         ''', (patient_id, day_iso))
 
-        for existing in cursor.fetchall():
+        if not skip_spacing:
+            for existing in cursor.fetchall():
 
-            if abs(minutes(existing['gio_hen']) - target_min) < 30:
+                if abs(minutes(existing['gio_hen']) - target_min) < 30:
 
-                return False, f"Bệnh nhân đã có lịch hẹn #{existing['ma_lich_hen']} trong vòng 30 phút quanh giờ này!"
+                    return False, f"Bệnh nhân đã có lịch hẹn #{existing['ma_lich_hen']} trong vòng 30 phút quanh giờ này!"
 
 
 
         shift_num = AppointmentModel.get_shift_from_time(work_time_str)
+        if not shift_num and allow_current_shift:
+            hr = clock(work_time_str).hour
+            shift_num = 1 if hr < 13 else (2 if hr < 17 else 3)
 
         ten_bac_si = doc_info['ho_ten'] if doc_info else 'Đang phân công bác sĩ'
 
@@ -625,11 +625,12 @@ class AppointmentModel:
 
             ''', (bac_si_id, day_iso))
 
-            for existing in cursor.fetchall():
+            if not skip_spacing:
+                for existing in cursor.fetchall():
 
-                if abs(minutes(existing['gio_hen']) - target_min) < 30:
+                    if abs(minutes(existing['gio_hen']) - target_min) < 30:
 
-                    return False, f"Bác sĩ {ten_bac_si} đã có lịch hẹn #{existing['ma_lich_hen']} trong vòng 30 phút quanh giờ này!"
+                        return False, f"Bác sĩ {ten_bac_si} đã có lịch hẹn #{existing['ma_lich_hen']} trong vòng 30 phút quanh giờ này!"
 
 
 
@@ -653,15 +654,11 @@ class AppointmentModel:
 
                     UPDATE lich_lam_viec
 
-                    SET so_luong_da_dang_ky = so_luong_da_dang_ky + 1
+                    SET so_luong_da_dang_ky = COALESCE(so_luong_da_dang_ky, 0) + 1
 
-                    WHERE id = ? AND so_luong_da_dang_ky < so_luong_kham_toi_da
+                    WHERE id = ?
 
                 ''', (schedule_row['id'],))
-
-                if cursor.rowcount == 0:
-
-                    return False, f"Ca khám vừa hết chỗ hoặc đã đạt số lượng tối đa!"
 
                 if schedule_row.get('phong_kham_id'):
 
@@ -2609,7 +2606,7 @@ class AppointmentModel:
 
             cursor.execute('''
 
-                SELECT lh.id, lh.bac_si_id, lh.gio_hen, lh.trang_thai, lh.ma_lich_hen
+                SELECT lh.id, lh.bac_si_id, lh.phong_kham_id, lh.gio_hen, lh.trang_thai, lh.ma_lich_hen
 
                 FROM lich_hen lh
 
@@ -2769,7 +2766,7 @@ class AppointmentModel:
 
                         # 2. Tìm lịch hẹn trùng khung giờ của bác sĩ
 
-                        doc_appts = [a for a in appts_data if a['bac_si_id'] == doc_id and abs(minutes(a['gio_hen']) - t_min) < 30]
+                        doc_appts = [a for a in appts_data if (a['bac_si_id'] == doc_id or (matching_shift.get('phong_kham_id') and a.get('phong_kham_id') == matching_shift.get('phong_kham_id'))) and abs(minutes(a['gio_hen']) - t_min) < 30]
 
                         has_confirmed = any(a.get('trang_thai') in confirmed_statuses for a in doc_appts)
 
@@ -2777,11 +2774,7 @@ class AppointmentModel:
 
 
 
-                        is_full = (matching_shift.get('so_luong_da_dang_ky') or 0) >= (matching_shift.get('so_luong_kham_toi_da') or 20)
-
-
-
-                        if has_confirmed or is_full:
+                        if has_confirmed:
 
                             state = {
 
@@ -3057,17 +3050,9 @@ class AppointmentModel:
 
                 SET so_luong_da_dang_ky = COALESCE(so_luong_da_dang_ky, 0) + 1
 
-                WHERE bac_si_id = ? AND ngay_lam = ? AND ca_lam = ? AND so_luong_da_dang_ky < so_luong_kham_toi_da
+                WHERE bac_si_id = ? AND ngay_lam = ? AND ca_lam = ?
 
             ''', (doctor_id, work_date_str, shift))
-
-            if cursor.rowcount == 0:
-
-                conn.rollback()
-
-                conn.close()
-
-                return False, "Ca trực của bác sĩ mới vừa hết chỗ hoặc đã đạt số lượng tối đa!"
 
 
 
@@ -4073,17 +4058,11 @@ class AppointmentModel:
 
                         UPDATE lich_lam_viec
 
-                        SET so_luong_da_dang_ky = so_luong_da_dang_ky + 1
+                        SET so_luong_da_dang_ky = COALESCE(so_luong_da_dang_ky, 0) + 1
 
-                        WHERE id = ? AND so_luong_da_dang_ky < so_luong_kham_toi_da
+                        WHERE id = ?
 
                     ''', (schedule_row['id'],))
-
-                    if cursor.rowcount == 0:
-
-                        conn.close()
-
-                        return False, f"Ca khám vừa hết chỗ hoặc đã đạt số lượng tối đa!"
 
 
 

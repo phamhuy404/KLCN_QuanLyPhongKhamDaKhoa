@@ -149,11 +149,15 @@
                                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                                         <i class="fa-solid fa-check text-[10px]"></i> Đã tiếp nhận / Duyệt
                                     </span>
+                                {% elif app.status_code == 'examining' %}
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span> Đang khám
+                                    </span>
                                 {% elif app.status_code == 'completed' %}
                                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
                                         <i class="fa-solid fa-circle-check text-[10px]"></i> Đã hoàn thành
                                     </span>
-                                {% else %}
+                                {% elif app.status_code == 'cancelled' %}
                                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
                                         Đã hủy
                                     </span>
@@ -434,6 +438,8 @@
         let statusHtml = '';
         if (app.is_unavailable) {
             statusHtml = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Không khả dụng (Đã qua giờ hẹn khám)</span>';
+        } else if (app.status_code === 'examining') {
+            statusHtml = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Đang khám</span>';
         } else if (app.status_code === 'confirmed') {
             statusHtml = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đã tiếp nhận / Duyệt</span>';
         } else if (app.status_code === 'completed') {

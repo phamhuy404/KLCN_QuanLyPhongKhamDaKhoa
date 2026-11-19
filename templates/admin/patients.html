@@ -1019,7 +1019,7 @@
         let age = 30;
         if (dob) {
             const birthYear = new Date(dob).getFullYear();
-            age = 2026 - birthYear;
+            age = Math.max(0, new Date().getFullYear() - birthYear);
         }
 
         const payload = {
@@ -1069,7 +1069,7 @@
                     nguoi_than_sdt: '',
                     nguoi_than_quan_he: '',
                     co_tai_khoan: createAccount,
-                    ngay_tao: '2026-09-25'
+                    ngay_tao: new Date().toISOString().slice(0, 10)
                 };
                 patients.unshift(newPatient);
                 applyFilterAndSort();

@@ -632,19 +632,19 @@ class PharmacyModel:
                     ''', (
                         bn_row['tai_khoan_id'],
                         f"Đơn thuốc {dt['ma_don_thuoc']}: Đang chờ duyệt",
-                        f"Bạn đã chọn mua thuốc tại bệnh viện cho đơn {dt['ma_don_thuoc']}. Đơn thuốc đang ở trạng thái 'Chờ duyệt'. Khi Tiếp tân/Admin duyệt, bạn sẽ nhận được thông báo để thanh toán và lấy thuốc.",
+                        f"Bạn đã chọn mua thuốc tại bệnh viện cho đơn {dt['ma_don_thuoc']}. Đơn thuốc đang ở trạng thái 'Chờ duyệt'. Khi Dược sĩ/Admin duyệt, bạn sẽ nhận được thông báo để thanh toán và lấy thuốc.",
                         now_str
                     ))
 
-                # 4. Gửi thông báo cho Tiếp tân và Admin để duyệt đơn thuốc
-                cursor.execute('SELECT id FROM tai_khoan WHERE vai_tro_id IN (1, 2) AND trang_thai = 1')
-                reception_admins = cursor.fetchall()
-                for ra in reception_admins:
+                # 4. Gửi thông báo cho Dược sĩ và Admin để duyệt đơn thuốc
+                cursor.execute('SELECT id FROM tai_khoan WHERE vai_tro_id IN (1, 4) AND trang_thai = 1')
+                pharmacy_admins = cursor.fetchall()
+                for pa in pharmacy_admins:
                     cursor.execute('''
                         INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
                         VALUES (?, ?, ?, N'Duyệt đơn thuốc', '/admin/pharmacy?tab=dispensing', 0, ?)
                     ''', (
-                        ra['id'],
+                        pa['id'],
                         f"Đơn thuốc mới chờ duyệt: {dt['ma_don_thuoc']}",
                         f"Bệnh nhân {bn_row['ho_ten'] if bn_row else ''} đăng ký mua thuốc tại BV ({dt['ma_don_thuoc']}). Vui lòng kiểm tra và duyệt đơn thuốc.",
                         now_str
@@ -652,7 +652,7 @@ class PharmacyModel:
 
                 conn.commit()
                 conn.close()
-                return True, f"Đã đăng ký mua thuốc tại bệnh viện thành công! Đơn thuốc đang chờ Tiếp tân/Admin duyệt."
+                return True, f"Đã đăng ký mua thuốc tại bệnh viện thành công! Đơn thuốc đang chờ Dược sĩ/Admin duyệt."
 
             else:
                 conn.close()
