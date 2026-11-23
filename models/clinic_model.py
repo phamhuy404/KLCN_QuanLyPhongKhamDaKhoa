@@ -592,29 +592,78 @@ class ClinicModel:
 
     # 4. THỐNG KÊ DASHBOARD
     @staticmethod
-    def get_dashboard_stats():
-        """Lấy số liệu thống kê thời gian thực cho trang Dashboard."""
+    def get_dashboard_stats(dept_id=None):
+        """Lấy số liệu thống kê thời gian thực cho trang Dashboard (hỗ trợ lọc theo chuyên khoa)."""
         conn = get_db()
         cursor = conn.cursor()
 
-        cursor.execute('SELECT COUNT(*) as total_patients FROM benh_nhan')
-        total_patients = cursor.fetchone()['total_patients']
+        waiting_clause = "trang_thai IN (N'Chờ tiếp nhận', N'Chờ xét duyệt', N'Chờ xác nhận', N'Chờ khám', N'Chờ duyệt', 'Chờ tiếp nhận', 'Chờ xét duyệt', 'Chờ xác nhận', 'Chờ khám', 'Chờ duyệt', 'waiting', 'pending')"
+        completed_clause = "trang_thai IN (N'Hoàn thành', N'Đã hoàn thành', N'Đã khám', 'Hoàn thành', 'Đã khám')"
 
-        cursor.execute("SELECT COUNT(*) as waiting_appointments FROM lich_hen WHERE trang_thai IN (N'Chờ tiếp nhận', N'Chờ xét duyệt', N'Chờ xác nhận', N'Chờ khám', N'Chờ duyệt', 'Chờ tiếp nhận', 'Chờ xét duyệt', 'Chờ xác nhận', 'Chờ khám', 'Chờ duyệt', 'waiting', 'pending')")
-        waiting_appointments = cursor.fetchone()['waiting_appointments']
+        if dept_id is not None:
+            dept_int = int(dept_id)
+            cursor.execute('''
+                SELECT COUNT(DISTINCT bn_id) AS total_patients
+                FROM (
+                    SELECT benh_nhan_id AS bn_id FROM lich_hen WHERE chuyen_khoa_id = ?
+                    UNION
+                    SELECT pk.benh_nhan_id AS bn_id
+                    FROM phieu_kham pk
+                    JOIN bac_si bs ON pk.bac_si_id = bs.id
+                    WHERE bs.chuyen_khoa_id = ?
+                ) scoped_patients
+            ''', (dept_int, dept_int))
+            total_patients = cursor.fetchone()['total_patients']
 
-        cursor.execute("SELECT COUNT(*) as completed_today FROM phieu_kham WHERE trang_thai IN (N'Hoàn thành', N'Đã hoàn thành', N'Đã khám', 'Hoàn thành', 'Đã khám')")
-        completed_today = cursor.fetchone()['completed_today']
+            cursor.execute('''
+                SELECT COUNT(*) AS today_receptions
+                FROM lich_hen
+                WHERE chuyen_khoa_id = ? AND CAST(ngay_hen AS DATE) = CAST(GETDATE() AS DATE)
+            ''', (dept_int,))
+            today_receptions = cursor.fetchone()['today_receptions']
 
-        cursor.execute("SELECT COALESCE(SUM(thanh_tien), 0) as total_revenue FROM hoa_don WHERE trang_thai IN (N'Đã thanh toán', 'Đã thanh toán')")
-        total_revenue = cursor.fetchone()['total_revenue']
+            cursor.execute(f"SELECT COUNT(*) AS waiting_appointments FROM lich_hen WHERE chuyen_khoa_id = ? AND {waiting_clause}", (dept_int,))
+            waiting_appointments = cursor.fetchone()['waiting_appointments']
+
+            cursor.execute(f'''
+                SELECT COUNT(*) AS completed_today
+                FROM phieu_kham pk
+                JOIN bac_si bs ON pk.bac_si_id = bs.id
+                WHERE bs.chuyen_khoa_id = ?
+                  AND pk.{completed_clause}
+                  AND CAST(pk.thoi_gian_kham AS DATE) = CAST(GETDATE() AS DATE)
+            ''', (dept_int,))
+            completed_today = cursor.fetchone()['completed_today']
+
+            total_revenue = 0
+            today_revenue = 0
+        else:
+            cursor.execute('SELECT COUNT(*) as total_patients FROM benh_nhan')
+            total_patients = cursor.fetchone()['total_patients']
+
+            cursor.execute("SELECT COUNT(*) as today_receptions FROM lich_hen WHERE CAST(ngay_hen AS DATE) = CAST(GETDATE() AS DATE)")
+            today_receptions = cursor.fetchone()['today_receptions']
+
+            cursor.execute(f"SELECT COUNT(*) as waiting_appointments FROM lich_hen WHERE {waiting_clause}")
+            waiting_appointments = cursor.fetchone()['waiting_appointments']
+
+            cursor.execute(f"SELECT COUNT(*) as completed_today FROM phieu_kham WHERE {completed_clause} AND CAST(thoi_gian_kham AS DATE) = CAST(GETDATE() AS DATE)")
+            completed_today = cursor.fetchone()['completed_today']
+
+            cursor.execute("SELECT COALESCE(SUM(thanh_tien), 0) as total_revenue FROM hoa_don WHERE trang_thai IN (N'Đã thanh toán', 'Đã thanh toán')")
+            total_revenue = cursor.fetchone()['total_revenue']
+
+            cursor.execute("SELECT COALESCE(SUM(thanh_tien), 0) as today_revenue FROM hoa_don WHERE trang_thai IN (N'Đã thanh toán', 'Đã thanh toán') AND CAST(COALESCE(thoi_gian_thanh_toan, GETDATE()) AS DATE) = CAST(GETDATE() AS DATE)")
+            today_revenue = cursor.fetchone()['today_revenue']
 
         conn.close()
         return {
             'total_patients': total_patients,
+            'today_receptions': today_receptions,
             'waiting_appointments': waiting_appointments,
             'completed_today': completed_today,
-            'total_revenue': total_revenue
+            'total_revenue': total_revenue,
+            'today_revenue': today_revenue
         }
 
     @staticmethod
@@ -746,16 +795,16 @@ class ClinicModel:
                 'is_today': (idx == today_dow)
             })
 
-        # Top 5 Mô hình bệnh tật ICD-10 thực tế
-        cursor.execute('''
-            SELECT TOP 5 chan_doan_icd, COUNT(*) AS cnt
-            FROM phieu_kham
-            WHERE chan_doan_icd IS NOT NULL AND LTRIM(RTRIM(chan_doan_icd)) != ''
-            GROUP BY chan_doan_icd
+        # Top 5 Mô hình bệnh tật ICD-10 thực tế theo bộ lọc thời gian
+        cursor.execute(f'''
+            SELECT TOP 5 pk.chan_doan_icd, COUNT(*) AS cnt
+            FROM phieu_kham pk
+            WHERE pk.chan_doan_icd IS NOT NULL AND LTRIM(RTRIM(pk.chan_doan_icd)) != '' AND {pk_tf}
+            GROUP BY pk.chan_doan_icd
             ORDER BY cnt DESC
         ''')
         icd_rows = cursor.fetchall()
-        cursor.execute("SELECT COUNT(*) AS total_icd FROM phieu_kham WHERE chan_doan_icd IS NOT NULL AND LTRIM(RTRIM(chan_doan_icd)) != ''")
+        cursor.execute(f"SELECT COUNT(*) AS total_icd FROM phieu_kham pk WHERE pk.chan_doan_icd IS NOT NULL AND LTRIM(RTRIM(pk.chan_doan_icd)) != '' AND {pk_tf}")
         total_icd = int(cursor.fetchone()['total_icd'] or 1)
         icd_colors = ['medical', 'blue', 'teal', 'amber', 'purple']
         top_icd_models = []
@@ -773,8 +822,8 @@ class ClinicModel:
                 'color': icd_colors[idx % len(icd_colors)]
             })
 
-        # Hiệu suất bác sĩ (đếm DISTINCT phiếu khám và lấy điểm đánh giá thật từ phan_hoi)
-        cursor.execute('''
+        # Hiệu suất bác sĩ theo khoảng thời gian lọc
+        cursor.execute(f'''
             SELECT 
                 nv.ho_ten, bs.hoc_vi, ck.ten_khoa, pk_room.ten_phong,
                 COUNT(DISTINCT pk.id) AS so_luot_kham,
@@ -785,12 +834,12 @@ class ClinicModel:
             JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
             LEFT JOIN chuyen_khoa ck ON bs.chuyen_khoa_id = ck.id
             LEFT JOIN phong_kham pk_room ON bs.phong_kham_chinh_id = pk_room.id
-            LEFT JOIN phieu_kham pk ON pk.bac_si_id = bs.id
+            LEFT JOIN phieu_kham pk ON pk.bac_si_id = bs.id AND {pk_tf}
             LEFT JOIN phan_hoi ph ON ph.phieu_kham_id = pk.id AND ph.diem_danh_gia IS NOT NULL
             OUTER APPLY (
                 SELECT COALESCE(SUM(hd.thanh_tien), 0) AS tong_doanh_so
                 FROM hoa_don hd
-                WHERE hd.phieu_kham_id = pk.id AND (hd.trang_thai = N'Đã thanh toán' OR hd.trang_thai = 'Đã thanh toán')
+                WHERE hd.phieu_kham_id = pk.id AND (hd.trang_thai = N'Đã thanh toán' OR hd.trang_thai = 'Đã thanh toán') AND {hd_tf}
             ) DISTINCT_HD
             GROUP BY bs.id, nv.ho_ten, bs.hoc_vi, ck.ten_khoa, pk_room.ten_phong
             ORDER BY so_luot_kham DESC

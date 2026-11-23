@@ -102,6 +102,8 @@ class NotificationService:
     @staticmethod
     def _log_reminder(benh_nhan_id, loai_nhac, lich_hen_id=None, phieu_kham_id=None, ngay_nhac=None, kenh_gui='IN_APP', trang_thai='THANH_CONG', loi_gui=''):
         """Ghi nhận lịch sử gửi nhắc lịch vào CSDL để ngăn chặn gửi trùng."""
+        if has_app_context() and (current_app.testing or not current_app.config.get('NOTIFICATIONS_ENABLED', True)):
+            return
         now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         try:
             conn = get_db()

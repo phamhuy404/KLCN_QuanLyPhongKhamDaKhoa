@@ -59,7 +59,7 @@
             </div>
             <div class="mt-4">
                 <h3 class="text-slate-400 text-xs font-medium">Đơn khám đã hoàn thành</h3>
-                <p class="text-2xl font-bold text-slate-800 mt-1">{{ (report_stats.completed_examinations|length) or report_stats.total_visits or 0 }} <span class="text-xs font-normal text-slate-500">ca</span></p>
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ report_stats.completed_examinations|length if (report_stats and report_stats.completed_examinations is defined) else 0 }} <span class="text-xs font-normal text-slate-500">ca</span></p>
             </div>
         </div>
 
@@ -72,7 +72,7 @@
             </div>
             <div class="mt-4">
                 <h3 class="text-slate-400 text-xs font-medium">Tổng doanh thu toàn viện</h3>
-                <p class="text-2xl font-bold text-slate-800 mt-1">{{ "{:,.0f}".format(report_stats.total_revenue or stats.total_revenue or 0) }} <span class="text-xs font-normal text-slate-500">VNĐ</span></p>
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ "{:,.0f}".format(report_stats.total_revenue if (report_stats and report_stats.total_revenue is not none) else 0) }} <span class="text-xs font-normal text-slate-500">VNĐ</span></p>
             </div>
         </div>
 

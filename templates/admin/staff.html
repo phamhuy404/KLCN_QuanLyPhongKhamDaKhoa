@@ -130,6 +130,8 @@
             <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-600">0</span>
             {% endif %}
         </button>
+        {% endif %}
+        {% if user_role == 'ADMIN' %}
         <button id="tab-rooms-btn" onclick="switchTab('rooms')" class="px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-slate-50">
             <i class="fa-solid fa-hospital-user"></i>
             <span>Quản lý Phòng khám</span>
@@ -150,8 +152,8 @@
 
     <!-- TAB 1: ĐỘI NGŨ NHÂN SỰ VÀ TÀI KHOẢN -->
     
-    <!-- TAB 4: QUẢN LÝ PHÒNG KHÁM (ADMIN & LỄ TÂN) -->
-    {% if user_role in ['ADMIN', 'LETAN'] %}
+    <!-- TAB 4: QUẢN LÝ PHÒNG KHÁM (CHỈ ADMIN) -->
+    {% if user_role == 'ADMIN' %}
     <div id="tab-rooms" class="tab-pane hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
             <div class="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-3 justify-between items-center bg-slate-50/50">
@@ -1862,7 +1864,8 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1.5">
                     <label class="block font-semibold text-slate-700">Chuyên khoa / Bộ phận làm việc</label>
-                    <select id="confirm_modal_department" class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none bg-white">
+                    {% set lock_dept_select = (user_role in ['BACSI', 'KTV']) %}
+                    <select id="confirm_modal_department" {% if lock_dept_select %}disabled{% endif %} class="w-full px-3 py-2 border rounded-xl outline-none {% if lock_dept_select %}border-slate-200 bg-slate-100 text-slate-700 font-bold cursor-not-allowed{% else %}border-slate-300 bg-white{% endif %}">
                         <option value="">-- Mặc định khoa của bạn --</option>
                         {% for dept in departments %}
                         <option value="{{ dept.id }}" {% if curr_user.get('chuyen_khoa_id') == dept.id %}selected{% endif %}>{{ dept.ten_khoa }}</option>
@@ -2783,7 +2786,7 @@ function switchRegisterWeek(weekType) {
     renderRegisterGrid(weekType);
 }
 
-function renderRegisterGrid(weekType) {
+async function renderRegisterGrid(weekType) {
     const container = document.getElementById('register-grid-content');
     if (!container) return;
 
@@ -2794,7 +2797,37 @@ function renderRegisterGrid(weekType) {
         { id: 3, ca_id: 3, ten: 'Tối', ten_ca: 'Tối', gio: '17:30 - 20:30', gio_lam_viec: '17:30 - 20:30', icon: 'fa-solid fa-moon', icon_color: 'text-indigo-900' }
     ];
     const shifts = (window.shiftsInfo && window.shiftsInfo.length) ? window.shiftsInfo : defaultShifts;
-    const allSchedules = window.schedulesData || [];
+    const fromDate = days[0].date_str;
+    const toDate = days[days.length - 1].date_str;
+    const cacheKey = `${fromDate}_${toDate}`;
+    window.weekScheduleCache = window.weekScheduleCache || {};
+    let activeWeekSchedules = window.weekScheduleCache[cacheKey];
+    if (!activeWeekSchedules) {
+        container.innerHTML = `
+            <div class="py-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 mb-2 animate-pulse">
+                    <i class="fa-solid fa-circle-notch fa-spin text-lg"></i>
+                </div>
+                <p class="font-bold text-slate-700 text-xs">Đang tải lịch trực tuần (${days[0].display_date} - ${days[days.length - 1].display_date})...</p>
+            </div>
+        `;
+        try {
+            const res = await fetch(`/api/schedule/week?from=${fromDate}&to=${toDate}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.success && Array.isArray(data.schedules)) {
+                    activeWeekSchedules = data.schedules;
+                    window.weekScheduleCache[cacheKey] = activeWeekSchedules;
+                    const existingIds = new Set((window.schedulesData || []).map(item => item.id));
+                    const fresh = activeWeekSchedules.filter(item => !existingIds.has(item.id));
+                    window.schedulesData = (window.schedulesData || []).concat(fresh);
+                }
+            }
+        } catch (err) {
+            console.error('Lỗi tải lịch đăng ký theo tuần:', err);
+        }
+    }
+    const allSchedules = activeWeekSchedules || (window.schedulesData || []).filter(s => s.ngay_lam >= fromDate && s.ngay_lam <= toDate);
     const currUser = window.currentUser || {};
 
     let html = `

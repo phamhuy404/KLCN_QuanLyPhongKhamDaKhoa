@@ -376,11 +376,15 @@
 <script>
 let pendingStockReceipt = null;
 async function receiveExistingStock(id) {
+    if (!id) {
+        alert('Chưa có mã định danh thuốc, vui lòng tải lại trang.');
+        return;
+    }
     if (!pendingStockReceipt || pendingStockReceipt.medicine_id !== id) {
-        const quantity = prompt('So luong nhap (so nguyen duong):');
+        const quantity = prompt('Số lượng nhập (số nguyên dương):');
         if (quantity === null) return;
-        const reason = prompt('Ly do / so chung tu nhap kho:');
-        if (!reason || !/^[1-9][0-9]*$/.test(quantity)) return alert('Du lieu nhap khong hop le.');
+        const reason = prompt('Lý do / số chứng từ nhập kho:');
+        if (!reason || !/^[1-9][0-9]*$/.test(quantity)) return alert('Dữ liệu nhập không hợp lệ.');
         pendingStockReceipt = {medicine_id:id, quantity, reason, receipt_id:crypto.randomUUID()};
     }
     try {
@@ -389,15 +393,19 @@ async function receiveExistingStock(id) {
         alert(data.message);
         if (data.success) { pendingStockReceipt = null; location.reload(); }
         else pendingStockReceipt = null;
-    } catch (error) { alert('Chua xac dinh ket qua. Bam nhap lai de gui lai cung ma phieu.'); }
+    } catch (error) { alert('Chưa xác định kết quả. Bấm nhập lại để gửi lại cùng mã phiếu.'); }
 }
 async function showStockHistory(id) {
+    if (!id) {
+        alert('Chưa có mã định danh thuốc, vui lòng tải lại trang.');
+        return;
+    }
     try {
         const response = await fetch('/api/pharmacy/stock-history/' + id);
         const data = await response.json();
-        if (!response.ok || !data.success) return alert(data.message || 'Khong doc duoc lich su.');
-        alert(data.items.map(row => row.performed_at + ' | ' + row.action + ' | ' + row.after_json + ' | ' + (row.reason || '')).join('\n') || 'Chua co lich su ghi nhan.');
-    } catch (error) { alert('Khong doc duoc lich su.'); }
+        if (!response.ok || !data.success) return alert(data.message || 'Không đọc được lịch sử.');
+        alert(data.items.map(row => row.performed_at + ' | ' + row.action + ' | ' + row.after_json + ' | ' + (row.reason || '')).join('\n') || 'Chưa có lịch sử ghi nhận.');
+    } catch (error) { alert('Không đọc được lịch sử.'); }
 }
 
     let rawMedicines = JSON.parse(document.getElementById('pharmacy-medicines-data').textContent || '[]');
@@ -526,19 +534,23 @@ async function showStockHistory(id) {
                         <i class="fa-solid fa-print"></i> In Toa
                     </button>
                 `;
+            } else if (st === 'Chờ bệnh nhân xác nhận mua') {
+                badge = '<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px] border border-slate-200 flex items-center gap-1 justify-center w-max mx-auto"><i class="fa-solid fa-hourglass-half"></i> Chờ BN chọn nơi mua</span>';
+                actionBtn = '<span class="text-[11px] text-slate-400 font-medium italic">Chờ bệnh nhân xác nhận</span>';
+            } else if (st === 'Đã hủy') {
+                badge = '<span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 font-bold text-[10px] border border-rose-200 flex items-center gap-1 justify-center w-max mx-auto"><i class="fa-solid fa-ban"></i> Đã hủy</span>';
+                actionBtn = '<span class="text-[11px] text-slate-400 font-medium italic">Đơn đã hủy</span>';
             } else {
                 badge = `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px]">${st || 'Chờ xử lý'}</span>`;
-                actionBtn = `
-                    <button type="button" onclick="approvePrescription('${d.ma_don}')" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg text-xs shadow-sm flex items-center gap-1 mx-auto cursor-pointer">
-                        <i class="fa-solid fa-circle-check"></i> Duyệt
-                    </button>
-                `;
+                actionBtn = '<span class="text-[11px] text-slate-400 font-medium italic">Không có thao tác</span>';
             }
+
+            const patientNameCell = {% if session.get('user', {}).get('vai_tro') == 'ADMIN' %}`<a href="/admin/patients/${d.id}" class="font-bold text-slate-900 hover:text-medical-700 block">${d.benh_nhan}</a>`{% else %}`<span class="font-bold text-slate-900 block">${d.benh_nhan}</span>`{% endif %};
 
             tr.innerHTML = `
                 <td class="py-3 px-4 font-mono font-bold text-medical-700">${d.ma_don}</td>
                 <td class="py-3 px-4">
-                    <a href="/admin/patients/${d.id}" class="font-bold text-slate-900 hover:text-medical-700 block">${d.benh_nhan}</a>
+                    ${patientNameCell}
                     <span class="text-[10px] text-slate-400 font-mono">${d.ma_bn}</span>
                 </td>
                 <td class="py-3 px-4 text-slate-700">${d.bac_si}</td>
@@ -816,13 +828,16 @@ async function showStockHistory(id) {
                 hoat_chat: substance,
                 don_vi_tinh: unit,
                 so_luong_ton: qty,
-                don_gia: price
+                don_gia: price,
+                hsd: exp
             })
         })
         .then(res => res.json())
         .then(data => {
             if (data.success) {
+                const newMedId = data.id || data.medicine_id || null;
                 medicines.unshift({
+                    id: newMedId,
                     ma: data.ma_thuoc || 'TH001',
                     ten: name,
                     hoat_chat: substance,
@@ -836,6 +851,7 @@ async function showStockHistory(id) {
                 e.target.reset();
                 filterMedicines();
                 alert(data.message || 'Đã nhập thành công dược phẩm mới vào kho CSDL!');
+                if (!newMedId) window.location.reload();
             } else {
                 alert('Lỗi nhập thuốc: ' + (data.message || 'Không thể thêm'));
             }

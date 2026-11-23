@@ -39,6 +39,7 @@
                 <span>Đặt Lịch Tại Quầy</span>
             </button>
 
+            {% if session.get('user', {}).get('vai_tro') in ['ADMIN', 'LETAN'] %}
             <!-- Tải file mẫu CSV -->
             <a href="{{ url_for('admin.download_sample_csv', module='appointments') }}" 
                class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-all flex items-center gap-2 shadow-sm" title="Tải file mẫu CSV">
@@ -62,6 +63,7 @@
             <form id="csv-appointments-form" action="{{ url_for('admin.import_csv', module='appointments') }}" method="POST" enctype="multipart/form-data" class="hidden">
                 <input type="file" id="csv-appointments-input" name="csv_file" accept=".csv" onchange="document.getElementById('csv-appointments-form').submit()">
             </form>
+            {% endif %}
         </div>
     </div>
 
@@ -1021,10 +1023,11 @@
         const modal = document.getElementById('new-appointment-modal');
         modal.classList.remove('hidden');
 
-        // Đặt ngày mặc định là hôm nay
+        // Đặt ngày mặc định là hôm nay theo múi giờ cục bộ
         const dateInput = document.getElementById('app-date');
         if (dateInput && !dateInput.value) {
-            dateInput.value = new Date().toISOString().split('T')[0];
+            const nowLocal = new Date();
+            dateInput.value = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
         }
 
         if (currentUserRole === 'BACSI' && currentDoctorId) {

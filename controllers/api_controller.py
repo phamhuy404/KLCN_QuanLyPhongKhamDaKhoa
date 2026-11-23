@@ -1177,7 +1177,9 @@ def finish_emr_examination():
 
         images=saved_images if saved_images else None,
 
-        audit_user=user
+        audit_user=user,
+
+        confirm_allergy_override=payload.get('confirm_allergy_override') in (True, 'true', '1', 1)
 
     )
 
@@ -3113,13 +3115,19 @@ def save_lab_result():
 
         return jsonify(success=False, message="Kết quả cận lâm sàng này đã được Bác sĩ ký duyệt nội bộ, không thể chỉnh sửa nữa!"), 403
 
-    patient_id = require_patient_access(item.get('patient_id'))
+    if user.get('vai_tro') == 'KTV':
 
-    _require_doctor_department(item.get('bac_si_chuyen_khoa_id'))
+        if not filter_lab_orders_for_user([item], user):
 
-    if user.get('vai_tro') == 'KTV' and not filter_lab_orders_for_user([item], user):
+            return jsonify(success=False, message='Chỉ định này thuộc phòng chuyên môn khác, KTV không có quyền thao tác.'), 403
 
-        return jsonify(success=False, message='Chỉ định này thuộc phòng chuyên môn khác, KTV không có quyền thao tác.'), 403
+        patient_id = positive_id(item.get('patient_id'))
+
+    else:
+
+        patient_id = require_patient_access(item.get('patient_id'))
+
+        _require_doctor_department(item.get('bac_si_chuyen_khoa_id'))
 
     images = data.get('images') or data.get('file_ket_qua') or []
 
@@ -4618,7 +4626,7 @@ def emr_suggest_next_slot():
         shift_docs_by_ca.setdefault(s['ca_lam'], []).append(s['bac_si_id'])
 
     available_slots = []
-    min_time_allowed = target_30m if ngay_hen == today_iso else '07:00'
+    min_time_allowed = target_30m if (ngay_hen == today_iso or current_time_str) else '07:00'
 
     for slot_time, ca in standard_slots:
         if ngay_hen == today_iso and slot_time <= now.strftime('%H:%M'):
@@ -4632,7 +4640,7 @@ def emr_suggest_next_slot():
             did for did in docs_in_ca
             if not any(abs(bm - s_min) < 30 for bm in booked_doc_mins.get(did, []))
         ]
-        if shifts and not free_docs:
+        if not free_docs:
             continue
         available_slots.append({
             'time': slot_time,

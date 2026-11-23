@@ -104,10 +104,10 @@
                 <select id="filter-lab-type" onchange="filterLabOrders()" 
                         class="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:bg-white focus:outline-none focus:border-medical-500 transition-all">
                     <option value="">Tất cả Phân loại Cận Lâm Sàng</option>
-                    <option value="Huyết học">Xét nghiệm Huyết học (CBC)</option>
-                    <option value="Sinh hóa">Xét nghiệm Sinh hóa</option>
-                    <option value="Chẩn đoán hình ảnh">Chẩn đoán hình ảnh (Nội soi / Siêu âm / X-Quang)</option>
-                    <option value="Thăm dò chức năng">Thăm dò chức năng (Điện tim ECG)</option>
+                    <option value="Xét nghiệm">Xét nghiệm (Huyết học, Hóa sinh, Vi sinh)</option>
+                    <option value="Chẩn đoán hình ảnh">Chẩn đoán hình ảnh (Nội soi, Siêu âm, X-Quang)</option>
+                    <option value="Thăm dò chức năng">Thăm dò chức năng (Điện tim ECG, Đo chức năng)</option>
+                    <option value="Thủ thuật">Thủ thuật chuyên khoa</option>
                 </select>
             </div>
 
@@ -236,6 +236,9 @@
             <div class="flex gap-2">
                 <button type="button" id="btn-save-result" onclick="saveLabResult()" class="px-5 py-2 rounded-xl bg-medical-600 hover:bg-medical-700 text-white font-bold text-xs shadow-md shadow-medical-600/20 flex items-center gap-1.5">
                     <i class="fa-solid fa-floppy-disk"></i> Lưu Kết Quả
+                </button>
+                <button type="button" id="btn-redo-result" onclick="requestRedoLabResult()" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i> Yêu Cầu Làm Lại
                 </button>
                 <button type="button" id="btn-approve-result" onclick="approveLabResult()" class="hidden px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md flex items-center gap-1.5">
                     <i class="fa-solid fa-circle-check"></i> Bác Sĩ Duyệt
@@ -431,11 +434,13 @@
                 : '<span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-bold text-[10px] border border-rose-200"><i class="fa-solid fa-circle-exclamation mr-1"></i> Chưa đóng phí</span>';
 
             // Ảnh chụp Cận lâm sàng
+            window._labLightboxGalleries = window._labLightboxGalleries || {};
             const images = parseImageFiles(order.file_ket_qua);
             let imgCell = '<span class="text-slate-400 text-[11px]">Không có</span>';
             if (images.length > 0) {
+                window._labLightboxGalleries[order.id] = { images: images, title: order.dich_vu || 'Hình ảnh Cận lâm sàng' };
                 imgCell = `
-                    <button type="button" onclick="openLightbox('${images[0]}', '${order.dich_vu}')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all shadow-sm cursor-pointer">
+                    <button type="button" onclick="openLabGallery(${Number(order.id)})" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all shadow-sm cursor-pointer">
                         <i class="fa-solid fa-images"></i>
                         <span>${images.length > 1 ? images.length + ' ảnh' : 'Xem ảnh'}</span>
                     </button>
@@ -445,20 +450,23 @@
             // Nút thao tác
             let actionBtn = '';
             let pdfBtn = `<a href="/admin/lab-order/${order.phieu_id}/pdf" target="_blank" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs inline-flex items-center gap-1 ml-1" title="In phiếu chỉ định PDF"><i class="fa-solid fa-file-pdf text-rose-600"></i></a>`;
+            const hasResultOrImg = !!(order.ket_qua && String(order.ket_qua).trim()) || images.length > 0;
             if (order.bac_si_duyet && order.status === 'completed') {
                 actionBtn = `<button type="button" onclick="openResultModal(${order.id})" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-semibold text-xs"><i class="fa-solid fa-eye mr-1"></i> Xem</button>${pdfBtn}`;
-            } else if (order.ket_qua && (userRole === 'ADMIN' || userRole === 'BACSI')) {
+            } else if (hasResultOrImg && (userRole === 'ADMIN' || userRole === 'BACSI')) {
                 actionBtn = `<button type="button" onclick="openResultModal(${order.id})" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs"><i class="fa-solid fa-circle-check mr-1"></i> Duyệt KQ</button>${pdfBtn}`;
             } else {
                 actionBtn = `<button type="button" onclick="openResultModal(${order.id})" class="px-3 py-1.5 rounded-lg bg-medical-50 hover:bg-medical-100 text-medical-700 font-semibold text-xs"><i class="fa-solid fa-pen-to-square mr-1"></i> Kết Quả</button>${pdfBtn}`;
             }
 
+            const patientNameCell = userRole === 'KTV'
+                ? `<span class="font-bold text-slate-900 block">${order.benh_nhan}</span>`
+                : `<a href="/admin/patients/${order.patient_id}" class="font-bold text-slate-900 hover:text-medical-700 transition-colors block">${order.benh_nhan}</a>`;
+
             tr.innerHTML = `
                 <td class="py-3.5 px-4 font-mono font-bold text-medical-700">${order.ma_cd}</td>
                 <td class="py-3.5 px-4">
-                    <a href="/admin/patients/${order.patient_id}" class="font-bold text-slate-900 hover:text-medical-700 transition-colors block">
-                        ${order.benh_nhan}
-                    </a>
+                    ${patientNameCell}
                     <span class="text-[10px] text-slate-400 font-mono">${order.ma_bn}</span>
                 </td>
                 <td class="py-3.5 px-4 font-semibold text-slate-800">
@@ -536,14 +544,17 @@
         modalSelectedLabImages = parseImageFiles(o.file_ket_qua);
         renderLabThumbnails();
 
-        const isApproved = !!o.bac_si_duyet;
+        const isApproved = !!o.bac_si_duyet || o.status === 'completed';
         const warningEl = document.getElementById('modal-approved-warning');
         const saveBtn = document.getElementById('btn-save-result');
+        const redoBtn = document.getElementById('btn-redo-result');
         const approveBtn = document.getElementById('btn-approve-result');
+        const hasResultData = !!(o.ket_qua && String(o.ket_qua).trim()) || modalSelectedLabImages.length > 0;
 
         if (isApproved) {
             warningEl.classList.remove('hidden');
             saveBtn.classList.add('hidden');
+            if (redoBtn) redoBtn.classList.add('hidden');
             approveBtn.classList.add('hidden');
             document.getElementById('modal-result-detail').readOnly = true;
             document.getElementById('modal-conclusion').readOnly = true;
@@ -552,11 +563,13 @@
             document.getElementById('modal-result-detail').readOnly = false;
             document.getElementById('modal-conclusion').readOnly = false;
 
-            if (o.ket_qua && (userRole === 'ADMIN' || userRole === 'BACSI')) {
+            if (hasResultData && (userRole === 'ADMIN' || userRole === 'BACSI')) {
                 saveBtn.classList.remove('hidden');
+                if (redoBtn) redoBtn.classList.remove('hidden');
                 approveBtn.classList.remove('hidden');
             } else {
                 saveBtn.classList.remove('hidden');
+                if (redoBtn) redoBtn.classList.add('hidden');
                 approveBtn.classList.add('hidden');
             }
         }
@@ -568,9 +581,40 @@
         document.getElementById('result-modal').classList.add('hidden');
     }
 
+    let labLightboxImages = [];
+    let labLightboxIndex = 0;
+
+    function renderLabLightboxSlide() {
+        if (!labLightboxImages.length) return;
+        const imgEl = document.getElementById('lightbox-img');
+        const counterEl = document.getElementById('lightbox-counter');
+        const navEl = document.getElementById('lightbox-nav');
+        if (imgEl) imgEl.src = labLightboxImages[labLightboxIndex];
+        if (counterEl) counterEl.innerText = `${labLightboxIndex + 1} / ${labLightboxImages.length}`;
+        if (navEl) navEl.classList.toggle('hidden', labLightboxImages.length <= 1);
+    }
+
+    function stepLabLightbox(delta) {
+        if (labLightboxImages.length <= 1) return;
+        labLightboxIndex = (labLightboxIndex + delta + labLightboxImages.length) % labLightboxImages.length;
+        renderLabLightboxSlide();
+    }
+
+    function openLabGallery(orderId) {
+        const entry = (window._labLightboxGalleries || {})[orderId];
+        if (!entry || !entry.images || !entry.images.length) return;
+        labLightboxImages = entry.images;
+        labLightboxIndex = 0;
+        document.getElementById('lightbox-title').innerText = entry.title || 'Hình ảnh Cận lâm sàng';
+        renderLabLightboxSlide();
+        document.getElementById('modal-image-lightbox').classList.remove('hidden');
+    }
+
     function openLightbox(src, title) {
-        document.getElementById('lightbox-img').src = src;
+        labLightboxImages = Array.isArray(src) ? src : (src ? [src] : []);
+        labLightboxIndex = 0;
         document.getElementById('lightbox-title').innerText = title || 'Hình ảnh Cận lâm sàng';
+        renderLabLightboxSlide();
         document.getElementById('modal-image-lightbox').classList.remove('hidden');
     }
 
@@ -627,6 +671,38 @@
         }
     }
 
+    async function requestRedoLabResult() {
+        const orderId = document.getElementById('modal-order-id').value;
+        if (!orderId) return;
+        const reason = prompt('Nhập lý do yêu cầu Kỹ thuật viên làm lại xét nghiệm hoặc chụp chiếu:', 'Kết quả hoặc hình ảnh chưa rõ, cần đo chụp lại');
+        if (reason === null) return;
+        try {
+            const res = await fetch('/api/lab/result/request-redo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chi_tiet_id: parseInt(orderId), reason: reason.trim() })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const o = labOrders.find(x => x.id === parseInt(orderId));
+                if (o) {
+                    o.status = 'waiting';
+                    o.trang_thai_raw = 'Chờ thực hiện';
+                    o.ket_qua = '';
+                    o.file_ket_qua = '';
+                    o.ly_do_lam_lai = reason.trim();
+                }
+                closeResultModal();
+                filterLabOrders();
+                alert(data.message || 'Đã gửi yêu cầu làm lại tới Kỹ thuật viên!');
+            } else {
+                alert('Lỗi: ' + data.message);
+            }
+        } catch (err) {
+            alert('Lỗi kết nối máy chủ: ' + err.message);
+        }
+    }
+
     async function approveLabResult() {
         const orderId = document.getElementById('modal-order-id').value;
         if (!orderId) return;
@@ -666,10 +742,23 @@
 <!-- Modal Phóng To Hình Ảnh Cận Lâm Sàng (Lightbox) -->
 <div id="modal-image-lightbox" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-4">
     <div class="max-w-4xl w-full flex items-center justify-between text-white pb-3">
-        <h4 id="lightbox-title" class="font-bold text-sm">Hình ảnh Cận lâm sàng</h4>
-        <button type="button" onclick="closeLightbox()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg transition-all">
-            <i class="fa-solid fa-xmark"></i>
-        </button>
+        <div class="flex items-center gap-3">
+            <h4 id="lightbox-title" class="font-bold text-sm">Hình ảnh Cận lâm sàng</h4>
+            <span id="lightbox-counter" class="text-xs px-2 py-0.5 rounded-full bg-white/15 font-mono">1 / 1</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <div id="lightbox-nav" class="hidden flex items-center gap-1.5 mr-2">
+                <button type="button" onclick="stepLabLightbox(-1)" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold">
+                    <i class="fa-solid fa-chevron-left mr-1"></i> Trước
+                </button>
+                <button type="button" onclick="stepLabLightbox(1)" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold">
+                    Sau <i class="fa-solid fa-chevron-right ml-1"></i>
+                </button>
+            </div>
+            <button type="button" onclick="closeLightbox()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg transition-all">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
     </div>
     <div class="max-w-4xl max-h-[80vh] w-full bg-black/50 rounded-2xl overflow-hidden flex items-center justify-center border border-white/10">
         <img loading="lazy" decoding="async" id="lightbox-img" src="" alt="Ảnh Cận lâm sàng phóng to" class="max-h-[80vh] max-w-full object-contain">

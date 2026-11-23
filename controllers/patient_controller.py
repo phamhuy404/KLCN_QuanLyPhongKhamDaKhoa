@@ -144,29 +144,13 @@ def complete_profile():
 
 def dashboard():
 
-    """Bảng điều khiển tổng quan cổng bệnh nhân kèm quét nhắc lịch khám tự động."""
+    """Bảng điều khiển tổng quan cổng bệnh nhân."""
 
     patient_id = _get_current_patient_id()
 
     patient = PatientModel.get_by_id(patient_id)
 
     appointments = AppointmentModel.get_by_patient(patient_id)
-
-
-
-    # Tự động quét và nhắc nhở lịch khám trong 24h - 48h tới
-
-    try:
-
-        from core.notification_service import NotificationService
-
-        NotificationService.run_all_reminders()
-
-    except Exception as e:
-
-        pass
-
-
 
     user = session.get('user', {})
 
@@ -248,12 +232,21 @@ def booking():
     doctors = UserModel.get_all_doctors()
     exam_services = ClinicModel.get_exam_services(active_only=True)
     dept_bhyt_map = {}
+    dept_fee_map = {}
     for srv in exam_services:
         ck_id = srv.get('chuyen_khoa_id')
-        if ck_id and srv.get('loai_dich_vu') == 'Khám bệnh' and ck_id not in dept_bhyt_map:
-            dept_bhyt_map[ck_id] = int(srv.get('bhyt_chi_tra_pt') if srv.get('bhyt_chi_tra_pt') is not None else 80)
+        if ck_id and srv.get('loai_dich_vu') == 'Khám bệnh':
+            if ck_id not in dept_bhyt_map:
+                dept_bhyt_map[ck_id] = int(srv.get('bhyt_chi_tra_pt') if srv.get('bhyt_chi_tra_pt') is not None else 80)
+            if ck_id not in dept_fee_map and srv.get('don_gia') is not None:
+                dept_fee_map[ck_id] = float(srv.get('don_gia'))
     for dep in departments:
         dep['bhyt_pt'] = dept_bhyt_map.get(dep.get('id'), 80)
+        if dep.get('id') in dept_fee_map:
+            dep['gia_kham_mac_dinh'] = dept_fee_map[dep['id']]
+            dep['default_exam_fee'] = dept_fee_map[dep['id']]
+        else:
+            dep['default_exam_fee'] = dep.get('gia_kham_mac_dinh') or 150000
 
     preselected_dept_id = request.args.get('chuyen_khoa_id', type=int) or request.args.get('department_id', type=int) or request.args.get('dept_id', type=int) or request.args.get('khoa_id', type=int)
     preselected_service_id = request.args.get('service_id', type=int) or request.args.get('dich_vu_id', type=int) or request.args.get('exam_service_id', type=int)
@@ -617,11 +610,11 @@ def prescription_pdf(prescription_id):
     dt = PharmacyModel.get_prescription_detail(prescription_id)
     if not dt or (user.get('vai_tro') == 'BENHNHAN' and dt.get('benh_nhan_id') != pid):
         flash("Bạn không có quyền truy cập đơn thuốc này!", "error")
-        return redirect(url_for('patient.prescriptions'))
+        return redirect(url_for('patient.records'))
     pdf_bytes = generate_prescription_pdf(prescription_id)
     if not pdf_bytes:
         flash("Không tìm thấy dữ liệu đơn thuốc!", "error")
-        return redirect(url_for('patient.prescriptions'))
+        return redirect(url_for('patient.records'))
     return Response(
         pdf_bytes,
         mimetype='application/pdf',

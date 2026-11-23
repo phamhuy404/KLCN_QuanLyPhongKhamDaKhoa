@@ -43,7 +43,7 @@
             <a href="{{ url_for('admin_staff') }}" 
                class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all flex items-center gap-2">
                 <i class="fa-solid fa-calendar-days text-teal-600"></i>
-                <span>Phân Ca & Lịch Trực</span>
+                <span>Phân Ca và Lịch Trực</span>
             </a>
         </div>
     </div>
@@ -404,7 +404,7 @@
 
                             <div class="flex items-center justify-center gap-1.5">
 
-                                {% if is_doc and st.bac_si_id %}
+                                {% if is_doc and st.bac_si_id and (curr_user.get('vai_tro') in ['ADMIN', 'LETAN'] or curr_user.get('bac_si_id') == st.bac_si_id) %}
 
                                 <a href="{{ url_for('admin.doctor_detail', doctor_id=st.bac_si_id) }}" 
 
@@ -414,7 +414,15 @@
 
                                 </a>
 
-                                {% else %}
+                                {% elif is_doc and st.bac_si_id %}
+
+                                <span class="px-2.5 py-1.5 rounded-lg bg-slate-50 text-slate-400 font-medium text-[11px] inline-flex items-center gap-1">
+
+                                    <i class="fa-solid fa-user-doctor"></i> Đồng nghiệp
+
+                                </span>
+
+                                {% elif curr_user.get('vai_tro') in ['ADMIN', 'LETAN'] %}
 
             <a href="{{ url_for('admin_staff') }}" 
 

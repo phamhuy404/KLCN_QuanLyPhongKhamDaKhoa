@@ -4,7 +4,9 @@ from flask import Blueprint, render_template, request, abort, jsonify, redirect,
 
 from core.security import (login_required, roles_required, require_patient_access, visible_patients,
 
-                           filter_patient_records, filter_department_records, filter_lab_orders_for_user)
+                           filter_patient_records, filter_department_records, filter_lab_orders_for_user,
+
+                           positive_id)
 
 from models.patient_model import PatientModel
 
@@ -80,19 +82,57 @@ def admin_access_guard():
 
 def dashboard():
 
-    """Bảng điều khiển quản trị tổng quan toàn hệ thống."""
+    """Bảng điều khiển quản trị tổng quan theo phạm vi vai trò."""
 
     from models.schedule_model import ScheduleModel
 
     curr_user = session.get('user', {})
 
-    stats = ClinicModel.get_dashboard_stats()
+    role = curr_user.get('vai_tro')
 
-    patients = visible_patients()
+    dept_id = positive_id(curr_user.get('chuyen_khoa_id'))
 
-    appointments = filter_patient_records(AppointmentModel.get_all())
+    if role == 'BACSI':
 
-    rooms = ClinicModel.get_all_rooms(active_only=True)
+        stats = ClinicModel.get_dashboard_stats(dept_id=dept_id) if dept_id else {
+
+            'total_patients': 0, 'today_receptions': 0, 'waiting_appointments': 0,
+
+            'completed_today': 0, 'total_revenue': 0, 'today_revenue': 0
+
+        }
+
+        patients = visible_patients()
+
+        appointments = AppointmentModel.get_all(chuyen_khoa_id=dept_id) if dept_id else []
+
+        rooms = [r for r in ClinicModel.get_all_rooms(active_only=True) if positive_id(r.get('chuyen_khoa_id')) == dept_id] if dept_id else []
+
+    elif role in ('KTV', 'DUOCSI'):
+
+        stats = ClinicModel.get_dashboard_stats()
+
+        stats['total_revenue'] = 0
+
+        stats['today_revenue'] = 0
+
+        patients = visible_patients()
+
+        appointments = []
+
+        user_room_id = positive_id(curr_user.get('phong_kham_id'))
+
+        rooms = [r for r in ClinicModel.get_all_rooms(active_only=True) if user_room_id and positive_id(r.get('id')) == user_room_id]
+
+    else:
+
+        stats = ClinicModel.get_dashboard_stats()
+
+        patients = visible_patients()
+
+        appointments = filter_patient_records(AppointmentModel.get_all())
+
+        rooms = ClinicModel.get_all_rooms(active_only=True)
 
     week_bounds = ScheduleModel.get_week_bounds()
 
@@ -100,11 +140,9 @@ def dashboard():
 
     next_week_label = f"{w1_start.strftime('%d/%m/%Y')} - {w1_end.strftime('%d/%m/%Y')}"
 
-    my_schedules = ScheduleModel.get_all(current_user=curr_user, from_date=str(w1_start), to_date=str(w1_end))
+    has_next_week_shift = ScheduleModel.has_user_shift_in_range(curr_user, str(w1_start), str(w1_end))
 
-    has_next_week_shift = any(s.get('is_my_shift') for s in my_schedules)
-
-    no_next_week_schedule = (not has_next_week_shift) if curr_user.get('vai_tro') != 'BENHNHAN' else False
+    no_next_week_schedule = (not has_next_week_shift) if role != 'BENHNHAN' else False
 
     return render_template(
 
@@ -142,19 +180,13 @@ def patients():
 
 @admin_bp.route('/patients/<int:patient_id>')
 
-
-
 @admin_bp.route('/patient_details/<int:patient_id>')
-
-
 
 @admin_bp.route('/patient-details/<int:patient_id>')
 
-
-
 @admin_bp.route('/patient_detail/<int:patient_id>')
 
-
+@roles_required('ADMIN', 'BACSI', 'LETAN')
 
 def patient_detail(patient_id):
 
@@ -174,11 +206,9 @@ def patient_detail(patient_id):
 
 @admin_bp.route('/patient_details')
 
-
-
 @admin_bp.route('/patient-details')
 
-
+@roles_required('ADMIN', 'BACSI', 'LETAN')
 
 def patient_details_default():
 
@@ -256,15 +286,21 @@ def reception():
 
     departments = ClinicModel.get_all_departments()
 
+    today_str = date.today().isoformat()
+
+    today_appointments = [a for a in appointments_list if str(a.get('ngay_hen') or '')[:10] == today_str]
+
     stats = {
 
         'tong_benh_nhan': len(patients_list),
 
-        'dang_cho': len([a for a in appointments_list if a.get('trang_thai') in ['Chờ tiếp nhận', 'Đã tiếp nhận', 'Chờ xác nhận', 'Chờ xét duyệt', 'Chờ duyệt', 'Đã duyệt', 'Đã xác nhận']]),
+        'tong_hom_nay': len(today_appointments),
 
-        'dang_kham': len([a for a in appointments_list if a.get('trang_thai') == 'Đang khám']),
+        'dang_cho': len([a for a in today_appointments if a.get('trang_thai') in ['Chờ tiếp nhận', 'Đã tiếp nhận', 'Chờ xác nhận', 'Chờ xét duyệt', 'Chờ duyệt', 'Đã duyệt', 'Đã xác nhận']]),
 
-        'da_kham': len([a for a in appointments_list if a.get('trang_thai') == 'Đã khám'])
+        'dang_kham': len([a for a in today_appointments if a.get('trang_thai') == 'Đang khám']),
+
+        'da_kham': len([a for a in today_appointments if a.get('trang_thai') in ['Đã khám', 'Hoàn thành', 'Đã hoàn thành']])
 
     }
 
@@ -425,6 +461,11 @@ def emr():
     cur_ktv.execute(ktv_sql, ktv_params)
     ktv_list = [dict(r) for r in cur_ktv.fetchall()]
     conn_ktv.close()
+    all_emr_rooms = ClinicModel.get_all_rooms(active_only=True)
+    emr_rooms = [
+        r for r in all_emr_rooms
+        if positive_id(r.get('chuyen_khoa_id')) == positive_id(current_doctor_dept_id)
+    ] if (user_role == 'BACSI' and current_doctor_dept_id) else all_emr_rooms
     return render_template(
         'admin/emr.html',
         active_page='admin_emr',
@@ -438,7 +479,7 @@ def emr():
         catalogs=catalogs,
         ktv_list=ktv_list,
         emr_appointments=all_appts,
-        emr_rooms=ClinicModel.get_all_rooms(active_only=True),
+        emr_rooms=emr_rooms,
         current_doctor_dept_id=current_doctor_dept_id
     )
 
@@ -512,15 +553,24 @@ def pharmacy():
 
     prescriptions = filter_patient_records(MedicalRecordModel.get_all_prescriptions(), key='patient_id')
 
+    pending_dispense_statuses = {
+        'Chờ duyệt',
+        'Đã duyệt đơn thuốc, vui lòng thanh toán hóa đơn và nhận thuốc tại quầy',
+        'Đã duyệt thành công, xuống chỗ bán thuốc để lấy',
+        'Chờ nhận thuốc',
+        'Chưa nhận thuốc',
+        'Chờ phát'
+    }
+
     stats = {
 
         'tong_thuoc': len(medicines),
 
-        'sap_het_hang': len([m for m in medicines if (m.get('so_luong_ton') or 0) <= 50]),
+        'sap_het_hang': len([m for m in medicines if (m.get('so_luong_ton') or 0) < 25]),
 
         'can_han_dung': 0,
 
-        'cho_phat': len([p for p in prescriptions if p.get('trang_thai') != 'Đã phát'])
+        'cho_phat': len([p for p in prescriptions if p.get('trang_thai') in pending_dispense_statuses])
 
     }
 
@@ -616,9 +666,19 @@ def staff():
 
         if profile:
 
-            curr_user.update(profile)
+            for k, v in profile.items():
 
-            curr_user['phong_kham_chinh_id'] = profile.get('phong_kham_id')
+                if v is not None:
+
+                    curr_user[k] = v
+
+            if profile.get('phong_kham_id') is not None:
+
+                curr_user['phong_kham_chinh_id'] = profile.get('phong_kham_id')
+
+            elif curr_user.get('phong_kham_id') is not None and not curr_user.get('phong_kham_chinh_id'):
+
+                curr_user['phong_kham_chinh_id'] = curr_user.get('phong_kham_id')
 
             session['user'] = curr_user
 
@@ -702,15 +762,7 @@ def staff():
 
     next_week_label = f"{w1_start.strftime('%d/%m/%Y')} - {w1_end.strftime('%d/%m/%Y')}"
 
-    has_next_week_shift = any(
-
-        s.get('is_my_shift') and (
-
-            str(w1_start) <= str(s.get('ngay_lam', ''))[:10] <= str(w1_end)
-
-        ) for s in schedules
-
-    )
+    has_next_week_shift = ScheduleModel.has_user_shift_in_range(curr_user, str(w1_start), str(w1_end))
 
     no_next_week_schedule = (not has_next_week_shift) if user_role != 'BENHNHAN' else False
 
@@ -1082,15 +1134,27 @@ def toggle_account_status(account_id=None):
 
 @roles_required('ADMIN', 'LETAN')
 
-
-
 def create_staff_account():
 
-    """Tạo mới tài khoản nhân viên / tiếp tân / bác sĩ."""
+    """Tạo mới tài khoản nhân viên, tiếp tân hoặc bác sĩ (chặn Tiếp tân tạo ADMIN)."""
 
     data = request.form.to_dict()
 
-    curr_user = session.get('user')
+    curr_user = session.get('user') or {}
+
+    try:
+
+        target_role_id = int(data.get('vai_tro_id') or 2)
+
+    except (TypeError, ValueError):
+
+        flash('Vai trò tài khoản không hợp lệ!', 'error')
+
+        return redirect(request.referrer or url_for('admin.staff'))
+
+    if curr_user.get('vai_tro') != 'ADMIN' and target_role_id == 1:
+
+        abort(403)
 
     success, res = UserModel.create_staff(data, audit_user=curr_user)
 
@@ -1106,19 +1170,34 @@ def create_staff_account():
 
 
 
+CSV_ALLOWED_MODULES = {
+    'ADMIN': frozenset({'accounts', 'patients', 'appointments', 'doctors', 'services', 'rooms', 'medicines', 'articles'}),
+    'LETAN': frozenset({'patients', 'appointments'}),
+    'DUOCSI': frozenset({'medicines'}),
+}
+
+
+def _require_csv_module_permission(module):
+    """Kiểm tra quyền thao tác CSV theo đúng vai trò và phân hệ."""
+    curr_user = session.get('user') or {}
+    role = curr_user.get('vai_tro')
+    allowed = CSV_ALLOWED_MODULES.get(role, frozenset())
+    if module not in allowed:
+        abort(403)
+    return curr_user
+
+
 @admin_bp.route('/sample-csv/<string:module>')
-
-
 
 @admin_bp.route('/download-sample-csv/<string:module>')
 
 @roles_required('ADMIN', 'LETAN', 'DUOCSI')
 
-
-
 def download_sample_csv(module):
 
     """Tải tệp CSV mẫu chuẩn UTF-8-SIG."""
+
+    _require_csv_module_permission(module)
 
     from core.csv_service import CSVService
 
@@ -1148,11 +1227,11 @@ def download_sample_csv(module):
 
 @roles_required('ADMIN', 'LETAN', 'DUOCSI')
 
-
-
 def export_csv(module):
 
-    """Xuất toàn bộ dữ liệu thực tế ra tệp CSV có BOM tiếng Việt."""
+    """Xuất dữ liệu ra tệp CSV có BOM tiếng Việt theo đúng phân quyền."""
+
+    _require_csv_module_permission(module)
 
     from core.csv_service import CSVService
 
@@ -1182,11 +1261,11 @@ def export_csv(module):
 
 @roles_required('ADMIN', 'LETAN', 'DUOCSI')
 
-
-
 def import_csv(module):
 
-    """Nhập dữ liệu hàng loạt từ tệp CSV kèm kiểm tra thông minh chống trùng lặp."""
+    """Nhập dữ liệu hàng loạt từ tệp CSV theo đúng phân quyền vai trò."""
+
+    curr_user = _require_csv_module_permission(module)
 
     from core.csv_service import CSVService
 
@@ -1198,13 +1277,15 @@ def import_csv(module):
 
         return redirect(request.referrer or url_for('admin.dashboard'))
 
-    curr_user = session.get('user', {})
+    if not file.filename.lower().endswith('.csv'):
 
-    if module == 'articles' and curr_user.get('vai_tro') not in ['ADMIN', 'LETAN']:
+        flash('Chỉ chấp nhận tệp định dạng .csv!', 'error')
 
-        flash('Chỉ Lễ tân và Quản trị viên mới có quyền nhập dữ liệu bài viết từ CSV!', 'error')
+        return redirect(request.referrer or url_for('admin.dashboard'))
 
-        return redirect(request.referrer or url_for('admin.articles'))
+    if module == 'accounts' and curr_user.get('vai_tro') != 'ADMIN':
+
+        abort(403)
 
     success, msg, inserted, updated = CSVService.import_csv(module, file.stream, current_user=curr_user)
 
@@ -1338,7 +1419,15 @@ def doctors():
 
     staff_list = UserModel.get_all_staff(user_info=curr_user)
 
-    doctors_list = UserModel.get_all_doctors()
+    if curr_user.get('vai_tro') == 'BACSI':
+
+        doc_dept_id = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        doctors_list = UserModel.get_all_doctors(chuyen_khoa_id=doc_dept_id) if doc_dept_id else []
+
+    else:
+
+        doctors_list = UserModel.get_all_doctors()
 
     if curr_user.get('vai_tro') not in ['ADMIN', 'LETAN']:
 
@@ -1380,7 +1469,7 @@ def doctors():
 
 @admin_bp.route('/doctors/<int:doctor_id>')
 
-
+@roles_required('ADMIN', 'BACSI', 'LETAN')
 
 def doctor_detail(doctor_id):
 
@@ -2028,6 +2117,21 @@ def notifications():
 
 
 
+def _doctor_department_id(bac_si_id):
+    """Lấy chuyen_khoa_id của bác sĩ theo bac_si.id."""
+    doc_id = positive_id(bac_si_id)
+    if not doc_id:
+        return None
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute('SELECT chuyen_khoa_id FROM bac_si WHERE id = ?', (doc_id,))
+        row = cursor.fetchone()
+        return positive_id(row.get('chuyen_khoa_id')) if row else None
+    finally:
+        conn.close()
+
+
 @admin_bp.route('/prescription/<string:prescription_id>/pdf')
 
 @roles_required('ADMIN', 'BACSI', 'DUOCSI', 'LETAN')
@@ -2039,6 +2143,28 @@ def export_prescription_pdf(prescription_id):
     from core.pdf_service import generate_prescription_pdf
 
     from flask import Response
+
+    curr_user = session.get('user') or {}
+
+    dt = PharmacyModel.get_prescription_detail(prescription_id)
+
+    if not dt:
+
+        flash("Không tìm thấy dữ liệu đơn thuốc để xuất PDF!", "error")
+
+        return redirect(request.referrer or url_for('admin_pharmacy'))
+
+    require_patient_access(dt.get('benh_nhan_id'))
+
+    if curr_user.get('vai_tro') == 'BACSI':
+
+        user_dept = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        doc_dept = _doctor_department_id(dt.get('bac_si_id'))
+
+        if not user_dept or doc_dept != user_dept:
+
+            abort(403)
 
     pdf_bytes = generate_prescription_pdf(prescription_id)
 
@@ -2071,6 +2197,39 @@ def export_lab_order_pdf(order_id):
     from core.pdf_service import generate_lab_order_pdf
 
     from flask import Response
+
+    curr_user = session.get('user') or {}
+
+    order = MedicalRecordModel.get_lab_order_detail(order_id)
+
+    if not order:
+
+        flash("Không tìm thấy dữ liệu phiếu chỉ định để xuất PDF!", "error")
+
+        return redirect(request.referrer or url_for('admin_lab'))
+
+    require_patient_access(order.get('benh_nhan_id'))
+
+    if curr_user.get('vai_tro') == 'BACSI':
+
+        user_dept = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        doc_dept = _doctor_department_id(order.get('bac_si_id'))
+
+        if not user_dept or doc_dept != user_dept:
+
+            abort(403)
+
+    elif curr_user.get('vai_tro') == 'KTV':
+
+        order_items = [
+            o for o in MedicalRecordModel.get_all_lab_orders()
+            if positive_id(o.get('id')) == positive_id(order.get('id'))
+        ]
+
+        if not filter_lab_orders_for_user(order_items, curr_user):
+
+            abort(403)
 
     pdf_bytes = generate_lab_order_pdf(order_id)
 

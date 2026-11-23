@@ -83,8 +83,18 @@ def allergy_conflicts(cursor, patient_id, items):
             texts.append(str(row.get('ten_di_ung') or ''))
     except Exception:
         pass
-    allergy = ' '.join(texts).lower().strip()
-    if not allergy or any(w in allergy for w in ('không có', 'chưa có', 'chưa ghi nhận')):
+    no_allergy_phrases = ('không có', 'chưa có', 'chưa ghi nhận', 'không dị ứng', 'khong co')
+    cleaned_entries = []
+    for raw_text in texts:
+        for part in re.split(r'[,;\n]+', str(raw_text or '')):
+            entry = part.strip().lower()
+            if not entry or entry in ('không', 'none', 'null', '-', '--'):
+                continue
+            if any(phrase in entry for phrase in no_allergy_phrases):
+                continue
+            cleaned_entries.append(entry)
+    allergy = ' '.join(cleaned_entries).strip()
+    if not allergy:
         return []
     keywords = [k for k in re.split(r'[,;\s]+', allergy) if len(k) > 2]
     found = []

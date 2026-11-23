@@ -496,7 +496,7 @@
 
 
 
-        {% if role == 'ADMIN' %}
+        {% if role in ['ADMIN', 'LETAN', 'BACSI', 'KTV', 'DUOCSI'] %}
 
 
         <a href="{{ url_for('admin_staff') }}"
@@ -517,7 +517,7 @@
             </div>
 
 
-            <span class="sidebar-text-fade text-sm font-medium">Nhân sự và Lịch trực</span>
+            <span class="sidebar-text-fade text-sm font-medium">{% if role in ['ADMIN', 'LETAN'] %}Nhân sự và Lịch trực{% else %}Lịch trực của tôi{% endif %}</span>
 
 
         </a>
@@ -598,7 +598,7 @@
 
 
 
-        {% if role in ['ADMIN', 'LETAN', 'BACSI', 'DUOCSI', 'KTV'] %}
+        {% if role in ['ADMIN', 'LETAN', 'BACSI'] %}
 
 
         <a href="{{ url_for('admin_articles') }}"
@@ -736,6 +736,7 @@
         <div class="pt-2 mt-2 border-t border-slate-800 space-y-1 overflow-hidden">
 
 
+        {% if role == 'ADMIN' %}
             <a href="{{ url_for('patient_dashboard') }}"
 
 
@@ -758,6 +759,7 @@
 
 
             </a>
+        {% endif %}
 
 
 

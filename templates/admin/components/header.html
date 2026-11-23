@@ -20,6 +20,7 @@
 
         
 
+        {% if session.get('user', {}).get('vai_tro') in ['ADMIN', 'LETAN'] %}
         <!-- Nút tiếp nhận bệnh nhân -->
 
         <a href="{{ url_for('admin.reception') }}" 
@@ -33,6 +34,7 @@
             <span class="hidden sm:inline">Tiếp nhận mới</span>
 
         </a>
+        {% endif %}
 
         <!-- Nút xem trang chủ -->
 

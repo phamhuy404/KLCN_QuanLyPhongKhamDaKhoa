@@ -106,12 +106,21 @@ def medical_references(url):
     conn = get_db()
     try:
         cursor = conn.cursor()
-        cursor.execute('SELECT id, benh_nhan_id, hinh_anh_kham FROM phieu_kham WHERE hinh_anh_kham LIKE ?', ('%' + filename + '%',))
+        cursor.execute('''
+            SELECT pk.id, pk.benh_nhan_id, pk.hinh_anh_kham, bs.chuyen_khoa_id AS bac_si_chuyen_khoa_id
+            FROM phieu_kham pk
+            LEFT JOIN bac_si bs ON pk.bac_si_id = bs.id
+            WHERE pk.hinh_anh_kham LIKE ?
+        ''', ('%' + filename + '%',))
         references = []
         for row in cursor.fetchall():
             match = reference_match(row.get('hinh_anh_kham'), location)
             if match:
-                references.append({'patient_id': row['benh_nhan_id'], 'kind': 'clinical' if match == 'exact' else 'quarantine'})
+                references.append({
+                    'patient_id': row['benh_nhan_id'],
+                    'kind': 'clinical' if match == 'exact' else 'quarantine',
+                    'bac_si_chuyen_khoa_id': row.get('bac_si_chuyen_khoa_id'),
+                })
         cursor.execute('''
             SELECT ct.id, ct.file_ket_qua, ct.trang_thai, pk.benh_nhan_id
             FROM chi_tiet_chi_dinh ct
@@ -133,15 +142,29 @@ def can_use_reference(reference, expected_patient_id=None):
         return False
     if expected_patient_id is not None and positive_id(reference['patient_id']) != positive_id(expected_patient_id):
         return False
-    if refresh_session_user()['vai_tro'] == 'BENHNHAN' and reference['kind'] == 'lab' and not result_is_published(reference):
-        return False
     viewer = refresh_session_user()
-    if reference['kind'] == 'lab' and viewer['vai_tro'] in ('KTV', 'BACSI') and reference.get('chi_tiet_id'):
+    role = viewer.get('vai_tro')
+    if role == 'BENHNHAN' and reference['kind'] == 'lab' and not result_is_published(reference):
+        return False
+    if role == 'KTV':
+        if reference['kind'] != 'lab' or not reference.get('chi_tiet_id'):
+            return False
         from models.medical_record_model import MedicalRecordModel
         from core.security import filter_lab_orders_for_user
         item = MedicalRecordModel.get_lab_item_by_id(reference['chi_tiet_id'])
-        if not item or not filter_lab_orders_for_user([item], viewer):
+        return bool(item and filter_lab_orders_for_user([item], viewer))
+    if role == 'BACSI':
+        own_dept = positive_id(viewer.get('chuyen_khoa_id'))
+        if not own_dept:
             return False
+        if reference['kind'] == 'lab' and reference.get('chi_tiet_id'):
+            from models.medical_record_model import MedicalRecordModel
+            item = MedicalRecordModel.get_lab_item_by_id(reference['chi_tiet_id'])
+            if not item or positive_id(item.get('bac_si_chuyen_khoa_id')) != own_dept:
+                return False
+        elif reference['kind'] == 'clinical' and reference.get('bac_si_chuyen_khoa_id') is not None:
+            if positive_id(reference.get('bac_si_chuyen_khoa_id')) != own_dept:
+                return False
     try:
         require_patient_access(reference['patient_id'])
     except HTTPException as error:

@@ -85,18 +85,23 @@
         setInterval(updateDashboardClock, 1000);
     </script>
     <!-- STATS CARDS -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    {% set show_revenue_card = curr_user.get('vai_tro') in ['ADMIN', 'LETAN'] %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 {% if show_revenue_card %}lg:grid-cols-4{% else %}lg:grid-cols-3{% endif %} gap-5">
         <!-- Card 1 -->
         <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all">
             <div class="flex items-center justify-between">
                 <div class="w-12 h-12 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center text-xl font-bold">
                     <i class="fa-solid fa-users"></i>
                 </div>
-                <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">+12% so với hôm qua</span>
+                <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">{% if curr_user.get("vai_tro") == "LETAN" %}Hôm nay{% else %}Tích lũy{% endif %}</span>
             </div>
             <div class="mt-4">
-                <h3 class="text-slate-400 text-sm font-medium">{% if curr_user.get("vai_tro") == "LETAN" %}Tiếp đón trong ngày{% else %}Tổng tiếp nhận{% endif %}</h3>
-                <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.total_patients if stats else 10 }} <span class="text-xs font-normal text-slate-500">bệnh nhân</span></p>
+                <h3 class="text-slate-400 text-sm font-medium">{% if curr_user.get("vai_tro") == "LETAN" %}Tiếp đón trong ngày{% else %}Tổng hồ sơ bệnh nhân{% endif %}</h3>
+                {% if curr_user.get("vai_tro") == "LETAN" %}
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.today_receptions if (stats and stats.today_receptions is not none) else 0 }} <span class="text-xs font-normal text-slate-500">lượt hẹn</span></p>
+                {% else %}
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.total_patients if stats else 0 }} <span class="text-xs font-normal text-slate-500">bệnh nhân</span></p>
+                {% endif %}
             </div>
         </div>
         <!-- Card 2 -->
@@ -109,7 +114,7 @@
             </div>
             <div class="mt-4">
                 <h3 class="text-slate-400 text-sm font-medium">Chờ khám / Xét nghiệm</h3>
-                <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.waiting_appointments if stats else 2 }} <span class="text-xs font-normal text-slate-500">lượt hẹn</span></p>
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.waiting_appointments if stats else 0 }} <span class="text-xs font-normal text-slate-500">lượt hẹn</span></p>
             </div>
         </div>
         <!-- Card 3 -->
@@ -118,26 +123,32 @@
                 <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold">
                     <i class="fa-solid fa-bed-pulse"></i>
                 </div>
-                <span class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">Hoàn thành</span>
+                <span class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">Hôm nay</span>
             </div>
             <div class="mt-4">
-                <h3 class="text-slate-400 text-sm font-medium">Đã khám xong</h3>
-                <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.completed_today if stats else 5 }} <span class="text-xs font-normal text-slate-500">bệnh nhân</span></p>
+                <h3 class="text-slate-400 text-sm font-medium">Đã khám xong hôm nay</h3>
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.completed_today if stats else 0 }} <span class="text-xs font-normal text-slate-500">lượt khám</span></p>
             </div>
         </div>
+        {% if show_revenue_card %}
         <!-- Card 4 -->
         <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all">
             <div class="flex items-center justify-between">
                 <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl font-bold">
                     <i class="fa-solid fa-wallet"></i>
                 </div>
-                <span class="text-xs font-semibold text-purple-600 bg-purple-50 px-2.5 py-1 rounded-full">Doanh thu</span>
+                <span class="text-xs font-semibold text-purple-600 bg-purple-50 px-2.5 py-1 rounded-full">{% if curr_user.get("vai_tro") == "LETAN" %}Hôm nay{% else %}Tích lũy{% endif %}</span>
             </div>
             <div class="mt-4">
-                <h3 class="text-slate-400 text-sm font-medium">{% if curr_user.get("vai_tro") == "LETAN" %}Doanh thu thu ngân ca làm việc{% else %}Doanh thu thực thu{% endif %}</h3>
-                <p class="text-2xl font-bold text-slate-800 mt-1">{{ "{:,.0f}".format(stats.total_revenue) if stats else '2,157,000' }} <span class="text-xs font-normal text-slate-500">VNĐ</span></p>
+                <h3 class="text-slate-400 text-sm font-medium">{% if curr_user.get("vai_tro") == "LETAN" %}Doanh thu thu ngân hôm nay{% else %}Doanh thu thực thu (tích lũy){% endif %}</h3>
+                {% if curr_user.get("vai_tro") == "LETAN" %}
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ "{:,.0f}".format(stats.today_revenue or 0) if stats else '0' }} <span class="text-xs font-normal text-slate-500">VNĐ</span></p>
+                {% else %}
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ "{:,.0f}".format(stats.total_revenue or 0) if stats else '0' }} <span class="text-xs font-normal text-slate-500">VNĐ</span></p>
+                {% endif %}
             </div>
         </div>
+        {% endif %}
     </div>
     <!-- MAIN WORKSPACE: QUEUE VÀ APPOINTMENTS -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -195,10 +206,10 @@
                                 </td>
                                 <td class="py-3.5 px-4 text-right">
                                     {% if curr_user.get('vai_tro') in ['ADMIN', 'BACSI'] %}
-    <a href="{{ url_for('admin_emr') }}" class="bg-medical-50 hover:bg-medical-100 text-medical-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-all inline-block">Vào khám</a>
-    {% else %}
-    <a href="{{ url_for('admin_appointments') }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-all inline-block">Chi tiết</a>
-    {% endif %}
+                                    <a href="{{ url_for('admin_emr') }}" class="bg-medical-50 hover:bg-medical-100 text-medical-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-all inline-block">Vào khám</a>
+                                    {% elif curr_user.get('vai_tro') == 'LETAN' %}
+                                    <a href="{{ url_for('admin_appointments') }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-all inline-block">Chi tiết</a>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% endfor %}
@@ -219,7 +230,9 @@
             <div>
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="font-bold text-lg text-slate-800">Lịch hẹn sắp tới</h3>
+                    {% if curr_user.get('vai_tro') in ['ADMIN', 'LETAN', 'BACSI'] %}
                     <a href="{{ url_for('admin_appointments') }}" class="text-xs text-medical-600 font-semibold hover:underline">Xem tất cả</a>
+                    {% endif %}
                 </div>
                 <div class="space-y-4">
                     {% if appointments %}
@@ -242,9 +255,19 @@
                     {% endif %}
                 </div>
             </div>
+            {% if curr_user.get('vai_tro') in ['ADMIN', 'LETAN', 'BACSI'] %}
             <a href="{{ url_for('admin_appointments') }}" class="w-full mt-6 py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-medical-500 hover:text-medical-600 text-slate-500 text-sm font-medium transition-all flex items-center justify-center gap-2">
                 <i class="fa-solid fa-calendar-plus"></i> Xem toàn bộ lịch hẹn
             </a>
+            {% elif curr_user.get('vai_tro') == 'KTV' %}
+            <a href="{{ url_for('admin_lab') }}" class="w-full mt-6 py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-medical-500 hover:text-medical-600 text-slate-500 text-sm font-medium transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-flask-vial"></i> Mở danh sách Cận lâm sàng
+            </a>
+            {% elif curr_user.get('vai_tro') == 'DUOCSI' %}
+            <a href="{{ url_for('admin_pharmacy') }}" class="w-full mt-6 py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-medical-500 hover:text-medical-600 text-slate-500 text-sm font-medium transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-pills"></i> Mở quầy Dược và Kho thuốc
+            </a>
+            {% endif %}
         </div>
     </div>
 <script>

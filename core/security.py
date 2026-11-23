@@ -101,22 +101,41 @@ def require_own_patient(target=None):
 
 
 def patient_scope_ids():
-    """Shared list/detail policy; doctors follow the existing department list scope."""
+    """Phạm vi hồ sơ bệnh nhân theo vai trò; chỉ ADMIN và LETAN có phạm vi toàn viện."""
     user = refresh_session_user()
     if not user:
         deny(401)
-    if user['vai_tro'] == 'BENHNHAN':
+    role = user['vai_tro']
+    if role == 'BENHNHAN':
         return {current_patient_id()}
-    if user['vai_tro'] not in STAFF_ROLES:
+    if role not in STAFF_ROLES:
         deny()
-    if user['vai_tro'] != 'BACSI':
-        # Preserve existing staff read scope pending business clarification.
+    if role in ('ADMIN', 'LETAN'):
         return None
     if not hasattr(g, 'patient_scope_ids'):
-        from models.patient_model import PatientModel
-        department_id = positive_id(user.get('chuyen_khoa_id'))
-        rows = PatientModel.get_by_department(department_id) if department_id else []
-        g.patient_scope_ids = {positive_id(row.get('id')) for row in rows}
+        if role == 'BACSI':
+            from models.patient_model import PatientModel
+            department_id = positive_id(user.get('chuyen_khoa_id'))
+            rows = PatientModel.get_by_department(department_id) if department_id else []
+            g.patient_scope_ids = {positive_id(row.get('id')) for row in rows if positive_id(row.get('id'))}
+        elif role == 'KTV':
+            from models.medical_record_model import MedicalRecordModel
+            orders = filter_lab_orders_for_user(MedicalRecordModel.get_all_lab_orders(), user)
+            g.patient_scope_ids = {
+                pid for o in orders
+                for pid in (positive_id(o.get('patient_id') or o.get('benh_nhan_id')),)
+                if pid
+            }
+        elif role == 'DUOCSI':
+            from models.medical_record_model import MedicalRecordModel
+            prescriptions = MedicalRecordModel.get_all_prescriptions()
+            g.patient_scope_ids = {
+                pid for p in prescriptions
+                for pid in (positive_id(p.get('patient_id') or p.get('benh_nhan_id')),)
+                if pid
+            }
+        else:
+            g.patient_scope_ids = set()
     return g.patient_scope_ids
 
 
@@ -171,7 +190,6 @@ def filter_lab_orders_for_user(orders, user=None):
         return [
             o for o in orders
             if positive_id(o.get('bac_si_chuyen_khoa_id')) == dept_id
-            or positive_id(o.get('dich_vu_chuyen_khoa_id')) == dept_id
         ]
     if role == 'KTV':
         from core.clinical_data import infer_service_room_code
@@ -208,13 +226,21 @@ def visible_patients(include_history=False):
     if not user:
         deny(401)
     scope = patient_scope_ids()
-    if user['vai_tro'] == 'BACSI':
+    role = user['vai_tro']
+    if role == 'BACSI':
         department_id = positive_id(user.get('chuyen_khoa_id'))
         return PatientModel.get_by_department(department_id, include_history=include_history) if department_id else []
     if scope is None:
         return PatientModel.get_all(include_history=include_history)
-    patient = PatientModel.get_by_id(current_patient_id())
-    return [patient] if patient else []
+    if role == 'BENHNHAN':
+        patient = PatientModel.get_by_id(current_patient_id())
+        return [patient] if patient else []
+    if not scope:
+        return []
+    return [
+        p for p in PatientModel.get_all(include_history=include_history)
+        if positive_id(p.get('id')) in scope
+    ]
 
 
 def safe_next_url(value):

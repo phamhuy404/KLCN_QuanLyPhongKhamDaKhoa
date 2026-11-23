@@ -100,7 +100,7 @@
 
                         <label class="cursor-pointer specialty-item flex flex-col h-full">
 
-                            <input type="radio" name="specialty" value="{{ dep.id }}" data-name="{{ dep.ten_khoa }}" data-fee="{{ dep.gia_kham_mac_dinh or 150000 }}" data-bhyt-pt="{{ dep.bhyt_pt if dep.bhyt_pt is not none else 80 }}" {% if (preselected_dept_id and dep.id == preselected_dept_id) or (not preselected_dept_id and loop.first) %}checked{% endif %} class="peer sr-only" onchange="onSpecialtyChange(this)">
+                            <input type="radio" name="specialty" value="{{ dep.id }}" data-name="{{ dep.ten_khoa }}" data-fee="{{ dep.default_exam_fee if dep.default_exam_fee is not none else (dep.gia_kham_mac_dinh or 150000) }}" data-bhyt-pt="{{ dep.bhyt_pt if dep.bhyt_pt is not none else 80 }}" {% if (preselected_dept_id and dep.id == preselected_dept_id) or (not preselected_dept_id and loop.first) %}checked{% endif %} class="peer sr-only" onchange="onSpecialtyChange(this)">
 
                             <div class="w-full h-full min-h-[128px] p-3 rounded-xl border border-slate-200 peer-checked:border-medical-500 peer-checked:bg-medical-50/50 peer-checked:shadow-sm hover:border-medical-300 transition-all text-center flex flex-col items-center justify-center gap-2">
 

@@ -38,6 +38,43 @@ class ScheduleModel:
 
 
     @staticmethod
+    def has_user_shift_in_range(current_user, from_date, to_date):
+        """Kiểm tra trực tiếp trong CSDL xem nhân sự đã có ca trực hợp lệ trong khoảng ngày chưa."""
+        if not current_user or not from_date or not to_date:
+            return False
+        account_id = current_user.get('id')
+        staff_id = current_user.get('staff_id') or current_user.get('nhan_vien_id')
+        doctor_id = current_user.get('bac_si_id')
+        if not any([account_id, staff_id, doctor_id]):
+            return False
+        conn = get_db()
+        cursor = conn.cursor()
+        try:
+            conditions = []
+            params = [str(from_date)[:10], str(to_date)[:10]]
+            if staff_id:
+                conditions.append('llv.nhan_vien_id = ?')
+                params.append(int(staff_id))
+            if doctor_id:
+                conditions.append('llv.bac_si_id = ?')
+                params.append(int(doctor_id))
+            if account_id:
+                conditions.append('nv.tai_khoan_id = ?')
+                params.append(int(account_id))
+            where_owner = ' OR '.join(conditions)
+            cursor.execute(f'''
+                SELECT TOP 1 llv.id
+                FROM lich_lam_viec llv WITH (NOLOCK)
+                LEFT JOIN nhan_vien nv WITH (NOLOCK) ON llv.nhan_vien_id = nv.id
+                WHERE llv.ngay_lam >= ? AND llv.ngay_lam <= ?
+                  AND ({where_owner})
+                  AND (llv.trang_thai_duyet IS NULL OR llv.trang_thai_duyet NOT IN ('DA_HUY', 'TU_CHOI'))
+            ''', tuple(params))
+            return cursor.fetchone() is not None
+        finally:
+            conn.close()
+
+    @staticmethod
 
 
     def get_week_bounds(target_date=None):

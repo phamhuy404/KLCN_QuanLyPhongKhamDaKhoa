@@ -1893,13 +1893,9 @@
 
 
 
-                        <button type="button" onclick="switchEmrStep(4, true)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1.5 cursor-pointer">
-
-
+                        <button type="button" onclick="switchEmrStep(3, true)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1.5 cursor-pointer">
 
                             <span>Bỏ Qua CLS và Sang Kê Đơn</span> <i class="fa-solid fa-arrow-right"></i>
-
-
 
                         </button>
 
@@ -3034,7 +3030,7 @@
 
 
 
-                            <span class="text-[10px] text-slate-400 mt-1 block">Tối thiểu cách 2 ngày so với ngày hiện tại</span>
+                            <span class="text-[10px] text-slate-400 mt-1 block">Tối thiểu sau ngày khám hiện tại (từ ngày mai)</span>
 
 
 
@@ -3524,7 +3520,8 @@
 
 
 
-        data-doctor-id="{{ session.get('user', {}).get('bac_si_id') or '' }}">
+        data-doctor-id="{{ session.get('user', {}).get('bac_si_id') or '' }}"
+        data-room-id="{{ session.get('user', {}).get('phong_kham_chinh_id') or session.get('user', {}).get('phong_kham_id') or '' }}">
 
 
 
@@ -3573,6 +3570,44 @@
 
 
     const isReadOnlyViewer = (currentUserRole === 'ADMIN' || currentUserRole === 'LETAN');
+
+    function getLocalIsoDate(dateObj) {
+        const d = dateObj || new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function syncOpenEncounterState(patientId, recordId, maPhieu, status, doctorId, symptoms, clsItems) {
+        if (!recordId) return;
+        const p = rawPatients.find(x => String(x.id) === String(patientId));
+        if (p) {
+            if (!Array.isArray(p.lich_su_kham)) p.lich_su_kham = [];
+            let rec = p.lich_su_kham.find(r => String(r.id) === String(recordId));
+            if (!rec) {
+                rec = {
+                    id: recordId,
+                    ma_phieu: maPhieu || ('PK' + recordId),
+                    bac_si_id: doctorId || null,
+                    trieu_chung: symptoms || '',
+                    trang_thai: status || 'Đang khám',
+                    can_lam_sang: []
+                };
+                p.lich_su_kham.unshift(rec);
+            } else {
+                if (maPhieu) rec.ma_phieu = maPhieu;
+                if (status) rec.trang_thai = status;
+                if (symptoms) rec.trieu_chung = symptoms;
+            }
+            if (Array.isArray(clsItems) && clsItems.length > 0) {
+                rec.can_lam_sang = clsItems;
+            }
+        }
+        const finishBtn = document.getElementById('btn-finish-cls');
+        if (finishBtn) finishBtn.classList.remove('hidden');
+        const banner = document.getElementById('emr-pending-finish-banner');
+        if (banner) banner.classList.remove('hidden');
+        const codeEl = document.getElementById('pending-finish-code');
+        if (codeEl && maPhieu) codeEl.textContent = maPhieu;
+    }
 
 
 
@@ -3657,26 +3692,15 @@
 
 
         const actorDoctor = Number(document.getElementById('emr-patients-data').dataset.doctorId) || null;
-
-
+        const actorRoom = Number(document.getElementById('emr-patients-data').dataset.roomId) || null;
 
         const isAdminOrLetan = isReadOnlyViewer;
 
-
-
-
-
-
-
-        // Nạp lịch hẹn của bệnh nhân
-
-
-
-        const appts = emrAppointments.filter(a => a.benh_nhan_id === patient.id && (isAdminOrLetan || a.bac_si_id === actorDoctor)
-
-
-
-            && (isAdminOrLetan || ['Đã tiếp nhận','Đang khám','Chờ kết quả CLS','Chờ kết luận'].includes(a.trang_thai)));
+        // Nạp lịch hẹn của bệnh nhân đồng bộ OPEN_APPOINTMENTS
+        const openAppointmentStates = ['Đã tiếp nhận', 'Đã duyệt', 'Đã xác nhận', 'Đang khám', 'Chờ kết quả CLS', 'Chờ kết luận', 'Đang kê đơn'];
+        const appts = emrAppointments.filter(a => a.benh_nhan_id === patient.id
+            && (isAdminOrLetan || a.bac_si_id === actorDoctor || (!a.bac_si_id && actorRoom && a.phong_kham_id === actorRoom))
+            && (isAdminOrLetan || openAppointmentStates.includes(a.trang_thai)));
 
 
 
@@ -5434,7 +5458,11 @@
 
 
 
-                if (data.record_id) { currentActiveEncounterId = data.record_id; currentEmrContext.record_id = data.record_id; }
+                if (data.record_id) {
+                    currentActiveEncounterId = data.record_id;
+                    currentEmrContext.record_id = data.record_id;
+                    syncOpenEncounterState(context.patient_id, data.record_id, data.ma_phieu, 'Đang khám', context.doctor_id, payload.symptoms);
+                }
 
 
 
@@ -6261,94 +6289,30 @@ Bạn có chắc chắn muốn chuyển phiên?`
 
 
 
-- Bạn có thể chuyển thẳng sang Bước 4 (Kê đơn thuốc).
-
-
-
-
-
-
+- Bạn có thể chuyển thẳng sang Bước 3 (Kê đơn thuốc).
 
 Xác nhận lưu chỉ định?`;
 
-
-
-
-
-
-
         if (!confirm(confirmMsg)) {
-
-
-
             return;
-
-
-
         }
 
-
-
-
-
-
-
         const symptoms = document.getElementById('emr-symptoms')?.value || '';
-
-
-
         const diagnosis = document.getElementById('emr-icd')?.value || '';
-
-
-
-
-
-
+        const preliminaryDiagnosis = diagnosis.trim()
+            || (symptoms.trim() ? symptoms.trim().slice(0, 200) : (hasRealCls ? 'Chẩn đoán sơ bộ: chờ kết quả cận lâm sàng' : 'Chẩn đoán sơ bộ: thực hiện thủ thuật chuyên khoa'));
 
         const payload = {
-
-
-
             ...context,
-
-
-
             patient_id: currentSelectedPatientId,
-
-
-
             doctor_id: context.doctor_id,
-
-
-
-            reason: hasRealCls ? 'Chỉ định cận lâm sàng' : 'Khám chuyên khoa / Thủ thuật tại phòng khám',
-
-
-
+            reason: hasRealCls ? 'Chỉ định cận lâm sàng' : 'Khám chuyên khoa và Thủ thuật tại phòng khám',
             symptoms: symptoms,
-
-
-
-            diagnosis: diagnosis,
-
-
-
+            diagnosis: preliminaryDiagnosis,
             icd: diagnosis,
-
-
-
-            treatment: hasRealCls ? 'Thực hiện cận lâm sàng chuyên khoa' : 'Đã thực hiện khám chuyên khoa / thủ thuật',
-
-
-
+            treatment: hasRealCls ? 'Thực hiện cận lâm sàng chuyên khoa' : 'Đã thực hiện khám chuyên khoa và thủ thuật',
             advice: hasRealCls ? 'Chờ kết quả cận lâm sàng' : 'Điều trị theo đơn',
-
-
-
             lab_services: checkedCls,
-
-
-
             ktv_id: document.getElementById('emr-select-ktv')?.value || null,
 
 
@@ -6365,9 +6329,8 @@ Xác nhận lưu chỉ định?`;
 
 
 
-            images: emrSelectedImages
-
-
+            images: emrSelectedImages,
+            confirm_allergy_override: prescriptionItems.some(x => Boolean(x.has_allergy_risk))
 
         };
 
@@ -6413,70 +6376,70 @@ Xác nhận lưu chỉ định?`;
 
 
 
-                if (data.record_id) { currentActiveEncounterId = data.record_id; currentEmrContext.record_id = data.record_id; }
-
-
+                if (data.record_id) {
+                    currentActiveEncounterId = data.record_id;
+                    currentEmrContext.record_id = data.record_id;
+                    const checkedServiceNodes = Array.from(document.querySelectorAll('.cls-checkbox:checked'));
+                    const initialClsItems = checkedServiceNodes.map(cb => ({
+                        ten: cb.getAttribute('data-name') || 'Chỉ định CLS',
+                        loai: cb.getAttribute('data-type') || 'Cận lâm sàng',
+                        trang_thai: hasRealCls ? 'Chờ thực hiện' : 'Đã duyệt',
+                        ket_qua: '',
+                        file_ket_qua: ''
+                    }));
+                    syncOpenEncounterState(
+                        context.patient_id,
+                        data.record_id,
+                        data.ma_phieu,
+                        data.trang_thai || (hasRealCls ? 'Chờ kết quả CLS' : 'Hoàn thành'),
+                        context.doctor_id,
+                        symptoms,
+                        initialClsItems
+                    );
+                }
 
                 if (hasRealCls) {
-
-
-
                     alert(`✅ ĐÃ CHUYỂN PHIÊN CLS THÀNH CÔNG!
-
-
-
 - Mã phiếu: ${data.ma_phieu}
-
-
-
 - Chỉ định đã chuyển sang Kỹ thuật viên tiếp nhận.
-
-
-
 - Dữ liệu khám lâm sàng đã khóa cứng an toàn.`);
 
-
-
                     lockEmrClinicalStep();
-
-
-
-                    switchEmrStep(3, true);
-
-
+                    switchEmrStep(2, true);
 
                     const p = rawPatients.find(x => x.id === currentSelectedPatientId);
-
-
-
                     if (p) renderPatientClsResults(p);
-
-
-
+                    fetch('/api/lab/orders')
+                        .then(r => r.json())
+                        .then(labData => {
+                            if (!labData || !labData.success || !Array.isArray(labData.orders) || !p) return;
+                            const patOrders = labData.orders.filter(o => String(o.patient_id) === String(p.id));
+                            const rec = (p.lich_su_kham || []).find(r => String(r.id) === String(data.record_id));
+                            if (rec && patOrders.length) {
+                                rec.can_lam_sang = patOrders.slice(0, checkedCls.length).map(o => ({
+                                    chi_tiet_id: o.chi_tiet_id || o.id,
+                                    ten: o.dich_vu,
+                                    loai: o.loai,
+                                    trang_thai: o.trang_thai,
+                                    ket_qua: o.ket_qua,
+                                    file_ket_qua: o.file_ket_qua,
+                                    don_vi_do: o.don_vi_do,
+                                    chi_so_binh_thuong: o.chi_so_binh_thuong,
+                                    is_panic: o.is_panic,
+                                    bac_si_thuc_hien: o.ktv_thuc_hien || o.ten_ktv_duoc_chon || ''
+                                }));
+                                renderPatientClsResults(p);
+                            }
+                        })
+                        .catch(() => {});
+                    document.getElementById('tab-view-cls')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 } else {
-
-
-
-                    alert(`✅ ĐÃ GHI NHẬN DỊCH VỤ KHÁM CHUYÊN KHOA & THỦ THUẬT!
-
-
-
+                    alert(`✅ ĐÃ GHI NHẬN DỊCH VỤ KHÁM CHUYÊN KHOA VÀ THỦ THUẬT!
 - Mã phiếu: ${data.ma_phieu}
-
-
-
 - Dịch vụ đã tính vào viện phí và hoàn tất tại chỗ.
+- Hệ thống tự động chuyển bạn sang Bước 3 để kê đơn thuốc.`);
 
-
-
-- Hệ thống tự động chuyển bạn sang Bước 4 để kê đơn thuốc.`);
-
-
-
-                    switchEmrStep(4, true);
-
-
-
+                    switchEmrStep(3, true);
                 }
 
 
@@ -6702,30 +6665,25 @@ Xác nhận lưu chỉ định?`;
         const userRoleEmr = "{{ session.get('user', {}).get('vai_tro', '') }}";
         const escHtml = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-        allCls.forEach(c => {
+        window._emrClsGalleries = [];
+        allCls.forEach((c, clsIdx) => {
 
             const images = parseImageFiles(c.file_ket_qua);
 
             let imgBtnHtml = '<span class="text-slate-400 text-[11px]">Không có ảnh</span>';
 
             if (images.length > 0) {
-
+                const gIdx = window._emrClsGalleries.push({ images: images, title: c.ten || 'Ảnh chụp Cận lâm sàng', desc: c.ket_qua || '' }) - 1;
                 imgBtnHtml = `
-
-                    <button type="button" onclick="openEmrImageModal('${escHtml(images[0])}', '${escHtml(c.ten)}', '${escHtml(c.ket_qua || '')}')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all shadow-sm cursor-pointer">
-
+                    <button type="button" onclick="openEmrImageGallery(${gIdx})" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all shadow-sm cursor-pointer">
                         <i class="fa-solid fa-images"></i>
-
                         <span>${images.length > 1 ? images.length + ' ảnh' : 'Xem ảnh'}</span>
-
                     </button>
-
                 `;
-
             }
 
-            const isApprovedCls = ['Đã duyệt', 'DA_DUYET', 'Đã hoàn thành'].includes(c.trang_thai);
-            const hasResultText = !!(c.ket_qua && String(c.ket_qua).trim());
+            const isApprovedCls = ['Đã duyệt', 'DA_DUYET', 'Đã hoàn thành', 'Hoàn thành'].includes(c.trang_thai);
+            const hasResultText = !!(c.ket_qua && String(c.ket_qua).trim()) || images.length > 0;
             const canDoctorEdit = ['ADMIN', 'BACSI'].includes(userRoleEmr) && !isApprovedCls && c.chi_tiet_id;
             const refHtml = c.chi_so_binh_thuong ? `<div class="text-[10px] text-slate-400 mt-0.5">Tham chiếu: ${escHtml(c.chi_so_binh_thuong)}</div>` : '';
             const panicBadge = c.is_panic ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold">NGUY KỊCH</span>' : '';
@@ -6805,50 +6763,51 @@ Xác nhận lưu chỉ định?`;
 
 
 
-    function openEmrImageModal(imageUrl, title, desc) {
+    let emrGalleryImages = [];
+    let emrGalleryIndex = 0;
 
-
-
-        const modal = document.getElementById('emr-image-modal');
-
-
-
+    function renderEmrImageSlide() {
+        if (!emrGalleryImages.length) return;
         const img = document.getElementById('emr-image-modal-img');
+        const counter = document.getElementById('emr-image-modal-counter');
+        const nav = document.getElementById('emr-image-modal-nav');
+        if (img) img.src = emrGalleryImages[emrGalleryIndex];
+        if (counter) counter.textContent = `${emrGalleryIndex + 1} / ${emrGalleryImages.length}`;
+        if (nav) nav.classList.toggle('hidden', emrGalleryImages.length <= 1);
+    }
 
+    function stepEmrImageModal(delta) {
+        if (emrGalleryImages.length <= 1) return;
+        emrGalleryIndex = (emrGalleryIndex + delta + emrGalleryImages.length) % emrGalleryImages.length;
+        renderEmrImageSlide();
+    }
 
+    function openEmrImageGallery(galleryIndex) {
+        const entry = (window._emrClsGalleries || [])[galleryIndex];
+        if (!entry || !entry.images || !entry.images.length) return;
+        openEmrImageModal(entry.images, entry.title, entry.desc);
+    }
 
+    function openEmrImageModal(imageUrl, title, desc) {
+        const modal = document.getElementById('emr-image-modal');
+        const img = document.getElementById('emr-image-modal-img');
         const titleEl = document.getElementById('emr-image-modal-title');
-
-
-
         const descEl = document.getElementById('emr-image-modal-desc');
-
-
-
         if (!modal || !img) return;
 
+        emrGalleryImages = Array.isArray(imageUrl) ? imageUrl : (imageUrl ? [imageUrl] : []);
+        emrGalleryIndex = 0;
+        renderEmrImageSlide();
 
-
-
-
-
-
-        img.src = imageUrl;
-
-
-
-        if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-image text-medical-600"></i> ${title || 'Ảnh chụp Cận lâm sàng'}`;
-
-
-
+        if (titleEl) {
+            titleEl.replaceChildren();
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-image text-medical-600';
+            titleEl.appendChild(icon);
+            titleEl.appendChild(document.createTextNode(' ' + (title || 'Ảnh chụp Cận lâm sàng')));
+        }
         if (descEl) descEl.innerText = desc ? `Kết luận: ${desc}` : 'Hình ảnh chẩn đoán kỹ thuật số chuẩn HD';
-
-
-
         modal.classList.remove('hidden');
-
-
-
     }
 
 
@@ -7185,9 +7144,14 @@ Xác nhận lưu chỉ định?`;
         }
 
         const ktvSelect = document.getElementById('emr-select-ktv');
-        if (ktvSelect && checked.length > 0 && !ktvSelect.value) {
+        if (ktvSelect) {
             const firstLab = checked.find(cb => !['Khám bệnh', 'Khám chuyên khoa', 'Thủ thuật'].includes(cb.getAttribute('data-type') || ''));
-            if (firstLab) {
+            if (!firstLab) {
+                if (ktvSelect.dataset.userManual !== '1') {
+                    ktvSelect.value = '';
+                    onEmrKtvChanged(ktvSelect, true);
+                }
+            } else if (!ktvSelect.value || ktvSelect.dataset.userManual !== '1') {
                 const code = String(firstLab.getAttribute('data-code') || '').toUpperCase();
                 const type = firstLab.getAttribute('data-type') || '';
                 const deptId = firstLab.getAttribute('data-dept-id') || '';
@@ -7205,7 +7169,7 @@ Xác nhận lưu chỉ định?`;
                 });
                 if (matchedOpt) {
                     ktvSelect.value = matchedOpt.value;
-                    onEmrKtvChanged(ktvSelect);
+                    onEmrKtvChanged(ktvSelect, true);
                 }
             }
         }
@@ -7358,7 +7322,7 @@ Xác nhận lưu chỉ định?`;
 
 
 
-            alert(`Ngày hẹn tái khám phải cách ít nhất 2 ngày so với ngày hiện tại (Sớm nhất từ ngày ${minDisp})!`);
+            alert(`Ngày hẹn tái khám phải sau ngày hiện tại (Sớm nhất từ ngày ${minDisp})!`);
 
 
 
@@ -8582,9 +8546,8 @@ Xác nhận lưu chỉ định?`;
 
 
 
-            images: emrSelectedImages
-
-
+            images: emrSelectedImages,
+            confirm_allergy_override: prescriptionItems.some(x => Boolean(x.has_allergy_risk))
 
         };
 
@@ -8631,8 +8594,6 @@ Xác nhận lưu chỉ định?`;
 
 
                 if (data.record_id) { currentActiveEncounterId = data.record_id; currentEmrContext.record_id = data.record_id; }
-
-
 
                 alert(`Đã lưu phiếu khám: ${data.ma_phieu}\nTrạng thái: ${data.trang_thai || ''}`);
 
@@ -8810,9 +8771,8 @@ Xác nhận lưu chỉ định?`;
 
 
 
-            images: emrSelectedImages
-
-
+            images: emrSelectedImages,
+            confirm_allergy_override: prescriptionItems.some(x => Boolean(x.has_allergy_risk))
 
         };
 
@@ -8859,8 +8819,6 @@ Xác nhận lưu chỉ định?`;
 
 
                 if (data.record_id) { currentActiveEncounterId = data.record_id; currentEmrContext.record_id = data.record_id; }
-
-
 
                 alert(`✅ KẾT THÚC PHIÊN KHÁM THÀNH CÔNG!\n${data.message || 'Đã chốt kết luận và hoàn tất ca khám.'}`);
 
@@ -8996,8 +8954,6 @@ Xác nhận lưu chỉ định?`;
 
                 if (data.record_id) { currentActiveEncounterId = data.record_id; currentEmrContext.record_id = data.record_id; }
 
-
-
                 alert(`✅ KẾT THÚC PHIÊN KHÁM THÀNH CÔNG!\n- Đã lưu phiếu khám: ${data.ma_phieu}\n- Chẩn đoán: Khám sức khỏe bình thường\n- Hóa đơn viện phí tiền khám đã được xuất thành công.`);
 
 
@@ -9042,30 +8998,15 @@ Xác nhận lưu chỉ định?`;
 
 
 
-    function onEmrKtvChanged(sel) {
-
-
-
+    function onEmrKtvChanged(sel, isAuto = false) {
+        if (sel && !isAuto) {
+            sel.dataset.userManual = sel.value ? '1' : '0';
+        }
         const opt = sel.options[sel.selectedIndex];
-
-
-
         const roomId = opt ? opt.getAttribute('data-room-id') : '';
-
-
-
         const roomName = opt ? opt.getAttribute('data-room-name') : '';
-
-
-
         document.getElementById('emr-ktv-room-id').value = roomId || '';
-
-
-
         document.getElementById('emr-ktv-room-display').value = roomName ? `${roomName}` : '';
-
-
-
     }
 
 
@@ -9327,33 +9268,25 @@ Xác nhận lưu chỉ định?`;
 
 
         <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-
-
-
-            <h4 class="font-bold text-sm text-slate-800 flex items-center gap-2" id="emr-image-modal-title">
-
-
-
-                <i class="fa-solid fa-image text-medical-600"></i> Ảnh chụp Cận lâm sàng
-
-
-
-            </h4>
-
-
-
-            <button onclick="closeEmrImageModal()" class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
-
-
-
-                <i class="fa-solid fa-xmark"></i>
-
-
-
-            </button>
-
-
-
+            <div class="flex items-center gap-3">
+                <h4 class="font-bold text-sm text-slate-800 flex items-center gap-2" id="emr-image-modal-title">
+                    <i class="fa-solid fa-image text-medical-600"></i> Ảnh chụp Cận lâm sàng
+                </h4>
+                <span id="emr-image-modal-counter" class="text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-mono">1 / 1</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <div id="emr-image-modal-nav" class="hidden flex items-center gap-1.5">
+                    <button type="button" onclick="stepEmrImageModal(-1)" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">
+                        <i class="fa-solid fa-chevron-left mr-1"></i> Trước
+                    </button>
+                    <button type="button" onclick="stepEmrImageModal(1)" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">
+                        Sau <i class="fa-solid fa-chevron-right ml-1"></i>
+                    </button>
+                </div>
+                <button onclick="closeEmrImageModal()" class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
         </div>
 
 
@@ -9524,7 +9457,7 @@ function openReferralBookingModal() {
         alert('Vui lòng chọn bệnh nhân đang khám trước khi đặt lịch mới!');
         return;
     }
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getLocalIsoDate();
     const nowTime = new Date().toTimeString().slice(0, 5);
     const baseTime = (pObj.is_today && pObj.appointment_time) ? pObj.appointment_time : nowTime;
 
