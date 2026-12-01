@@ -126,13 +126,15 @@ class BackupModel:
 
 
 
+        trust_cert = str(cfg.get('TrustServerCertificate', '')).strip().lower()
+        extra_cert = "TrustServerCertificate=yes;" if (trust_cert in ('yes', 'true', '1') or '18' in str(cfg.get('driver', ''))) else ""
         if cfg.get('trusted_connection', 'yes').lower() == 'yes':
 
-            conn_str = f"DRIVER={cfg['driver']};SERVER={server};DATABASE=master;Trusted_Connection=yes;"
+            conn_str = f"DRIVER={cfg['driver']};SERVER={server};DATABASE=master;Trusted_Connection=yes;{extra_cert}"
 
         else:
 
-            conn_str = f"DRIVER={cfg['driver']};SERVER={server};DATABASE=master;UID={cfg['uid']};PWD={cfg['pwd']};"
+            conn_str = f"DRIVER={cfg['driver']};SERVER={server};DATABASE=master;UID={cfg['uid']};PWD={cfg['pwd']};{extra_cert}"
 
         return pyodbc.connect(conn_str, autocommit=True, timeout=5)
 
