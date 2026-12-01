@@ -10,6 +10,7 @@ BANK_ID = os.environ.get('BANK_ID', 'MB').strip().upper()
 BANK_ACCOUNT_NO = os.environ.get('BANK_ACCOUNT_NO', '0774603405').strip()
 BANK_ACCOUNT_NAME = os.environ.get('BANK_ACCOUNT_NAME', 'PHAM QUOC HUY').strip()
 PAYMENT_WEBHOOK_SECRET = os.environ.get('PAYMENT_WEBHOOK_SECRET', '').strip()
+SEPAY_API_TOKEN = os.environ.get('SEPAY_API_TOKEN', '').strip()
 
 MOBILE_TOKEN_TTL_SECONDS = 3600
 MOBILE_TOKEN_SECRET = os.environ.get('MOBILE_TOKEN_SECRET')
@@ -25,10 +26,11 @@ DB_ENGINE = 'sqlserver'
 
 # Cấu hình kết nối Microsoft SQL Server
 SQLSERVER_CONFIG = {
-    'driver': '{ODBC Driver 17 for SQL Server}',
+    'driver': '{ODBC Driver 18 for SQL Server}',
     'server': os.environ.get('SQL_SERVER_NAME', 'localhost'),
     'database': 'quan_ly_phong_kham',
     'trusted_connection': 'yes',
+    'TrustServerCertificate': 'yes',
     'uid': 'sa',
     'pwd': 'your_password'
 }
