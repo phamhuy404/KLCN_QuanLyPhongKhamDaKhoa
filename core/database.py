@@ -333,13 +333,15 @@ def get_db():
 
         for srv in unique_servers:
 
+            trust_cert = str(cfg.get('TrustServerCertificate', '')).strip().lower()
+            extra_cert = "TrustServerCertificate=yes;" if (trust_cert in ('yes', 'true', '1') or '18' in str(cfg.get('driver', ''))) else ""
             if cfg.get('trusted_connection', 'yes').lower() == 'yes':
 
-                conn_str = f"DRIVER={cfg['driver']};SERVER={srv};DATABASE={cfg['database']};Trusted_Connection=yes;"
+                conn_str = f"DRIVER={cfg['driver']};SERVER={srv};DATABASE={cfg['database']};Trusted_Connection=yes;{extra_cert}"
 
             else:
 
-                conn_str = f"DRIVER={cfg['driver']};SERVER={srv};DATABASE={cfg['database']};UID={cfg['uid']};PWD={cfg['pwd']};"
+                conn_str = f"DRIVER={cfg['driver']};SERVER={srv};DATABASE={cfg['database']};UID={cfg['uid']};PWD={cfg['pwd']};{extra_cert}"
 
             try:
 

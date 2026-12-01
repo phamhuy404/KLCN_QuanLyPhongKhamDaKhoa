@@ -5,6 +5,9 @@ import hashlib
 import io
 import json
 import re
+import threading
+import time
+import urllib.request
 from decimal import Decimal
 from urllib.parse import quote, urlencode
 
@@ -215,3 +218,94 @@ def parse_transactions(payload):
                        'incoming': transfer_type in ('', 'in') and amount > Decimal(0),
                        'content': content[:1000]})
     return result
+
+
+_SEPAY_POLL_LOCK = threading.Lock()
+_SEPAY_LAST_FETCH_AT = 0.0
+_SEPAY_MIN_INTERVAL_SECONDS = 2.5
+
+
+def sync_pending_invoices_from_sepay(invoices):
+    """Chủ động đối soát hóa đơn chưa thanh toán qua SePay User API (hỗ trợ chạy localhost không cần webhook)."""
+    global _SEPAY_LAST_FETCH_AT
+    if current_app.testing or current_app.config.get('DATABASE_ACCESS_ENABLED') is False:
+        return False
+    token = str(current_app.config.get('SEPAY_API_TOKEN') or '').strip()
+    if not token or not bank_ready():
+        return False
+
+    pending_by_id = {}
+    for inv in (invoices or []):
+        if isinstance(inv, dict) and inv.get('trang_thai') == 'Chưa thanh toán' and inv.get('id') is not None:
+            pending_by_id[int(inv['id'])] = inv
+    if not pending_by_id:
+        return False
+
+    now = time.monotonic()
+    with _SEPAY_POLL_LOCK:
+        if now - _SEPAY_LAST_FETCH_AT < _SEPAY_MIN_INTERVAL_SECONDS:
+            return False
+        _SEPAY_LAST_FETCH_AT = now
+
+    account = str(current_app.config['BANK_ACCOUNT_NO']).strip()
+    url = f'https://my.sepay.vn/userapi/transactions/list?{urlencode({"account_number": account, "limit": 20})}'
+    req = urllib.request.Request(
+        url,
+        headers={
+            'Authorization': f'Bearer {token}',
+            'Accept': 'application/json',
+            'User-Agent': 'H2T-Healthcare/1.0',
+        },
+        method='GET',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            if getattr(resp, 'status', 200) != 200:
+                return False
+            payload = json.loads(resp.read().decode('utf-8'))
+    except Exception:
+        return False
+
+    transactions = payload.get('transactions') if isinstance(payload, dict) else None
+    if not isinstance(transactions, list):
+        return False
+
+    from models.billing_model import BillingModel
+    updated = False
+    for entry in transactions:
+        if not isinstance(entry, dict):
+            continue
+        tx_id = entry.get('id')
+        tx_account = str(entry.get('account_number') or '').strip()
+        if not tx_id or not tx_account or not hmac.compare_digest(tx_account, account):
+            continue
+        try:
+            amount_in = money(entry.get('amount_in') or 0)
+        except Exception:
+            continue
+        if amount_in <= Decimal(0):
+            continue
+        content = str(entry.get('transaction_content') or entry.get('content') or '')
+        match = REFERENCE.search(content.upper())
+        if not match and entry.get('code'):
+            match = REFERENCE.fullmatch(str(entry['code']).strip().upper())
+        if not match:
+            continue
+        inv_id = int(match.group(1))
+        inv = pending_by_id.get(inv_id)
+        if not inv or money(inv['thanh_tien']) != amount_in:
+            continue
+        ok, _ = BillingModel.pay_invoice(
+            inv_id,
+            payment_method='Chuyển khoản VietQR',
+            expected_amount=amount_in,
+            payment_event={
+                'provider': 'SEPAY',
+                'event_id': str(tx_id),
+                'amount': amount_in,
+                'content': content[:1000],
+            },
+        )
+        if ok:
+            updated = True
+    return updated
