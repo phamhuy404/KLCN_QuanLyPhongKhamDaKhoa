@@ -1,0 +1,833 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}H2T Healthcare - Quản Lý Viện Phí và Thu Ngân{% endblock %}
+
+{% block sidebar %}
+    {% include "admin/components/sidebar.html" %}
+{% endblock %}
+
+{% block header %}
+    {% include "admin/components/header.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- 1. Tiêu đề trang và Thao tác chính -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm print:hidden">
+        <div>
+            <div class="flex items-center gap-2 text-xs text-slate-400 mb-1">
+                <a href="{{ url_for('admin_dashboard') }}" class="hover:text-medical-600">Quản trị</a>
+                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                <span class="text-medical-600 font-semibold">Viện phí và Thu ngân</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-base">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                </span>
+                Quản Lý Viện Phí, BHYT và Thu Ngân Phòng Khám
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">
+                Thanh toán VietQR tự động hoặc thu tiền mặt tại quầy; xem và in hóa đơn viện phí.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-100">
+                <i class="fa-solid fa-qrcode text-emerald-600"></i> VietQR và tiền mặt
+            </span>
+        </div>
+    </div>
+
+    <!-- 2. Thống kê tài chính trong ngày -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+            <div>
+                <span class="text-xs text-slate-400 font-medium">Doanh thu viện phí</span>
+                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-revenue">{{ "{:,.0f}".format(stats.tong_doanh_thu if stats else 0) }}</span> <span class="text-xs font-normal text-slate-400">đ</span></h4>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-id-card"></i>
+            </div>
+            <div>
+                <span class="text-xs text-slate-400 font-medium">Giảm BHYT mô phỏng</span>
+                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-bhyt">{{ "{:,.0f}".format(stats.tong_bhyt if stats else 0) }}</span> <span class="text-xs font-normal text-teal-600 font-semibold">đ</span></h4>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-hand-holding-dollar"></i>
+            </div>
+            <div>
+                <span class="text-xs text-slate-400 font-medium">Thực thu người bệnh</span>
+                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-net">{{ "{:,.0f}".format(stats.thuc_thu if stats else 0) }}</span> <span class="text-xs font-normal text-emerald-600 font-semibold">đ</span></h4>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-receipt"></i>
+            </div>
+            <div>
+                <span class="text-xs text-slate-400 font-medium">Hóa đơn chờ thu</span>
+                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-pending">{{ stats.so_hoa_don_cho if stats else 0 }}</span> <span class="text-xs font-normal text-amber-600 font-semibold">chưa thu</span></h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Thanh tìm kiếm và Bộ lọc hóa đơn -->
+    <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+            
+            <div class="sm:col-span-6 relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                </span>
+                <input type="text" id="search-invoice" onkeyup="filterInvoices()" 
+                       placeholder="Tìm theo Mã hóa đơn, Tên bệnh nhân, Mã BN, SĐT..." 
+                       class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:border-medical-500 transition-all">
+            </div>
+
+            <div class="sm:col-span-3">
+                <select id="filter-invoice-payment" onchange="filterInvoices()" class="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-medical-500">
+                    <option value="">Tất cả Phương thức</option>
+                    <option value="Chuyển khoản">Chuyển khoản</option>
+                    <option value="Chuyển khoản VietQR">Chuyển khoản VietQR</option>
+                    <option value="Chuyển khoản QR Code">Chuyển khoản QR (lịch sử)</option>
+                    <option value="Tiền mặt">Tiền mặt</option>
+                    <option value="Thẻ POS">Thẻ ngân hàng (POS)</option>
+                </select>
+            </div>
+
+            <div class="sm:col-span-3">
+                <select id="filter-invoice-status" onchange="filterInvoices()" class="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-medical-500 font-medium">
+                    <option value="">Tất cả Trạng thái</option>
+                    <option value="paid">Đã thanh toán hoàn tất</option>
+                    <option value="pending">Chờ thanh toán</option>
+                    <option value="canceled">Đã hủy</option>
+                </select>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 4. Bảng danh sách hóa đơn viện phí -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-100">
+                    <tr>
+                        <th class="py-3 px-4">Mã Hóa Đơn</th>
+                        <th class="py-3 px-4">Bệnh Nhân</th>
+                        <th class="py-3 px-4">Khoản Mục Chi Phí (Khám + Cận lâm sàng + Thuốc)</th>
+                        <th class="py-3 px-4 text-right">Tổng Chi Phí<br><span class="text-[10px] text-slate-400 font-normal">(Chưa trừ BHYT)</span></th>
+                        <th class="py-3 px-4 text-right">Giảm BHYT mô phỏng<br><span class="text-[10px] text-emerald-600 font-bold">(Được giảm trừ)</span></th>
+                        <th class="py-3 px-4 text-right">Người Bệnh Trả<br><span class="text-[10px] text-slate-900 font-bold">(Thực thu)</span></th>
+                        <th class="py-3 px-4">Hình Thức</th>
+                        <th class="py-3 px-4 text-center">Trạng Thái</th>
+                        <th class="py-3 px-4 text-center">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody id="invoice-table-body" class="divide-y divide-slate-100">
+                    <!-- JS render -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal Quyết Toán Viện Phí và Xuất Hóa Đơn -->
+<div id="payment-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-receipt text-medical-600"></i> Quyết Toán Viện Phí và Xuất Hóa Đơn
+            </h3>
+            <button onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs space-y-2.5">
+            <div class="flex justify-between items-center">
+                <span class="text-slate-400">Bệnh nhân:</span> 
+                <div class="text-right">
+                    <strong class="text-slate-900 text-sm" id="pay-name">—</strong>
+                    <div class="text-[11px] text-slate-400 font-mono" id="pay-patient-meta">—</div>
+                </div>
+            </div>
+            <div class="flex justify-between items-center"><span class="text-slate-400">Mã hóa đơn:</span> <span class="font-mono font-bold text-medical-700" id="pay-code">—</span></div>
+            <div class="flex justify-between items-center"><span class="text-slate-400">Thẻ BHYT:</span> <span class="font-mono font-bold text-teal-700" id="pay-patient-bhyt">—</span></div>
+            
+            <!-- Phần bảng kê chi tiết khoản mục -->
+            <div class="pt-2 border-t border-slate-200 space-y-1.5">
+                <div class="flex items-center justify-between font-bold text-slate-700 text-[11px] uppercase tracking-wider">
+                    <span>Chi tiết khoản mục</span>
+                    <span id="pay-details-note" class="text-[10px] text-teal-700 font-normal"></span>
+                </div>
+                <div id="pay-details-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 bg-white p-2.5 rounded-xl border border-slate-200/80"></div>
+            </div>
+
+            <!-- Bảng tính toán viện phí: Giá gốc -> BHYT hoàn trả -> Tổng thực thu -->
+            <div class="pt-2 border-t border-slate-200 space-y-2">
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-600 font-semibold">1. Tổng chi phí KCB (Chưa qua BHYT):</span>
+                    <span class="font-mono font-bold text-slate-900 text-sm" id="pay-total">—</span>
+                </div>
+                <div class="flex justify-between items-center text-emerald-700" id="pay-bhyt-row">
+                    <span class="font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-heart text-emerald-600 text-xs"></i> 2. Giảm BHYT mô phỏng (một lần):
+                    </span>
+                    <span class="font-mono font-bold text-sm" id="pay-bhyt">—</span>
+                </div>
+                <div class="flex justify-between items-center text-amber-700 hidden" id="pay-discount-row">
+                    <span class="font-semibold">3. Miễn giảm / Ưu đãi:</span>
+                    <span class="font-mono font-bold text-sm" id="pay-discount">0 đ</span>
+                </div>
+            </div>
+
+            <!-- Dòng tổng kết bệnh nhân thanh toán -->
+            <div class="flex justify-between items-center pt-2.5 border-t-2 border-dashed border-slate-300">
+                <span class="font-black text-slate-900 text-xs uppercase tracking-wide">Tổng tiền người bệnh thanh toán:</span>
+                <span class="font-black text-rose-600 font-mono text-base sm:text-lg" id="pay-final">—</span>
+            </div>
+        </div>
+
+        <!-- Trạng thái hóa đơn sau khi thanh toán hoặc hủy -->
+        <div id="admin-modal-status-banner" class="hidden rounded-2xl border p-4 text-xs space-y-2"></div>
+
+        <div id="payment-action-box" class="space-y-2">
+            <p class="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-xl border border-amber-200 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-info"></i> Chỉ xác nhận sau khi đã đối soát và thực sự nhận đủ số tiền viện phí.
+            </p>
+            <div class="space-y-1">
+                <label class="block text-xs font-semibold text-slate-700">Phương thức thanh toán tại quầy:</label>
+                <select id="manual-payment-method" class="w-full border border-slate-200 rounded-xl p-2 text-xs focus:outline-none focus:border-medical-500 font-medium">
+                    <option value="Tiền mặt">Tiền mặt tại quầy thu ngân</option>
+                </select>
+            </div>
+        </div>
+        <div id="admin-vietqr" class="hidden rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-center space-y-3 text-xs">
+            <div>
+                <p class="font-bold text-teal-800 text-sm">Chuyển khoản VietQR tự động</p>
+                <p class="text-[11px] text-slate-500">Hóa đơn: <span id="admin-vietqr-invoice-code" class="font-mono font-semibold text-slate-700"></span></p>
+            </div>
+
+            <div class="inline-flex flex-col items-center justify-center bg-white p-2.5 rounded-2xl border border-teal-100 shadow-xs relative min-w-[200px] min-h-[200px]">
+                <div id="admin-vietqr-loading" class="hidden absolute inset-0 flex items-center justify-center bg-white/90 rounded-2xl">
+                    <span class="text-xs font-semibold text-teal-700"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tải mã QR...</span>
+                </div>
+                <img id="admin-vietqr-image" alt="Mã VietQR thanh toán" class="mx-auto w-48 h-48 object-contain rounded-xl bg-white" />
+                <div id="admin-vietqr-img-error" class="hidden w-48 h-36 flex flex-col items-center justify-center text-amber-700 px-3 text-[11px] space-y-1">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                    <p class="font-semibold">Không tải được ảnh mã QR.</p>
+                    <p class="text-slate-500">Khách có thể chuyển khoản theo thông tin bên dưới.</p>
+                </div>
+            </div>
+            <p id="admin-vietqr-fallback-badge" class="hidden text-[11px] text-teal-700 font-medium">
+                <i class="fa-solid fa-shield-check mr-1"></i> Đang hiển thị mã QR dự phòng chuẩn VietQR
+            </p>
+
+            <p class="text-xl font-black text-medical-700 font-mono" id="admin-vietqr-amount">0 đ</p>
+
+            <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 text-left px-3 py-1">
+                <div class="py-2 flex items-center justify-between gap-2">
+                    <span class="text-slate-500 shrink-0">Ngân hàng</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <strong id="admin-vietqr-bank-id" class="text-slate-800 truncate"></strong>
+                        <button type="button" onclick="copyAdminVietQrField('Ngân hàng', currentAdminPayment?.bank_id || '', this)" class="px-1.5 py-1 rounded-md text-medical-700 hover:bg-medical-50 text-[11px]" title="Sao chép ngân hàng">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="py-2 flex items-center justify-between gap-2">
+                    <span class="text-slate-500 shrink-0">Số tài khoản</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <strong id="admin-vietqr-account-no" class="font-mono text-slate-900 truncate"></strong>
+                        <button type="button" onclick="copyAdminVietQrField('Số tài khoản', currentAdminPayment?.bank_account_no || '', this)" class="px-1.5 py-1 rounded-md text-medical-700 hover:bg-medical-50 text-[11px]" title="Sao chép số tài khoản">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="py-2 flex items-center justify-between gap-2">
+                    <span class="text-slate-500 shrink-0">Chủ tài khoản</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <strong id="admin-vietqr-account-name" class="text-slate-800 truncate"></strong>
+                        <button type="button" onclick="copyAdminVietQrField('Chủ tài khoản', currentAdminPayment?.bank_account_name || '', this)" class="px-1.5 py-1 rounded-md text-medical-700 hover:bg-medical-50 text-[11px]" title="Sao chép chủ tài khoản">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="py-2 flex items-center justify-between gap-2">
+                    <span class="text-slate-500 shrink-0">Số tiền</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <strong id="admin-vietqr-amount-row" class="font-mono text-medical-700 truncate"></strong>
+                        <button type="button" onclick="copyAdminVietQrField('Số tiền', String(currentAdminPayment?.amount || ''), this)" class="px-1.5 py-1 rounded-md text-medical-700 hover:bg-medical-50 text-[11px]" title="Sao chép số tiền">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="py-2 flex items-center justify-between gap-2">
+                    <span class="text-slate-500 shrink-0">Nội dung CK</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <strong id="admin-vietqr-reference" class="font-mono text-medical-700 truncate"></strong>
+                        <button type="button" onclick="copyAdminVietQrField('Nội dung CK', currentAdminPayment?.reference || '', this)" class="px-1.5 py-1 rounded-md text-medical-700 hover:bg-medical-50 text-[11px]" title="Sao chép nội dung chuyển khoản">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-1 pt-1">
+                <p id="admin-vietqr-state" class="font-semibold text-teal-800">Đang chờ xác nhận giao dịch...</p>
+                <p class="text-slate-600">Thời gian chờ: <span id="admin-vietqr-countdown" class="font-mono font-bold">10:00</span></p>
+                {% if config.DEBUG %}
+                <div class="pt-2">
+                    <button type="button" onclick="simulateAdminVietQrConfirm()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] shadow-xs transition-colors">
+                        <i class="fa-solid fa-bolt mr-1"></i> Xác nhận đã nhận CK VietQR (Local)
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <p id="admin-vietqr-error" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5"></p>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+            <button type="button" onclick="printInvoiceReceipt()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-print"></i> In Hóa Đơn / Bảng Kê
+            </button>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="closePaymentModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">
+                    Đóng
+                </button>
+                <button id="confirm-manual-payment" type="button" onclick="confirmPaymentSuccess()" class="px-5 py-2 rounded-xl bg-medical-600 hover:bg-medical-700 text-white font-bold text-xs shadow-md shadow-medical-600/20 flex items-center gap-1.5">
+                    <i class="fa-solid fa-check"></i> Xác nhận đã thu tiền
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="billing-invoices-data" data-can-confirm-payment="{{ 'true' if session.get('user', {}).get('vai_tro') in ['ADMIN', 'LETAN'] else 'false' }}">
+    {{ invoices | tojson | safe }}
+</script>
+<script>
+    let rawInvoices = JSON.parse(document.getElementById('billing-invoices-data').textContent || '[]');
+    // Toàn bộ dữ liệu, biến số tính toán và bóc tách đã được chuẩn hóa tại BackEnd
+    var invoices = rawInvoices;
+
+    const canConfirmPayment = document.getElementById('billing-invoices-data').dataset.canConfirmPayment === 'true';
+    let activeInvoiceId = null;
+    let currentAdminPayment = null;
+    let adminPaymentPollTimer = null;
+    let adminPaymentClockTimer = null;
+    let adminPaymentSeconds = 600;
+    let adminPaymentGeneration = 0;
+    let adminPaymentRequestRunning = false;
+
+    function escapeAdminHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    function formatAdminClock(seconds) {
+        const safe = Math.max(0, Number(seconds || 0));
+        return `${Math.floor(safe / 60).toString().padStart(2, '0')}:${(safe % 60).toString().padStart(2, '0')}`;
+    }
+
+    function copyAdminVietQrField(label, value, btnEl) {
+        if (!value) return;
+        const notifyCopied = () => {
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Đã sao chép ${label}: ${value}`, 'success', 2500);
+            }
+            if (btnEl) {
+                const prev = btnEl.innerHTML;
+                btnEl.innerHTML = '<i class="fa-solid fa-check text-emerald-600"></i>';
+                setTimeout(() => { btnEl.innerHTML = prev; }, 1400);
+            }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(value).then(notifyCopied).catch(() => fallbackAdminCopyText(value, notifyCopied));
+        } else {
+            fallbackAdminCopyText(value, notifyCopied);
+        }
+    }
+
+    function fallbackAdminCopyText(value, onDone) {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+            if (onDone) onDone();
+        } finally {
+            document.body.removeChild(ta);
+        }
+    }
+
+    function stopAdminPaymentPolling() {
+        adminPaymentGeneration++;
+        if (adminPaymentPollTimer) clearInterval(adminPaymentPollTimer);
+        if (adminPaymentClockTimer) clearInterval(adminPaymentClockTimer);
+        adminPaymentPollTimer = null;
+        adminPaymentClockTimer = null;
+        adminPaymentRequestRunning = false;
+    }
+
+    function updateAdminStatsCards() {
+        const paidList = invoices.filter(inv => inv.status === 'paid' || inv.trang_thai === 'Đã thanh toán');
+        const pendingList = invoices.filter(inv => inv.status === 'pending' || inv.trang_thai === 'Chưa thanh toán');
+        const revenue = paidList.reduce((acc, inv) => acc + Number(inv.tong_tien ?? inv.tong ?? 0), 0);
+        const bhyt = paidList.reduce((acc, inv) => acc + Number(inv.tien_bhyt_chi_tra ?? inv.tien_bhyt ?? inv.bhyt ?? 0), 0);
+        const net = paidList.reduce((acc, inv) => acc + Number(inv.thanh_tien ?? inv.thuc_thu ?? 0), 0);
+
+        const elRev = document.getElementById('admin-stat-revenue');
+        const elBhyt = document.getElementById('admin-stat-bhyt');
+        const elNet = document.getElementById('admin-stat-net');
+        const elPend = document.getElementById('admin-stat-pending');
+
+        if (elRev) elRev.textContent = Math.round(revenue).toLocaleString('en-US');
+        if (elBhyt) elBhyt.textContent = Math.round(bhyt).toLocaleString('en-US');
+        if (elNet) elNet.textContent = Math.round(net).toLocaleString('en-US');
+        if (elPend) elPend.textContent = String(pendingList.length);
+    }
+
+    function renderAdminModalStatusBanner(inv, stateCode) {
+        const banner = document.getElementById('admin-modal-status-banner');
+        const qrPanel = document.getElementById('admin-vietqr');
+        const actionBox = document.getElementById('payment-action-box');
+        const confirmBtn = document.getElementById('confirm-manual-payment');
+        const errorEl = document.getElementById('admin-vietqr-error');
+
+        if (qrPanel) qrPanel.classList.add('hidden');
+        if (actionBox) actionBox.style.display = 'none';
+        if (confirmBtn) confirmBtn.hidden = true;
+        if (errorEl) errorEl.classList.add('hidden');
+        if (!banner) return;
+
+        if (stateCode === 'PAID' || inv.status === 'paid' || inv.trang_thai === 'Đã thanh toán') {
+            const method = inv.hinh_thuc_thanh_toan || inv.phuong_thuc || 'Tiền mặt';
+            const paidAt = inv.thoi_gian_thanh_toan || 'Vừa xong';
+            const cashier = inv.nhan_vien_thu || '';
+            banner.className = 'rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs space-y-2 text-emerald-900';
+            banner.innerHTML = `
+                <div class="flex items-center gap-2 font-bold text-sm text-emerald-800">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+                    <span>Hóa đơn đã thanh toán hoàn tất.</span>
+                </div>
+                <div class="bg-white/90 rounded-xl p-3 border border-emerald-100 space-y-1 text-slate-700">
+                    <p>Phương thức: <strong>${escapeAdminHtml(method)}</strong></p>
+                    <p>Thời gian thanh toán: <strong class="font-mono">${escapeAdminHtml(paidAt)}</strong></p>
+                    ${cashier ? `<p>Người thu: <strong>${escapeAdminHtml(cashier)}</strong></p>` : ''}
+                </div>`;
+            banner.classList.remove('hidden');
+        } else if (stateCode === 'CANCELED' || inv.status === 'canceled' || inv.trang_thai === 'Đã hủy') {
+            banner.className = 'rounded-2xl border border-slate-200 bg-slate-100 p-4 text-xs space-y-1 text-slate-700';
+            banner.innerHTML = `
+                <div class="flex items-center gap-2 font-bold text-sm text-slate-800">
+                    <i class="fa-solid fa-ban text-slate-500"></i>
+                    <span>Hóa đơn đã hủy.</span>
+                </div>
+                <p>Hóa đơn này không còn hiệu lực thu tiền.</p>`;
+            banner.classList.remove('hidden');
+        } else {
+            banner.classList.add('hidden');
+        }
+    }
+
+    function applyAdminStatusUpdate(inv, statusData) {
+        if (!inv || !statusData) return false;
+        if (statusData.status === 'PAID') {
+            stopAdminPaymentPolling();
+            const remote = statusData.invoice || {};
+            inv.status = 'paid';
+            inv.trang_thai = 'Đã thanh toán';
+            inv.hinh_thuc_thanh_toan = remote.hinh_thuc_thanh_toan || 'Chuyển khoản VietQR';
+            inv.phuong_thuc = inv.hinh_thuc_thanh_toan;
+            inv.thoi_gian_thanh_toan = remote.thoi_gian_thanh_toan || '';
+            inv.nhan_vien_thu = remote.nhan_vien_thu || 'Cổng VietQR';
+            if (remote.trang_thai_nhan_thuoc) inv.trang_thai_nhan_thuoc = remote.trang_thai_nhan_thuoc;
+
+            updateAdminStatsCards();
+            filterInvoices();
+            renderAdminModalStatusBanner(inv, 'PAID');
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Thanh toán VietQR thành công hóa đơn ${inv.ma_hd}!`, 'success');
+            }
+            return true;
+        }
+        if (statusData.status === 'CANCELED') {
+            stopAdminPaymentPolling();
+            inv.status = 'canceled';
+            inv.trang_thai = 'Đã hủy';
+            updateAdminStatsCards();
+            filterInvoices();
+            renderAdminModalStatusBanner(inv, 'CANCELED');
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Hóa đơn ${inv.ma_hd} đã hủy.`, 'warning');
+            }
+            return true;
+        }
+        return false;
+    }
+
+    async function pollAdminPaymentStatus(invoice, generation) {
+        if (generation !== adminPaymentGeneration || adminPaymentRequestRunning) return;
+        adminPaymentRequestRunning = true;
+        const stateEl = document.getElementById('admin-vietqr-state');
+        try {
+            const statusResponse = await fetch(`/api/payment/status/${invoice.id}`, { cache: 'no-store' });
+            const statusData = await statusResponse.json();
+            if (generation !== adminPaymentGeneration) return;
+            if (statusResponse.ok && applyAdminStatusUpdate(invoice, statusData)) {
+                return;
+            }
+            if (stateEl) stateEl.textContent = 'Đang chờ xác nhận giao dịch...';
+        } catch (_) {
+            if (generation === adminPaymentGeneration && stateEl) {
+                stateEl.textContent = 'Đang kết nối lại để kiểm tra giao dịch...';
+            }
+        } finally {
+            adminPaymentRequestRunning = false;
+        }
+    }
+
+    function renderAdminQrImage(payment) {
+        const img = document.getElementById('admin-vietqr-image');
+        const loading = document.getElementById('admin-vietqr-loading');
+        const errBox = document.getElementById('admin-vietqr-img-error');
+        const fallbackBadge = document.getElementById('admin-vietqr-fallback-badge');
+
+        img.onload = null;
+        img.onerror = null;
+        img.removeAttribute('src');
+        img.dataset.fallbackTried = '0';
+        img.classList.remove('hidden');
+        errBox.classList.add('hidden');
+        fallbackBadge.classList.add('hidden');
+
+        const targetSrc = payment.qr_url || payment.qr_fallback_url || '';
+        if (!targetSrc) {
+            loading.classList.add('hidden');
+            img.classList.add('hidden');
+            errBox.classList.remove('hidden');
+            return;
+        }
+
+        loading.classList.remove('hidden');
+        img.onload = () => {
+            loading.classList.add('hidden');
+        };
+        img.onerror = () => {
+            if (img.dataset.fallbackTried === '0' && payment.qr_fallback_url && img.getAttribute('src') !== payment.qr_fallback_url) {
+                img.dataset.fallbackTried = '1';
+                fallbackBadge.classList.remove('hidden');
+                img.src = payment.qr_fallback_url;
+                if (img.complete && img.naturalWidth > 0) {
+                    loading.classList.add('hidden');
+                }
+                return;
+            }
+            loading.classList.add('hidden');
+            img.classList.add('hidden');
+            errBox.classList.remove('hidden');
+        };
+        if (!payment.qr_url && payment.qr_fallback_url) {
+            img.dataset.fallbackTried = '1';
+            fallbackBadge.classList.remove('hidden');
+        }
+        img.src = targetSrc;
+        if (img.complete && img.naturalWidth > 0) {
+            loading.classList.add('hidden');
+        }
+    }
+
+    async function startAdminVietQR(invoice) {
+        stopAdminPaymentPolling();
+        const generation = adminPaymentGeneration;
+        const panel = document.getElementById('admin-vietqr');
+        const error = document.getElementById('admin-vietqr-error');
+        panel.classList.add('hidden');
+        error.classList.add('hidden');
+        try {
+            const response = await fetch('/api/billing/request', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ invoice_id: invoice.id })
+            });
+            const result = await response.json();
+            const modalEl = document.getElementById('payment-modal');
+            if (generation !== adminPaymentGeneration || !modalEl || modalEl.classList.contains('hidden')) return;
+            if (!response.ok || !result.success) throw new Error(result.message || 'Không tạo được VietQR.');
+            const payment = result.payment;
+            currentAdminPayment = payment;
+
+            document.getElementById('admin-vietqr-invoice-code').textContent = payment.ma_hoa_don || invoice.ma_hd || '';
+            document.getElementById('admin-vietqr-amount').textContent = Number(payment.amount).toLocaleString('vi-VN') + ' đ';
+            document.getElementById('admin-vietqr-bank-id').textContent = payment.bank_id || '';
+            document.getElementById('admin-vietqr-account-no').textContent = payment.bank_account_no || '';
+            document.getElementById('admin-vietqr-account-name').textContent = payment.bank_account_name || '';
+            document.getElementById('admin-vietqr-amount-row').textContent = Number(payment.amount).toLocaleString('vi-VN') + ' đ';
+            document.getElementById('admin-vietqr-reference').textContent = payment.reference || '';
+            document.getElementById('admin-vietqr-state').textContent = 'Đang chờ xác nhận giao dịch...';
+
+            renderAdminQrImage(payment);
+            panel.classList.remove('hidden');
+
+            adminPaymentSeconds = Number(payment.expires_in_seconds || 600);
+            document.getElementById('admin-vietqr-countdown').textContent = formatAdminClock(adminPaymentSeconds);
+
+            adminPaymentClockTimer = setInterval(() => {
+                if (generation !== adminPaymentGeneration) return;
+                adminPaymentSeconds -= 1;
+                document.getElementById('admin-vietqr-countdown').textContent = formatAdminClock(adminPaymentSeconds);
+                if (adminPaymentSeconds <= 0) {
+                    stopAdminPaymentPolling();
+                    document.getElementById('admin-vietqr-state').textContent = 'Hết thời gian chờ trên màn hình. Mở lại hóa đơn để kiểm tra.';
+                }
+            }, 1000);
+
+            adminPaymentPollTimer = setInterval(() => {
+                if (generation !== adminPaymentGeneration || adminPaymentSeconds <= 0) return;
+                pollAdminPaymentStatus(invoice, generation);
+            }, 3000);
+        } catch (cause) {
+            if (generation !== adminPaymentGeneration) return;
+            error.textContent = cause.message;
+            error.classList.remove('hidden');
+        }
+    }
+
+    function renderInvoices(dataList) {
+        const tbody = document.getElementById('invoice-table-body');
+        tbody.innerHTML = '';
+
+        if (!dataList || dataList.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400">Không tìm thấy hóa đơn phù hợp</td></tr>`;
+            return;
+        }
+
+        dataList.forEach(inv => {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50 transition-colors';
+
+            const statusBadge = inv.status === 'paid'
+                ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">Đã thanh toán</span>'
+                : inv.status === 'pending' ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[10px]">Chờ thu tiền</span>' : '<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold text-[10px]">' + (inv.status === 'canceled' ? 'Đã hủy' : 'Cần kiểm tra') + '</span>';
+
+            tr.innerHTML = `
+                <td class="py-3.5 px-4 font-mono font-bold text-medical-700">${escapeAdminHtml(inv.ma_hd)}</td>
+                <td class="py-3.5 px-4">
+                    <a href="/admin/patients/${Number(inv.patient_id)}" class="font-bold text-slate-900 hover:text-medical-700 transition-colors block">${escapeAdminHtml(inv.benh_nhan)}</a>
+                    <span class="text-[10px] text-slate-400 font-mono">${escapeAdminHtml(inv.ma_bn)}</span>
+                </td>
+                <td class="py-3.5 px-4 text-slate-600 truncate max-w-[200px]" title="${escapeAdminHtml(inv.khoan_muc)}">
+                    ${escapeAdminHtml(inv.khoan_muc)}
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-800">
+                    ${Number(inv.tong || 0).toLocaleString()} đ
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono">
+                    ${(inv.has_bhyt && inv.bhyt > 0) ? `<span class="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 inline-block">-${Number(inv.bhyt).toLocaleString()} đ</span>` : `<span class="text-slate-300 font-normal">—</span>`}
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono font-black text-slate-900 text-xs sm:text-sm">
+                    ${Number(inv.thuc_thu || 0).toLocaleString()} đ
+                </td>
+                <td class="py-3.5 px-4 text-slate-700">${escapeAdminHtml(inv.phuong_thuc)}</td>
+                <td class="py-3.5 px-4 text-center">${statusBadge}</td>
+                <td class="py-3.5 px-4 text-center">
+                    <div class="flex items-center justify-center gap-1.5">
+                        <button type="button" onclick="openPaymentModal(${Number(inv.id)})" class="px-2.5 py-1.5 rounded-lg bg-medical-50 hover:bg-medical-100 text-medical-700 font-semibold text-xs transition-colors" title="Thanh toán / In hóa đơn">
+                            <i class="fa-solid fa-receipt mr-1"></i> ${canConfirmPayment && inv.status === 'pending' ? 'Thu tiền' : 'Xem hóa đơn'}
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function filterInvoices() {
+        const q = document.getElementById('search-invoice').value.toLowerCase().trim();
+        const p = document.getElementById('filter-invoice-payment').value;
+        const s = document.getElementById('filter-invoice-status').value;
+
+        const filtered = invoices.filter(inv => {
+            const matchQ = !q || (window.fuzzyMatchRecord
+                ? window.fuzzyMatchRecord(q, [inv.ma_hd, inv.benh_nhan, inv.ma_bn, inv.sdt, inv.nhan_vien])
+                : (inv.ma_hd.toLowerCase().includes(q) || inv.benh_nhan.toLowerCase().includes(q) || inv.ma_bn.toLowerCase().includes(q)));
+            const matchP = !p || inv.phuong_thuc === p;
+            const matchS = !s || inv.status === s;
+            return matchQ && matchP && matchS;
+        });
+
+        renderInvoices(filtered);
+    }
+
+    function openPaymentModal(id) {
+        stopAdminPaymentPolling();
+        currentAdminPayment = null;
+        document.getElementById('admin-vietqr').classList.add('hidden');
+        document.getElementById('admin-vietqr-error').classList.add('hidden');
+        document.getElementById('admin-modal-status-banner').classList.add('hidden');
+
+        const inv = invoices.find(x => x.id === id);
+        if (!inv) return;
+        activeInvoiceId = id;
+
+        document.getElementById('pay-name').innerText = inv.benh_nhan;
+        const metaEl = document.getElementById('pay-patient-meta');
+        if (metaEl) metaEl.innerText = `${inv.ma_bn || ''}${inv.sdt ? ' • SĐT: ' + inv.sdt : ''}`;
+        document.getElementById('pay-code').innerText = inv.ma_hd;
+        
+        const hasBhyt = Boolean(inv.has_bhyt && inv.bhyt > 0);
+        const bhytCode = inv.ma_the_bhyt || '';
+        document.getElementById('pay-patient-bhyt').innerText = bhytCode ? `${bhytCode} (Đã đăng ký thẻ BHYT)` : 'Chưa đăng ký thẻ BHYT';
+
+        document.getElementById('pay-total').innerText = `${Number(inv.tong || 0).toLocaleString()} đ`;
+        const bhytRow = document.getElementById('pay-bhyt-row');
+        if (bhytRow) {
+            bhytRow.style.display = hasBhyt ? 'flex' : 'none';
+        }
+        document.getElementById('pay-bhyt').innerText = hasBhyt ? `-${Number(inv.bhyt || 0).toLocaleString()} đ` : '0 đ';
+        document.getElementById('pay-final').innerText = `${Number(inv.thuc_thu || 0).toLocaleString()} đ`;
+
+        const discRow = document.getElementById('pay-discount-row');
+        if (discRow) {
+            if (inv.giam_gia && inv.giam_gia > 0) {
+                discRow.classList.remove('hidden');
+                document.getElementById('pay-discount').innerText = `-${Number(inv.giam_gia).toLocaleString()} đ`;
+            } else {
+                discRow.classList.add('hidden');
+            }
+        }
+
+        // Render chi tiết các khoản thu
+        const detailsContainer = document.getElementById('pay-details-list');
+        const noteEl = document.getElementById('pay-details-note');
+        const isMedInvoice = (inv.ma_hd && inv.ma_hd.startsWith('HDT'));
+
+        if (noteEl) {
+            noteEl.innerText = isMedInvoice ? '(Toa thuốc điều trị nội bộ)' : '(Dịch vụ kỹ thuật và Khám)';
+        }
+
+        if (detailsContainer) {
+            if (inv.chi_tiet && inv.chi_tiet.length > 0) {
+                let html = '';
+                inv.chi_tiet.forEach(item => {
+                    const dgStr = (item.don_gia && item.don_gia > 0) ? `(Đơn giá: ${Number(item.don_gia).toLocaleString()} đ)` : '';
+                    html += `
+                        <div class="flex justify-between items-center py-1.5 border-b border-slate-100 last:border-0 text-xs">
+                            <div class="min-w-0 pr-2">
+                                <span class="text-slate-800 font-medium">${escapeAdminHtml(item.ten_khoan_thu)}</span>
+                                <span class="text-slate-400 font-mono text-[11px] block">SL: ${escapeAdminHtml(item.so_luong)} ${escapeAdminHtml(dgStr)}</span>
+                            </div>
+                            <span class="font-bold font-mono text-slate-900 whitespace-nowrap">${Number(item.thanh_tien || 0).toLocaleString()} đ</span>
+                        </div>
+                    `;
+                });
+                detailsContainer.innerHTML = html;
+            } else {
+                detailsContainer.innerHTML = `<div class="text-slate-400 py-1 text-center font-medium">${escapeAdminHtml(inv.khoan_muc || 'Chi phí khám bệnh và dịch vụ lâm sàng trọn gói')}</div>`;
+            }
+        }
+
+        document.getElementById('confirm-manual-payment').hidden = !canConfirmPayment || inv.status !== 'pending';
+        const actionBox = document.getElementById('payment-action-box');
+        if (actionBox) actionBox.style.display = (canConfirmPayment && inv.status === 'pending') ? 'block' : 'none';
+        document.getElementById('payment-modal').classList.remove('hidden');
+        if (inv.status === 'pending' && canConfirmPayment) {
+            startAdminVietQR(inv);
+        } else if (inv.status !== 'pending') {
+            renderAdminModalStatusBanner(inv, inv.status === 'paid' ? 'PAID' : 'CANCELED');
+        }
+    }
+
+    function printInvoiceReceipt() {
+        if (activeInvoiceId) window.open(`/admin/billing/${activeInvoiceId}/preview`, '_blank', 'noopener');
+    }
+
+    function closePaymentModal() {
+        stopAdminPaymentPolling();
+        document.getElementById('payment-modal').classList.add('hidden');
+    }
+
+    function confirmPaymentSuccess() {
+        if (!activeInvoiceId) return;
+        const inv = invoices.find(x => x.id === activeInvoiceId);
+        if (!inv || !canConfirmPayment || inv.status !== 'pending') return;
+        const method = document.getElementById('manual-payment-method').value;
+        if (!window.confirm('Bạn xác nhận đã thực sự nhận đủ số tiền ' + Number(inv.thuc_thu || 0).toLocaleString('vi-VN') + ' VNĐ?')) return;
+
+        fetch('/api/billing/pay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ma_hd: inv.ma_hd,
+                hinh_thuc_thanh_toan: method,
+                confirm_received: true,
+                expected_amount: inv.thuc_thu
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                stopAdminPaymentPolling();
+                inv.status = 'paid';
+                inv.trang_thai = 'Đã thanh toán';
+                inv.hinh_thuc_thanh_toan = method;
+                inv.phuong_thuc = method;
+                updateAdminStatsCards();
+                filterInvoices();
+                renderAdminModalStatusBanner(inv, 'PAID');
+                if (typeof window.showToast === 'function') {
+                    window.showToast(data.message || 'Đã xác nhận thu viện phí thành công!', 'success');
+                }
+            } else {
+                alert('Lỗi thanh toán: ' + (data.message || 'Không thể cập nhật'));
+            }
+        })
+        .catch(err => {
+            alert('Lỗi kết nối máy chủ: ' + err.message);
+        });
+    }
+
+    async function simulateAdminVietQrConfirm() {
+        if (!activeInvoiceId) return;
+        const inv = invoices.find(x => x.id === activeInvoiceId);
+        if (!inv || !canConfirmPayment || inv.status !== 'pending') return;
+        try {
+            const res = await fetch(`/api/payment/simulate-confirm/${inv.id}`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                alert(data.message || 'Không thể xác nhận giao dịch VietQR.');
+                return;
+            }
+            const statusRes = await fetch(`/api/payment/status/${inv.id}`, { cache: 'no-store' });
+            const statusData = await statusRes.json();
+            if (statusRes.ok) {
+                applyAdminStatusUpdate(inv, statusData);
+            }
+        } catch (err) {
+            alert('Lỗi kết nối máy chủ: ' + err.message);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        renderInvoices(invoices);
+    });
+</script>
+{% endblock %}
