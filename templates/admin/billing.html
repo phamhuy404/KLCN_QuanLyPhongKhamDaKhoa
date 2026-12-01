@@ -289,6 +289,13 @@
             <div class="space-y-1 pt-1">
                 <p id="admin-vietqr-state" class="font-semibold text-teal-800">Đang chờ xác nhận giao dịch...</p>
                 <p class="text-slate-600">Thời gian chờ: <span id="admin-vietqr-countdown" class="font-mono font-bold">10:00</span></p>
+                {% if config.DEBUG %}
+                <div class="pt-2">
+                    <button type="button" onclick="simulateAdminVietQrConfirm()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] shadow-xs transition-colors">
+                        <i class="fa-solid fa-bolt mr-1"></i> Xác nhận đã nhận CK VietQR (Local)
+                    </button>
+                </div>
+                {% endif %}
             </div>
         </div>
         <p id="admin-vietqr-error" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5"></p>
@@ -796,6 +803,27 @@
         .catch(err => {
             alert('Lỗi kết nối máy chủ: ' + err.message);
         });
+    }
+
+    async function simulateAdminVietQrConfirm() {
+        if (!activeInvoiceId) return;
+        const inv = invoices.find(x => x.id === activeInvoiceId);
+        if (!inv || !canConfirmPayment || inv.status !== 'pending') return;
+        try {
+            const res = await fetch(`/api/payment/simulate-confirm/${inv.id}`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                alert(data.message || 'Không thể xác nhận giao dịch VietQR.');
+                return;
+            }
+            const statusRes = await fetch(`/api/payment/status/${inv.id}`, { cache: 'no-store' });
+            const statusData = await statusRes.json();
+            if (statusRes.ok) {
+                applyAdminStatusUpdate(inv, statusData);
+            }
+        } catch (err) {
+            alert('Lỗi kết nối máy chủ: ' + err.message);
+        }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
