@@ -7,7 +7,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from core.database import get_db
 from core.mobile_auth import MobileAuthError, bearer, verify
-from core.payment import bank_ready, parse_transactions, webhook_authorized
+from core.payment import bank_ready, parse_transactions, sync_pending_invoices_from_sepay, webhook_authorized
 from core.scheduling import CalendarError
 from core.security import refresh_session_user, require_patient_access
 from models.billing_model import BillingModel
@@ -61,6 +61,11 @@ def status(invoice_id):
     invoice, error = requested_invoice(invoice_id)
     if error:
         return error
+    if invoice.get('trang_thai') == 'Chưa thanh toán':
+        if sync_pending_invoices_from_sepay([invoice]):
+            refreshed = BillingModel.get_invoice(invoice_id)
+            if refreshed:
+                invoice = refreshed
     state = {'Đã thanh toán': 'PAID', 'Chưa thanh toán': 'PENDING', 'Đã hủy': 'CANCELED'}.get(
         invoice['trang_thai'], 'UNKNOWN')
     payload_invoice = _json_safe(dict(invoice))

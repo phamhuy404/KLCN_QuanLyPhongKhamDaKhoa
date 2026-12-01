@@ -390,7 +390,12 @@ def lab_image(result_id):
 @contract
 def billing():
     from core.billing_policy import DEFAULT_BHYT_PERCENT, insurance_reduction
-    invoices = BillingModel.get_by_patient(patient_id())
+    from core.payment import sync_pending_invoices_from_sepay
+    pid = patient_id()
+    invoices = BillingModel.get_by_patient(pid)
+    if any(inv.get('trang_thai') == 'Chưa thanh toán' for inv in invoices):
+        if sync_pending_invoices_from_sepay(invoices):
+            invoices = BillingModel.get_by_patient(pid)
     patient = profile_data()
     raw_bhyt = str(patient.get('bhyt') or '').strip()
     has_bhyt = bool(raw_bhyt)
