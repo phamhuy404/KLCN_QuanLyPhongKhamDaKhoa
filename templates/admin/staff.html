@@ -112,8 +112,8 @@
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-1.5 flex flex-wrap gap-1">
         <button id="tab-schedules-btn" onclick="switchTab('schedules')" class="px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 bg-blue-50 text-blue-700 shadow-sm border border-blue-100">
             <i class="fa-solid fa-calendar-days"></i>
-            <span>Lịch trực toàn viện</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-200/70 text-blue-800">{{ schedules|length }}</span>
+            <span>{{ 'Lịch trực chuyên khoa' if user_role == 'BACSI' else ('Lịch trực bộ phận' if user_role in ['DUOCSI', 'KTV'] else 'Lịch trực toàn viện') }}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-200/70 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">{{ schedules|length }}</span>
         </button>
         <button id="tab-register-btn" onclick="switchTab('register')" class="px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-slate-50">
             <i class="fa-solid fa-clock"></i>
@@ -127,7 +127,7 @@
             {% if pending_approvals|length > 0 %}
             <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white animate-pulse">{{ pending_approvals|length }}</span>
             {% else %}
-            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-600">0</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200">0</span>
             {% endif %}
         </button>
         {% endif %}
@@ -135,7 +135,7 @@
         <button id="tab-rooms-btn" onclick="switchTab('rooms')" class="px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-slate-50">
             <i class="fa-solid fa-hospital-user"></i>
             <span>Quản lý Phòng khám</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700">{{ all_rooms|length if all_rooms else rooms|length }}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100">{{ all_rooms|length if all_rooms else rooms|length }}</span>
         </button>
         {% endif %}
                 <button id="tab-workstats-btn" onclick="switchTab('workstats')" class="px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-slate-50">
@@ -146,7 +146,7 @@
         <button id="tab-staff-btn" onclick="switchTab('staff')" class="px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900 hover:bg-slate-50">
             <i class="fa-solid fa-users"></i>
             <span>Đội ngũ Nhân sự và Tài khoản</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700">{{ staff_list|length }}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100">{{ staff_list|length }}</span>
         </button>
     </div>
 
@@ -728,7 +728,7 @@
         </div>
 
         <!-- Thanh điều khiển tuần và Nút xác nhận đăng ký -->
-        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 sticky top-4 z-20">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 lg:sticky lg:top-[72px] z-10">
             <div class="flex items-center gap-3">
                 <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
                     <button type="button" onclick="switchRegisterWeek('next1')" id="btn-reg-week1" class="px-3.5 py-2 rounded-lg transition bg-white text-indigo-700 shadow-sm">
@@ -1846,7 +1846,7 @@
             </div>
 
             <!-- Bảng danh sách các ca đã chọn -->
-            <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
+            <div class="max-h-56 overflow-auto border border-slate-200 rounded-xl">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">
                         <tr>
@@ -1966,7 +1966,7 @@
             </div>
 
             <!-- Bảng danh sách chi tiết nhân viên trong ca -->
-            <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+            <div class="border border-slate-200 rounded-xl overflow-x-auto shadow-xs">
                 <table class="w-full text-left text-xs" id="shift-modal-table">
                     <thead class="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200">
                         <tr>
@@ -2590,7 +2590,7 @@ async function renderTimetableGrid(weekType) {
                 </th>`;
 
     days.forEach(d => {
-        const todayBadge = d.is_today ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] bg-amber-400 text-amber-950 font-bold uppercase shadow-xs">Hôm nay</span>` : '';
+        const todayBadge = d.is_today ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] bg-amber-300 text-slate-900 font-bold uppercase shadow-xs">Hôm nay</span>` : '';
         html += `
                 <th class="py-2.5 px-2 border-r border-sky-500 last:border-r-0 text-center">
                     <div class="text-xs uppercase font-extrabold">${d.day_name}</div>

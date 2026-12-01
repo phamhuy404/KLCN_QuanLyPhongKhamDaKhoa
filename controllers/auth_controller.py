@@ -3,6 +3,7 @@ from models.user_model import UserModel
 from core.security import login_required, refresh_session_user, safe_next_url
 from core.validators import VIETNAMESE_NAME_PATTERN, VN_PHONE_PATTERN, FORBIDDEN_CHARS_PATTERN, sanitize_text, validate_email
 from core.password_reset import ResetError, send_otp, verify_otp, reset_password
+from core.rate_limit import check_limit, record_failure, clear_failures
 import secrets
 import time
 
@@ -61,6 +62,13 @@ def login():
     if request.method == 'POST':
         username = sanitize_text(request.form.get('username', ''))
         password = request.form.get('password', '').strip()
+        client_ip = request.remote_addr or 'unknown'
+        allowed, retry_after = check_limit(client_ip, username)
+        if not allowed:
+            return render_template(
+                'auth/login.html',
+                error=f'Bạn đã nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau {retry_after} giây.'
+            ), 429
 
         clean_phone = username.replace(' ', '').replace('.', '').replace('-', '')
         if clean_phone.startswith('+84'):
@@ -69,8 +77,10 @@ def login():
             clean_phone = '0' + clean_phone[2:]
         user = UserModel.authenticate(username, password, clean_phone=clean_phone)
         if not user:
+            record_failure(client_ip, username)
             return render_template('auth/login.html', error='Tên đăng nhập hoặc mật khẩu không chính xác!')
 
+        clear_failures(client_ip, username)
         session.clear()
         session['logged_in'] = True
         session['user'] = user

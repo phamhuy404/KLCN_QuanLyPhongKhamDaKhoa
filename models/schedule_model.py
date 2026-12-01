@@ -583,8 +583,57 @@ class ScheduleModel:
 
 
 
-        # Ưu tiên đưa ca trực của bản thân lên đầu danh sách nếu không phải admin
+        # Giới hạn ca trực theo đúng khoa đối với bác sĩ và ưu tiên đưa ca trực cá nhân lên đầu
 
+        if current_user and current_user.get('vai_tro') == 'BACSI':
+
+            raw_dept = current_user.get('chuyen_khoa_id')
+
+            if not raw_dept and current_user.get('bac_si_id'):
+
+                from models.user_model import UserModel
+
+                raw_dept = UserModel.get_doctor_department_id(current_user.get('bac_si_id'))
+
+            try:
+
+                my_dept_id = int(raw_dept) if raw_dept is not None and str(raw_dept).strip() != '' else None
+
+            except (TypeError, ValueError):
+
+                my_dept_id = None
+
+            if my_dept_id:
+
+                def _same_dept_doctor(row):
+
+                    if row['is_my_shift']:
+
+                        return True
+
+                    if row.get('ma_vai_tro') != 'BACSI':
+
+                        return False
+
+                    try:
+
+                        return int(row.get('chuyen_khoa_id')) == my_dept_id
+
+                    except (TypeError, ValueError):
+
+                        return False
+
+                rows = [r for r in rows if _same_dept_doctor(r)]
+
+            else:
+
+                rows = [r for r in rows if r['is_my_shift'] or r.get('ma_vai_tro') == 'BACSI']
+
+        elif current_user and current_user.get('vai_tro') in ('DUOCSI', 'KTV'):
+
+            target_role = current_user.get('vai_tro')
+
+            rows = [r for r in rows if r['is_my_shift'] or r.get('ma_vai_tro') == target_role]
 
         if current_user and not is_admin:
 
@@ -3182,5 +3231,48 @@ class ScheduleModel:
             'staff_stats': staff_stats_list,
             'shift_history': shift_history[:120]
         }
+
+    @staticmethod
+    def get_emr_next_slot_context(dept_id, ngay_hen, patient_id=None):
+        """Lấy ca trực đã duyệt, danh sách bác sĩ và lịch đã đặt để gợi ý lịch chuyển khoa."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT llv.bac_si_id, llv.ca_lam, llv.so_luong_kham_toi_da, llv.so_luong_da_dang_ky,
+                       nv.ho_ten AS ten_bac_si, bs.hoc_vi, pk.ten_phong
+                FROM lich_lam_viec llv
+                JOIN bac_si bs ON llv.bac_si_id = bs.id
+                JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+                LEFT JOIN phong_kham pk ON llv.phong_kham_id = pk.id
+                WHERE bs.chuyen_khoa_id = ?
+                  AND llv.ngay_lam = ?
+                  AND llv.trang_thai_duyet = 'DA_DUYET'
+                  AND (llv.trang_thai = 1 OR llv.trang_thai IS NULL)
+            ''', (dept_id, ngay_hen))
+            shifts = [dict(r) for r in cursor.fetchall()]
+
+            cursor.execute('''
+                SELECT bs.id, nv.ho_ten, bs.hoc_vi, pk.ten_phong
+                FROM bac_si bs
+                JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+                LEFT JOIN phong_kham pk ON bs.phong_kham_chinh_id = pk.id
+                WHERE bs.chuyen_khoa_id = ? AND nv.trang_thai = 1
+                ORDER BY bs.id ASC
+            ''', (dept_id,))
+            dept_doctors = [dict(r) for r in cursor.fetchall()]
+
+            cursor.execute('''
+                SELECT gio_hen, bac_si_id, benh_nhan_id
+                FROM lich_hen
+                WHERE ngay_hen = ?
+                  AND trang_thai NOT IN (N'Đã hủy', N'Hủy', 'cancelled')
+                  AND (chuyen_khoa_id = ? OR (? IS NOT NULL AND benh_nhan_id = ?))
+            ''', (ngay_hen, dept_id, patient_id, patient_id))
+            booked = [dict(r) for r in cursor.fetchall()]
+            return shifts, dept_doctors, booked
+        finally:
+            conn.close()
+
 
 

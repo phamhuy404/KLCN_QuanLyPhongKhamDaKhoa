@@ -83,6 +83,30 @@ def issue(cursor, account_id):
                 token_type='Bearer', expires_in=duration, expires_at=claims['exp'])
 
 
+def issue_current(account_id):
+    """Cấp Bearer token dùng kết nối hiện hành hoặc kết nối mới đóng tự động."""
+    from core.scheduling import current_connection
+    tx_conn = current_connection()
+    conn = tx_conn or get_db()
+    try:
+        return issue(conn.cursor(), account_id)
+    finally:
+        if tx_conn is None:
+            conn.close()
+
+
+def verify_bearer_session(token, for_logout=False):
+    """Xác thực Bearer token với kết nối đóng an toàn."""
+    from core.scheduling import current_connection
+    tx_conn = current_connection()
+    conn = tx_conn or get_db()
+    try:
+        return verify(conn.cursor(), token, for_logout=for_logout)
+    finally:
+        if tx_conn is None:
+            conn.close()
+
+
 def bearer():
     parts = request.headers.get('Authorization', '').split()
     if len(parts) != 2 or parts[0].lower() != 'bearer' or len(parts[1]) > 4096:

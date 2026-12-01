@@ -653,6 +653,22 @@ html.dark .text-teal-950 {
     color: #34d399 !important;
 }
 
+/* Light gradient panels in Dark Mode */
+html.dark [class*="bg-gradient-to-"].from-slate-50,
+html.dark [class*="bg-gradient-to-"].from-medical-50,
+html.dark [class*="bg-gradient-to-"].from-teal-50,
+html.dark [class*="bg-gradient-to-"].from-emerald-50,
+html.dark [class*="bg-gradient-to-"].from-sky-50,
+html.dark [class*="bg-gradient-to-"].from-blue-50,
+html.dark [class*="bg-gradient-to-"].from-indigo-50,
+html.dark [class*="bg-gradient-to-"].from-purple-50,
+html.dark [class*="bg-gradient-to-"].from-amber-50,
+html.dark [class*="bg-gradient-to-"].from-rose-50 {
+    background: linear-gradient(135deg, rgba(22, 33, 56, 0.96) 0%, rgba(16, 26, 44, 0.96) 100%) !important;
+    border-color: rgba(51, 65, 85, 0.72) !important;
+    color: #e2e8f0 !important;
+}
+
 /* 2. Banner Thong Bao Xanh Gradient */
 html.dark .from-teal-50.to-emerald-50,
 html.dark .bg-gradient-to-r.from-teal-50.to-emerald-50 {
@@ -706,6 +722,11 @@ html.dark .text-amber-950,
 html.dark .text-yellow-700,
 html.dark .text-orange-700 {
     color: #fbbf24 !important;
+}
+
+html.dark .bg-amber-300,
+html.dark .bg-amber-400 {
+    color: #0f172a !important;
 }
 
 /* 4. Do hong / Nguy hiem */
@@ -876,6 +897,9 @@ html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
 }
 
 html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-gray-50\/60:hover,
+html.dark .hover\:bg-slate-50\/50:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
 html.dark .hover\:bg-slate-50\/80:hover {
     background-color: #1e2b44 !important;
 }
@@ -940,6 +964,7 @@ html.dark .hover\:bg-medical-50\/70:hover {
     background-color: rgba(16, 185, 129, 0.2) !important;
 }
 
+html.dark .bg-amber-50\/50,
 html.dark .bg-amber-50\/60,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-50\/80,

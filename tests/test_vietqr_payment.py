@@ -129,25 +129,35 @@ class VietQRTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/payment/simulate-confirm/105').status_code, 404)
 
     def test_default_personal_vietqr_works_without_webhook_secret_while_webhook_stays_protected(self):
-        default_app = create_app({'TESTING': True, 'SECRET_KEY': 'isolated-test-secret-key-32bytes'})
-        with default_app.app_context():
-            self.assertEqual(default_app.config['BANK_ID'], 'MB')
-            self.assertEqual(default_app.config['BANK_ACCOUNT_NO'], '0774603405')
-            self.assertEqual(default_app.config['BANK_ACCOUNT_NAME'], 'PHAM QUOC HUY')
-            self.assertEqual(default_app.config['PAYMENT_WEBHOOK_SECRET'], '')
+        unconfigured_app = create_app({'TESTING': True, 'SECRET_KEY': 'isolated-test-secret-key-32bytes'})
+        with unconfigured_app.app_context():
+            self.assertFalse(bank_ready())
+
+        configured_app = create_app({
+            'TESTING': True,
+            'SECRET_KEY': 'isolated-test-secret-key-32bytes',
+            'BANK_ID': 'MB',
+            'BANK_ACCOUNT_NO': '0123456789',
+            'BANK_ACCOUNT_NAME': 'PHONG KHAM H2T'
+        })
+        with configured_app.app_context():
+            self.assertEqual(configured_app.config['BANK_ID'], 'MB')
+            self.assertEqual(configured_app.config['BANK_ACCOUNT_NO'], '0123456789')
+            self.assertEqual(configured_app.config['BANK_ACCOUNT_NAME'], 'PHONG KHAM H2T')
+            self.assertEqual(configured_app.config['PAYMENT_WEBHOOK_SECRET'], '')
             self.assertTrue(bank_ready())
             payment = payment_details({'id': 205, 'ma_hoa_don': 'HD2609205', 'thanh_tien': 150000})
         self.assertEqual(payment['bank_id'], 'MB')
-        self.assertEqual(payment['bank_account_no'], '0774603405')
-        self.assertEqual(payment['bank_account_name'], 'PHAM QUOC HUY')
-        self.assertIn('https://img.vietqr.io/image/MB-0774603405-compact2.png', payment['qr_url'])
-        self.assertIn('accountName=PHAM+QUOC+HUY', payment['qr_url'])
+        self.assertEqual(payment['bank_account_no'], '0123456789')
+        self.assertEqual(payment['bank_account_name'], 'PHONG KHAM H2T')
+        self.assertIn('https://img.vietqr.io/image/MB-0123456789-compact2.png', payment['qr_url'])
+        self.assertIn('accountName=PHONG+KHAM+H2T', payment['qr_url'])
 
-        with default_app.test_request_context('/api/payment/webhook', method='POST'):
+        with configured_app.test_request_context('/api/payment/webhook', method='POST'):
             self.assertFalse(webhook_authorized())
-        client = default_app.test_client()
+        client = configured_app.test_client()
         resp = client.post('/api/payment/webhook', json={
-            'id': 1, 'accountNumber': '0774603405', 'content': 'H2T205',
+            'id': 1, 'accountNumber': '0123456789', 'content': 'H2T205',
             'transferAmount': 150000, 'transferType': 'in'
         })
         self.assertEqual(resp.status_code, 401)
@@ -169,7 +179,13 @@ class VietQRTests(unittest.TestCase):
         self.assertEqual(payload, expected_unsigned + crc16_ccitt(expected_unsigned))
         self.assertEqual(payload, expected_unsigned + '2F2C')
 
-        default_app = create_app({'TESTING': True, 'SECRET_KEY': 'isolated-test-secret-key-32bytes'})
+        default_app = create_app({
+            'TESTING': True,
+            'SECRET_KEY': 'isolated-test-secret-key-32bytes',
+            'BANK_ID': 'MB',
+            'BANK_ACCOUNT_NO': '0774603405',
+            'BANK_ACCOUNT_NAME': 'H2T Care',
+        })
         with default_app.app_context():
             payment = payment_details({'id': 205, 'ma_hoa_don': 'HD2609205', 'thanh_tien': 150000})
         self.assertEqual(payment['bank_bin'], '970422')
@@ -232,6 +248,9 @@ class VietQRTests(unittest.TestCase):
             'TESTING': True,
             'SECRET_KEY': 'isolated-test-secret-key-32bytes',
             'DATABASE_CONNECTION_FACTORY': Connection,
+            'BANK_ID': 'MB',
+            'BANK_ACCOUNT_NO': '0123456789',
+            'BANK_ACCOUNT_NAME': 'PHONG KHAM H2T',
         })
         client = test_app.test_client()
         now = int(time.time())

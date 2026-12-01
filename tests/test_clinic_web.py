@@ -224,7 +224,7 @@ class MaintenanceTests(unittest.TestCase):
             def execute(self, *args): pass
             def fetchall(self): return [service]
             def close(self): pass
-        with patch('controllers.home_controller.get_db', return_value=Connection()):
+        with patch('models.clinic_model.get_db', return_value=Connection()):
             result = self.client.get('/pricing')
         self.assertEqual(result.status_code, 200)
         content = result.get_data(as_text=True)

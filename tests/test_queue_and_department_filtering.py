@@ -1,7 +1,22 @@
 import unittest
 from datetime import datetime
+from core.database import get_db
 from models.appointment_model import AppointmentModel
 
+
+def _sql_server_available():
+    try:
+        conn = get_db()
+        conn.close()
+        return True
+    except Exception:
+        return False
+
+
+_SQL_READY = _sql_server_available()
+
+
+@unittest.skipUnless(_SQL_READY, 'Yêu cầu SQL Server cục bộ đang hoạt động cho integration test')
 class TestQueueAndDepartmentFiltering(unittest.TestCase):
     def test_appointment_unavailable_detection(self):
         """Kiểm tra lịch hẹn quá hạn được đánh dấu Không khả dụng chuẩn xác."""

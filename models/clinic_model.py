@@ -860,3 +860,56 @@ class ClinicModel:
             'weekly_visits': weekly_visits,
             'top_icd_models': top_icd_models
         }
+
+    @staticmethod
+    def get_public_departments_bundle():
+        """Lấy dữ liệu chuyên khoa, phòng khám và dịch vụ cho trang danh sách chuyên khoa."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT id, ma_khoa, ten_khoa, mo_ta, icon, gia_kham_mac_dinh, trang_thai
+                FROM chuyen_khoa
+                WHERE trang_thai = 1
+                ORDER BY id ASC
+            """)
+            depts = [dict(r) for r in cursor.fetchall()]
+
+            cursor.execute("""
+                SELECT id, chuyen_khoa_id, ma_phong, ten_phong, vi_tri_tang
+                FROM phong_kham
+                WHERE trang_thai = 1
+                ORDER BY id ASC
+            """)
+            rooms = [dict(r) for r in cursor.fetchall()]
+
+            cursor.execute("""
+                SELECT id, chuyen_khoa_id, ma_dich_vu, ten_dich_vu, loai_dich_vu, don_gia, bhyt_chi_tra_pt, mo_ta
+                FROM dich_vu
+                WHERE trang_thai = 1
+                ORDER BY id ASC
+            """)
+            services = [dict(r) for r in cursor.fetchall()]
+            return depts, rooms, services
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_public_pricing_services():
+        """Lấy danh sách dịch vụ hoạt động kèm chuyên khoa cho bảng giá công khai."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT dv.id, dv.chuyen_khoa_id, dv.ma_dich_vu, dv.ten_dich_vu, dv.loai_dich_vu,
+                       dv.don_gia, dv.bhyt_chi_tra_pt, dv.mo_ta, dv.trang_thai,
+                       ck.ten_khoa, ck.icon, ck.ma_khoa
+                FROM dich_vu dv
+                LEFT JOIN chuyen_khoa ck ON dv.chuyen_khoa_id = ck.id
+                WHERE dv.trang_thai = 1 AND (dv.chuyen_khoa_id IS NULL OR ck.trang_thai = 1)
+                ORDER BY COALESCE(ck.id, 999), dv.loai_dich_vu, dv.id
+            """)
+            return [dict(r) for r in cursor.fetchall()]
+        finally:
+            conn.close()
+

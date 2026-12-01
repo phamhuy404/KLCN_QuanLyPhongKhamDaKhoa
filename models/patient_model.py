@@ -42,7 +42,13 @@ class PatientModel:
 
         cursor = conn.cursor()
 
-        where_clauses = []
+        where_clauses = [
+
+            "(b.ma_benh_nhan IS NULL OR b.ma_benh_nhan != 'BN_ADMIN')",
+
+            "(t.vai_tro_id IS NULL OR t.vai_tro_id != 1)"
+
+        ]
 
         params = []
 
@@ -213,6 +219,10 @@ class PatientModel:
                 WHERE bs.chuyen_khoa_id = ?
 
             )
+
+            AND (b.ma_benh_nhan IS NULL OR b.ma_benh_nhan != 'BN_ADMIN')
+
+            AND (t.vai_tro_id IS NULL OR t.vai_tro_id != 1)
 
             ORDER BY b.id ASC
 

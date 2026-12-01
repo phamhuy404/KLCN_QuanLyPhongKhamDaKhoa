@@ -15,6 +15,15 @@ class UserModel:
 
     """Model quản lý tài khoản người dùng, phân quyền và nhân sự."""
 
+    DEFAULT_AVATAR_URL = '/static/images/default-avatar.png'
+
+    @staticmethod
+    def _normalize_avatar(val):
+        text = str(val or '').strip()
+        if not text or text == 'default_doctor.png':
+            return UserModel.DEFAULT_AVATAR_URL
+        return text
+
 
 
 
@@ -792,7 +801,7 @@ class UserModel:
 
                 d['ten_hien_thi'] = f"BS. {clean_name}"
 
-
+            d['avatar'] = UserModel._normalize_avatar(d.get('avatar'))
 
         return doctors
 
@@ -974,7 +983,7 @@ class UserModel:
 
                 INSERT INTO bac_si (nhan_vien_id, chuyen_khoa_id, hoc_vi, kinh_nghiem, avatar, gia_kham, trang_thai_lam_viec)
 
-                VALUES (?, ?, N'Bác sĩ', N'Đang cập nhật hồ sơ', 'default_doctor.png', 150000.0, N'Đang làm việc')
+                VALUES (?, ?, N'Bác sĩ', N'Đang cập nhật hồ sơ', '/static/images/default-avatar.png', 150000.0, N'Đang làm việc')
 
             ''', (nhan_vien_id, chuyen_khoa_id))
 
@@ -1188,7 +1197,7 @@ class UserModel:
 
             kinh_nghiem = str(data.get('kinh_nghiem', '')).strip() or 'Nhiều năm kinh nghiệm công tác'
 
-            avatar = str(data.get('avatar', '')).strip() or 'default_doctor.png'
+            avatar = str(data.get('avatar', '')).strip() or UserModel.DEFAULT_AVATAR_URL
 
 
 
@@ -1318,7 +1327,9 @@ class UserModel:
 
         conn.close()
 
-
+        for s in staff_list:
+            if 'avatar' in s:
+                s['avatar'] = UserModel._normalize_avatar(s.get('avatar'))
 
         if not user_info:
 
@@ -1346,15 +1357,19 @@ class UserModel:
 
             if dept_id:
 
-                res = [s for s in staff_list if s.get('ma_vai_tro') == 'ADMIN' or (s.get('ma_vai_tro') == 'BACSI' and s.get('chuyen_khoa_id') == dept_id)]
+                res = [s for s in staff_list if s.get('ma_vai_tro') == 'BACSI' and s.get('chuyen_khoa_id') == dept_id]
 
             else:
 
-                res = [s for s in staff_list if s.get('ma_vai_tro') == 'ADMIN' or s.get('ma_vai_tro') == 'BACSI']
+                res = [s for s in staff_list if s.get('ma_vai_tro') == 'BACSI']
 
-            return sorted(res, key=lambda s: (0 if s.get('ma_vai_tro') == 'ADMIN' else 1))
+            return res
 
-        elif role in ['LETAN', 'DUOCSI', 'KTV']:
+        elif role in ['DUOCSI', 'KTV']:
+
+            return [s for s in staff_list if s.get('ma_vai_tro') == role]
+
+        elif role == 'LETAN':
 
             res = [s for s in staff_list if s.get('ma_vai_tro') == 'ADMIN' or s.get('ma_vai_tro') == role]
 
@@ -2613,6 +2628,7 @@ class UserModel:
 
 
         doctor = dict(row)
+        doctor['avatar'] = UserModel._normalize_avatar(doctor.get('avatar'))
 
         gia_goc = float(doctor.get('gia_kham') or 150000.0)
 
@@ -3397,4 +3413,172 @@ class UserModel:
             conn.close()
 
             return False, str(e)
+
+    @staticmethod
+    def get_doctor_id_by_account(account_id):
+        """Lấy mã bac_si.id theo tai_khoan_id."""
+        if not account_id:
+            return None
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                'SELECT bs.id FROM bac_si bs JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id WHERE nv.tai_khoan_id = ?',
+                (account_id,),
+            )
+            row = cursor.fetchone()
+            return row['id'] if row else None
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_staff_id_by_account(account_id):
+        """Lấy mã nhan_vien.id theo tai_khoan_id."""
+        if not account_id:
+            return None
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('SELECT id FROM nhan_vien WHERE tai_khoan_id = ?', (account_id,))
+            row = cursor.fetchone()
+            return row['id'] if row else None
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_doctor_department_id(doctor_id):
+        """Lấy chuyen_khoa_id của bác sĩ theo bac_si.id."""
+        if not doctor_id:
+            return None
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('SELECT chuyen_khoa_id FROM bac_si WHERE id = ?', (doctor_id,))
+            row = cursor.fetchone()
+            return row['chuyen_khoa_id'] if row else None
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_active_ktv_list(dept_id=None):
+        """Lấy danh sách kỹ thuật viên cận lâm sàng đang hoạt động."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            sql = '''
+                SELECT nv.id, nv.ho_ten, nv.chuyen_mon, nv.chuyen_khoa_id, nv.phong_kham_id, pk.ten_phong, pk.ma_phong
+                FROM nhan_vien nv
+                JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
+                LEFT JOIN phong_kham pk ON nv.phong_kham_id = pk.id
+                WHERE tk.vai_tro_id = 5 AND nv.trang_thai = 1
+            '''
+            params = ()
+            if dept_id:
+                sql += ' AND nv.chuyen_khoa_id IN (?, 8)'
+                params = (int(dept_id),)
+            sql += ' ORDER BY pk.ma_phong ASC, nv.ho_ten ASC'
+            cursor.execute(sql, params)
+            return [dict(r) for r in cursor.fetchall()]
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_public_support_staff():
+        """Lấy danh sách nhân sự hỗ trợ (Lễ tân, Dược sĩ, KTV) hiển thị công khai."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT nv.id, nv.ho_ten, nv.chuc_vu, nv.sdt, nv.email, v.ma_vai_tro, v.ten_vai_tro
+                FROM nhan_vien nv
+                JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
+                JOIN vai_tro v ON tk.vai_tro_id = v.id
+                WHERE v.ma_vai_tro IN ('LETAN', 'DUOCSI', 'KTV')
+                  AND nv.trang_thai = 1
+                  AND nv.ho_ten NOT LIKE '%Test%' AND nv.ho_ten NOT LIKE N'%Kiểm Thử%'
+                ORDER BY v.id, nv.id
+            """)
+            return [dict(r) for r in cursor.fetchall()]
+        finally:
+            conn.close()
+
+    @staticmethod
+    def find_accounts_by_identifier(identifier, include_role=False):
+        """Tìm tài khoản theo username, SĐT hoặc email phục vụ đăng nhập Mobile."""
+        from core.scheduling import current_connection
+        tx_conn = current_connection()
+        conn = tx_conn or get_db()
+        try:
+            cursor = conn.cursor()
+            if include_role:
+                cursor.execute('''SELECT DISTINCT t.id, t.password, t.trang_thai, v.ma_vai_tro
+                    FROM tai_khoan t
+                    LEFT JOIN vai_tro v ON t.vai_tro_id=v.id
+                    LEFT JOIN benh_nhan bn ON bn.tai_khoan_id=t.id
+                    LEFT JOIN nhan_vien nv ON nv.tai_khoan_id=t.id
+                    WHERE t.username=? OR t.sdt=? OR t.email=? OR bn.sdt=? OR bn.email=? OR nv.sdt=? OR nv.email=?''',
+                    (identifier,) * 7)
+            else:
+                cursor.execute('''SELECT DISTINCT t.id, t.password FROM tai_khoan t
+                    LEFT JOIN benh_nhan bn ON bn.tai_khoan_id=t.id
+                    LEFT JOIN nhan_vien nv ON nv.tai_khoan_id=t.id
+                    WHERE t.username=? OR t.sdt=? OR t.email=? OR bn.sdt=? OR bn.email=? OR nv.sdt=? OR nv.email=?''',
+                    (identifier,) * 7)
+            return [dict(r) for r in cursor.fetchall()]
+        finally:
+            if tx_conn is None:
+                conn.close()
+
+    @staticmethod
+    def check_mobile_account_exists(phone, email):
+        """Kiểm tra số điện thoại hoặc email đã tồn tại trên hệ thống chưa."""
+        from core.scheduling import current_connection
+        tx_conn = current_connection()
+        conn = tx_conn or get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''SELECT id FROM tai_khoan WHERE username=? OR sdt=? OR (? != '' AND LOWER(email)=?)
+                UNION ALL SELECT id FROM benh_nhan WHERE sdt=? OR (? != '' AND LOWER(email)=?)''',
+                (phone, phone, email, email, phone, email, email))
+            return cursor.fetchone() is not None
+        finally:
+            if tx_conn is None:
+                conn.close()
+
+    @staticmethod
+    def get_unique_account_id_by_username(username):
+        """Lấy ID duy nhất của tài khoản theo username."""
+        from core.scheduling import current_connection
+        tx_conn = current_connection()
+        conn = tx_conn or get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('SELECT id FROM tai_khoan WHERE username=?', (username,))
+            accounts = cursor.fetchall()
+            if len(accounts) != 1:
+                return None
+            return accounts[0]['id']
+        finally:
+            if tx_conn is None:
+                conn.close()
+
+    @staticmethod
+    def record_mobile_logout(account_id, jti, expires_at):
+        """Ghi log thu hồi token Mobile vào audit_log."""
+        import json
+        from core.scheduling import current_connection
+        tx_conn = current_connection()
+        conn = tx_conn or get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''INSERT INTO audit_log
+                (table_name,row_id,action,performed_by,performed_by_name,performed_at,reason,before_json,after_json)
+                VALUES (?,?,?,?,?,GETDATE(),?,NULL,?)''',
+                ('tai_khoan', account_id, 'MOBILE_LOGOUT', None, None,
+                 'Mobile logout', json.dumps({'jti': jti, 'expires_at': expires_at})))
+            if tx_conn is None:
+                conn.commit()
+        finally:
+            if tx_conn is None:
+                conn.close()
 

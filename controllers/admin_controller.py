@@ -22,8 +22,6 @@ from models.clinic_model import ClinicModel
 
 from models.user_model import UserModel
 
-from core.database import get_db
-
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
 
@@ -337,37 +335,12 @@ def emr():
     doc_id = curr_user.get('bac_si_id')
     current_doctor_dept_id = curr_user.get('chuyen_khoa_id') if user_role == 'BACSI' else None
     if user_role == 'BACSI' and not current_doctor_dept_id and doc_id:
-        from core.database import get_db
-        conn_d = get_db()
-        cur_d = conn_d.cursor()
-        cur_d.execute('SELECT chuyen_khoa_id FROM bac_si WHERE id = ?', (doc_id,))
-        row_d = cur_d.fetchone()
-        if row_d and row_d['chuyen_khoa_id']:
-            current_doctor_dept_id = row_d['chuyen_khoa_id']
-        conn_d.close()
+        current_doctor_dept_id = UserModel.get_doctor_department_id(doc_id)
 
     all_patients = visible_patients(include_history=True)
     # Bác sĩ chỉ xem bệnh nhân thuộc phụ trách (có lịch hẹn hoặc từng khám)
     if user_role == 'BACSI' and doc_id:
-        from core.database import get_db
-        conn = get_db()
-        cursor = conn.cursor()
-        cursor.execute('''
-            SELECT DISTINCT benh_nhan_id
-            FROM lich_hen
-            WHERE (bac_si_id = ? OR phong_kham_id IN (SELECT phong_kham_chinh_id FROM bac_si WHERE id = ?))
-              AND CAST(ngay_hen AS DATE) = CAST(GETDATE() AS DATE)
-              AND trang_thai IN (N'Đã tiếp nhận', N'Đã duyệt', N'Đã xác nhận', N'Đang khám', N'Chờ kết quả CLS')
-        ''', (doc_id, doc_id))
-        queue_ids = {r['benh_nhan_id'] for r in cursor.fetchall()}
-
-        cursor.execute('''
-            SELECT DISTINCT benh_nhan_id FROM lich_hen WHERE bac_si_id = ?
-            UNION
-            SELECT DISTINCT benh_nhan_id FROM phieu_kham WHERE bac_si_id = ?
-        ''', (doc_id, doc_id))
-        all_doc_patient_ids = {r['benh_nhan_id'] for r in cursor.fetchall()}
-        conn.close()
+        queue_ids, all_doc_patient_ids = AppointmentModel.get_doctor_emr_patient_sets(doc_id)
 
         queue_patients = [p for p in all_patients if p['id'] in queue_ids]
         doc_other_patients = [p for p in all_patients if p['id'] in (all_doc_patient_ids - queue_ids)]
@@ -442,25 +415,10 @@ def emr():
 
     doctors = UserModel.get_all_doctors()
     from core.catalog import get_all_catalogs
-    from core.database import get_db
     catalogs = get_all_catalogs()
-    conn_ktv = get_db()
-    cur_ktv = conn_ktv.cursor()
-    ktv_sql = '''
-        SELECT nv.id, nv.ho_ten, nv.chuyen_mon, nv.chuyen_khoa_id, nv.phong_kham_id, pk.ten_phong, pk.ma_phong
-        FROM nhan_vien nv
-        JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
-        LEFT JOIN phong_kham pk ON nv.phong_kham_id = pk.id
-        WHERE tk.vai_tro_id = 5 AND nv.trang_thai = 1
-    '''
-    ktv_params = ()
-    if user_role == 'BACSI' and current_doctor_dept_id:
-        ktv_sql += ' AND nv.chuyen_khoa_id IN (?, 8)'
-        ktv_params = (int(current_doctor_dept_id),)
-    ktv_sql += ' ORDER BY pk.ma_phong ASC, nv.ho_ten ASC'
-    cur_ktv.execute(ktv_sql, ktv_params)
-    ktv_list = [dict(r) for r in cur_ktv.fetchall()]
-    conn_ktv.close()
+    ktv_list = UserModel.get_active_ktv_list(
+        dept_id=current_doctor_dept_id if user_role == 'BACSI' else None
+    )
     all_emr_rooms = ClinicModel.get_all_rooms(active_only=True)
     emr_rooms = [
         r for r in all_emr_rooms
@@ -500,6 +458,20 @@ def lab():
     services = ClinicModel.get_all_services(active_only=True)
 
     departments = ClinicModel.get_all_departments(active_only=True)
+
+    if curr_user.get('vai_tro') == 'BACSI':
+
+        doc_dept_id = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        allowed_depts = {8}
+
+        if doc_dept_id:
+
+            allowed_depts.add(doc_dept_id)
+
+        departments = [d for d in departments if positive_id(d.get('id')) in allowed_depts]
+
+        services = [s for s in services if positive_id(s.get('chuyen_khoa_id')) in allowed_depts]
 
     raw_orders = MedicalRecordModel.get_all_lab_orders()
 
@@ -563,15 +535,13 @@ def pharmacy():
     }
 
     stats = {
-
         'tong_thuoc': len(medicines),
-
-        'sap_het_hang': len([m for m in medicines if (m.get('so_luong_ton') or 0) < 25]),
-
-        'can_han_dung': 0,
-
+        'sap_het_hang': len([
+            m for m in medicines
+            if (m.get('so_luong_ton') or 0) < (m.get('ton_kho_toi_thieu') if m.get('ton_kho_toi_thieu') is not None else 20)
+        ]),
+        'het_hang': len([m for m in medicines if (m.get('so_luong_ton') or 0) <= 0]),
         'cho_phat': len([p for p in prescriptions if p.get('trang_thai') in pending_dispense_statuses])
-
     }
 
     stock_movements = PharmacyModel.get_stock_movements()
@@ -722,6 +692,46 @@ def staff():
 
     all_rooms = ClinicModel.get_all_rooms(active_only=False)
 
+    if user_role == 'BACSI':
+
+        doc_dept_id = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        if not doc_dept_id and curr_user.get('bac_si_id'):
+
+            doc_dept_id = positive_id(UserModel.get_doctor_department_id(curr_user.get('bac_si_id')))
+
+        doctors = UserModel.get_all_doctors(chuyen_khoa_id=doc_dept_id) if doc_dept_id else []
+
+        roles = [r for r in roles if r.get('ma_vai_tro') == 'BACSI']
+
+        departments = [d for d in departments if doc_dept_id and positive_id(d.get('id')) == doc_dept_id]
+
+        all_rooms = [r for r in all_rooms if doc_dept_id and positive_id(r.get('chuyen_khoa_id')) == doc_dept_id]
+
+    elif user_role in ('DUOCSI', 'KTV'):
+
+        doctors = []
+
+        roles = [r for r in roles if r.get('ma_vai_tro') == user_role]
+
+        dept_id = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        if user_role == 'KTV':
+
+            allowed_depts = {8}
+
+            if dept_id:
+
+                allowed_depts.add(dept_id)
+
+        else:
+
+            allowed_depts = {dept_id} if dept_id else set()
+
+        departments = [d for d in departments if positive_id(d.get('id')) in allowed_depts]
+
+        all_rooms = [r for r in all_rooms if positive_id(r.get('chuyen_khoa_id')) in allowed_depts]
+
     rooms = [r for r in all_rooms if r.get('trang_thai') == 1]
 
     week_bounds = ScheduleModel.get_week_bounds()
@@ -774,93 +784,17 @@ def staff():
 
     if not doc_id and curr_user.get('id'):
 
-        conn = get_db()
+        doc_id = UserModel.get_doctor_id_by_account(curr_user['id'])
 
-        c = conn.cursor()
-
-        c.execute('SELECT bs.id FROM bac_si bs JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id WHERE nv.tai_khoan_id = ?', (curr_user['id'],))
-
-        r = c.fetchone()
-
-        conn.close()
-
-        if r:
-
-            doc_id = r['id']
+        if doc_id:
 
             curr_user['bac_si_id'] = doc_id
 
     if doc_id:
 
-        conn = get_db()
-
-        c = conn.cursor()
-
         today_str = datetime.now().strftime('%Y-%m-%d')
 
-        c.execute('''
-
-            SELECT lh.id, lh.ma_lich_hen, lh.ngay_hen, lh.gio_hen, bn.ho_ten AS ten_benh_nhan,
-
-                   ck.ten_khoa
-
-            FROM lich_hen lh
-
-            JOIN benh_nhan bn ON lh.benh_nhan_id = bn.id
-
-            JOIN chuyen_khoa ck ON lh.chuyen_khoa_id = ck.id
-
-            WHERE lh.bac_si_id = ? AND lh.ngay_hen >= ? AND lh.trang_thai NOT IN (N'Đã hủy', N'Đã khám', N'Hoàn thành')
-
-            ORDER BY lh.ngay_hen ASC, lh.gio_hen ASC
-
-        ''', (doc_id, today_str))
-
-        appts = [dict(r) for r in c.fetchall()]
-
-        c.execute('''
-
-            SELECT ngay_lam, ca_lam FROM lich_lam_viec
-
-            WHERE bac_si_id = ? AND ngay_lam >= ? AND trang_thai = 1
-
-        ''', (doc_id, today_str))
-
-        existing_shifts = {(str(s['ngay_lam'])[:10], int(s['ca_lam'])) for s in c.fetchall()}
-
-        from models.appointment_model import AppointmentModel
-
-        shift_names = {1: 'Sáng (07:00 - 11:30)', 2: 'Chiều (13:30 - 17:00)', 3: 'Tối (17:30 - 20:30)'}
-
-        for a in appts:
-
-            w_date = str(a['ngay_hen'])[:10]
-
-            w_time = str(a['gio_hen'])[:5]
-
-            shift_num = AppointmentModel.get_shift_from_time(w_time)
-
-            if (w_date, int(shift_num)) not in existing_shifts:
-
-                a['ca_lam'] = shift_num
-
-                a['ten_ca'] = shift_names.get(shift_num, f"Ca {shift_num}")
-
-                a['gio_hen_fmt'] = w_time
-
-                try:
-
-                    a['ngay_hen_fmt'] = datetime.strptime(w_date, '%Y-%m-%d').strftime('%d/%m/%Y')
-
-                except Exception:
-
-                    a['ngay_hen_fmt'] = w_date
-
-                a['ngay_hen_raw'] = w_date
-
-                unregistered_doctor_appointments.append(a)
-
-        conn.close()
+        unregistered_doctor_appointments = AppointmentModel.get_doctor_unregistered_appointments(doc_id, today_str)
 
     active_tab = request.args.get('tab', 'schedules')
 
@@ -1002,6 +936,8 @@ def feedbacks():
 
     from models.feedback_model import FeedbackModel
 
+    curr_user = session.get('user', {})
+
     status_filter = request.args.get('status', 'ALL')
 
     topic_filter = request.args.get('topic', 'ALL')
@@ -1009,6 +945,32 @@ def feedbacks():
     feedback_list = FeedbackModel.get_all(filter_status=status_filter, filter_topic=topic_filter)
 
     suggestion_list = FeedbackModel.get_all_suggestions()
+
+    if curr_user.get('vai_tro') == 'BACSI':
+
+        doc_dept_id = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        if not doc_dept_id and curr_user.get('bac_si_id'):
+
+            doc_dept_id = positive_id(UserModel.get_doctor_department_id(curr_user.get('bac_si_id')))
+
+        doc_id = positive_id(curr_user.get('bac_si_id'))
+
+        feedback_list = [
+
+            fb for fb in feedback_list
+
+            if fb.get('phieu_kham_id') and (
+
+                (doc_dept_id and positive_id(fb.get('chuyen_khoa_id')) == doc_dept_id)
+
+                or (doc_id and positive_id(fb.get('bac_si_id')) == doc_id)
+
+            )
+
+        ]
+
+        suggestion_list = []
 
     return render_template(
 
@@ -1132,11 +1094,11 @@ def toggle_account_status(account_id=None):
 
 @admin_bp.route('/accounts/create-staff', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN')
+@roles_required('ADMIN')
 
 def create_staff_account():
 
-    """Tạo mới tài khoản nhân viên, tiếp tân hoặc bác sĩ (chặn Tiếp tân tạo ADMIN)."""
+    """Tạo mới tài khoản nhân viên, tiếp tân hoặc bác sĩ (chỉ ADMIN)."""
 
     data = request.form.to_dict()
 
@@ -1303,7 +1265,7 @@ def import_csv(module):
 
 @admin_bp.route('/doctors/create', methods=['POST'])
 
-@roles_required('ADMIN', 'LETAN')
+@roles_required('ADMIN')
 
 
 
@@ -1444,6 +1406,20 @@ def doctors():
     rooms = ClinicModel.get_all_rooms(active_only=True)
 
     roles = UserModel.get_all_roles()
+
+    if curr_user.get('vai_tro') == 'BACSI':
+
+        doc_dept_id = positive_id(curr_user.get('chuyen_khoa_id'))
+
+        if not doc_dept_id and curr_user.get('bac_si_id'):
+
+            doc_dept_id = positive_id(UserModel.get_doctor_department_id(curr_user.get('bac_si_id')))
+
+        departments = [d for d in departments if doc_dept_id and positive_id(d.get('id')) == doc_dept_id]
+
+        rooms = [r for r in rooms if doc_dept_id and positive_id(r.get('chuyen_khoa_id')) == doc_dept_id]
+
+        roles = [r for r in roles if r.get('ma_vai_tro') == 'BACSI']
 
     return render_template(
 
@@ -1603,21 +1579,9 @@ def my_doctor_profile():
 
     if not doctor_id and curr_user.get('id'):
 
-        from core.database import get_db
+        doctor_id = UserModel.get_doctor_id_by_account(curr_user['id'])
 
-        conn = get_db()
-
-        cursor = conn.cursor()
-
-        cursor.execute('SELECT bs.id FROM bac_si bs JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id WHERE nv.tai_khoan_id = ?', (curr_user['id'],))
-
-        r = cursor.fetchone()
-
-        conn.close()
-
-        if r:
-
-            doctor_id = r[0]
+        if doctor_id:
 
             curr_user['bac_si_id'] = doctor_id
 
@@ -2122,14 +2086,7 @@ def _doctor_department_id(bac_si_id):
     doc_id = positive_id(bac_si_id)
     if not doc_id:
         return None
-    conn = get_db()
-    try:
-        cursor = conn.cursor()
-        cursor.execute('SELECT chuyen_khoa_id FROM bac_si WHERE id = ?', (doc_id,))
-        row = cursor.fetchone()
-        return positive_id(row.get('chuyen_khoa_id')) if row else None
-    finally:
-        conn.close()
+    return positive_id(UserModel.get_doctor_department_id(doc_id))
 
 
 @admin_bp.route('/prescription/<string:prescription_id>/pdf')

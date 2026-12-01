@@ -95,7 +95,7 @@
                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
                     <i class="fa-solid fa-magnifying-glass text-xs"></i>
                 </span>
-                <input type="text" id="search-lab" onkeyup="filterLabOrders()" 
+                <input type="text" id="search-lab" oninput="filterLabOrders()" onkeyup="filterLabOrders()" 
                        placeholder="Tìm theo Mã CĐ, Tên bệnh nhân, Mã BN, Kỹ thuật..." 
                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20 transition-all">
             </div>
@@ -265,7 +265,7 @@
         loai: o.loai || 'Xét nghiệm',
         bac_si: o.bac_si,
         gio: (o.thoi_gian_chi_dinh || '').toString().slice(11, 16) || '08:30',
-        status: (o.trang_thai === 'Đã hoàn thành' || o.trang_thai === 'Đã duyệt' || o.trang_thai === 'DA_DUYET') ? 'completed' : ((o.trang_thai === 'Đang thực hiện' || o.trang_thai === 'Chờ duyệt' || o.trang_thai === 'Đã có kết quả') ? 'processing' : 'waiting'),
+        status: (o.trang_thai === 'Đã hoàn thành' || o.trang_thai === 'Đã duyệt' || o.trang_thai === 'DA_DUYET' || o.trang_thai === 'Hoàn thành') ? 'completed' : ((o.trang_thai === 'Đang thực hiện' || o.trang_thai === 'Chờ duyệt' || o.trang_thai === 'Đã có kết quả') ? 'processing' : 'waiting'),
         trang_thai_raw: o.trang_thai || '',
         trang_thai_thanh_toan: o.trang_thai_thanh_toan || 'Chưa thanh toán',
         ket_qua: o.ket_qua || '',
@@ -544,7 +544,7 @@
         modalSelectedLabImages = parseImageFiles(o.file_ket_qua);
         renderLabThumbnails();
 
-        const isApproved = !!o.bac_si_duyet || o.status === 'completed';
+        const isApproved = o.status === 'completed';
         const warningEl = document.getElementById('modal-approved-warning');
         const saveBtn = document.getElementById('btn-save-result');
         const redoBtn = document.getElementById('btn-redo-result');

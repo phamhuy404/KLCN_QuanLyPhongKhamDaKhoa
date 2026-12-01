@@ -1,4 +1,5 @@
 <!-- FOOTER CHUNG HỆ THỐNG PHÒNG KHÁM / BỆNH VIỆN H2T HEALTHCARE -->
+<input type="hidden" id="global-csrf-token" value="{{ csrf_token() }}">
 <footer id="clinic-footer" class="bg-white border-t border-slate-200 mt-auto text-slate-600 text-xs"
         data-clinic-lat="{{ clinic_info.lat if clinic_info else 10.806689 }}"
         data-clinic-lng="{{ clinic_info.lng if clinic_info else 106.628581 }}"

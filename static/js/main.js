@@ -967,9 +967,13 @@ window.handleChimeAlertClick = function(notifId, targetUrl) {
 
 // Polling định kỳ kiểm tra gọi khám tự động và cảnh báo nguy kịch
 function checkRealtimeNotificationsAndQueue() {
-    const isAuthenticated = Boolean(document.querySelector('a[href*="/logout"]') || window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/patient'));
+    const path = window.location.pathname || '';
+    const isAuthenticated = Boolean(document.querySelector('a[href*="/logout"]') || path.startsWith('/admin') || path.startsWith('/patient'));
     if (!isAuthenticated) return;
-    fetch('/api/queue/auto-call', { method: 'POST' }).catch(() => {});
+    const userRole = ((document.body && document.body.dataset && document.body.dataset.userRole) || '').toUpperCase();
+    if (path.startsWith('/admin') && ['ADMIN', 'LETAN', 'BACSI'].includes(userRole)) {
+        fetch('/api/queue/auto-call', { method: 'POST' }).catch(() => {});
+    }
     fetch('/api/notifications')
         .then(res => res.json())
         .then(data => {
@@ -1039,3 +1043,59 @@ document.addEventListener('submit', function(e) {
         }
     }
 });
+
+// Tự động đính kèm CSRF token cho các yêu cầu fetch cùng nguồn và biểu mẫu POST
+(function() {
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content) return meta.content;
+        const hidden = document.getElementById('global-csrf-token');
+        return hidden ? hidden.value : '';
+    }
+
+    function ensureFormCsrfTokens(root) {
+        const token = getCsrfToken();
+        if (!token || !root || !root.querySelectorAll) return;
+        root.querySelectorAll('form').forEach((form) => {
+            const method = (form.getAttribute('method') || 'GET').toUpperCase();
+            if (method === 'GET' || method === 'HEAD') return;
+            if (!form.querySelector('input[name="csrf_token"]')) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'csrf_token';
+                input.value = token;
+                form.appendChild(input);
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        ensureFormCsrfTokens(document);
+    });
+    document.addEventListener('submit', function(e) {
+        if (e.target && e.target.tagName === 'FORM') {
+            ensureFormCsrfTokens(e.target.parentNode || document);
+        }
+    }, true);
+
+    if (typeof window.fetch === 'function') {
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = function(resource, init) {
+            const opts = init ? Object.assign({}, init) : {};
+            const method = (opts.method || (resource && resource.method) || 'GET').toUpperCase();
+            if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+                const urlStr = typeof resource === 'string' ? resource : (resource && resource.url) || '';
+                const isSameOrigin = !urlStr || urlStr.startsWith('/') || urlStr.startsWith(window.location.origin);
+                const token = getCsrfToken();
+                if (isSameOrigin && token) {
+                    const headers = new Headers(opts.headers || (resource && resource.headers) || {});
+                    if (!headers.has('X-CSRF-Token')) {
+                        headers.set('X-CSRF-Token', token);
+                    }
+                    opts.headers = headers;
+                }
+            }
+            return originalFetch(resource, opts);
+        };
+    }
+})();

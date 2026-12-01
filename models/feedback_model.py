@@ -60,10 +60,14 @@ class FeedbackModel:
         cursor = conn.cursor()
 
         sql = '''
-            SELECT ph.*, bn.ma_benh_nhan, bn.ho_ten AS ten_benh_nhan, bn.sdt AS sdt_benh_nhan, pk.ma_phieu
+            SELECT ph.*, bn.ma_benh_nhan, bn.ho_ten AS ten_benh_nhan, bn.sdt AS sdt_benh_nhan,
+                   pk.ma_phieu, pk.bac_si_id,
+                   COALESCE(pk_dept.chuyen_khoa_id, bs_pk.chuyen_khoa_id) AS chuyen_khoa_id
             FROM phan_hoi ph
             JOIN benh_nhan bn ON ph.benh_nhan_id = bn.id
             LEFT JOIN phieu_kham pk ON ph.phieu_kham_id = pk.id
+            LEFT JOIN phong_kham pk_dept ON pk.phong_kham_id = pk_dept.id
+            LEFT JOIN bac_si bs_pk ON pk.bac_si_id = bs_pk.id
             WHERE 1=1
         '''
         params = []

@@ -12,8 +12,9 @@ import config
 from flask import current_app, has_app_context
 
 
-# Ghi nhớ instance SQL Server kết nối thành công để tránh chờ timeout ở các lần khởi tạo mới
+# Ghi nhớ instance và driver SQL Server kết nối thành công để tránh chờ timeout
 _preferred_sql_server = None
+_preferred_sql_driver = None
 _SERVER_CACHE_FILE = os.path.join(tempfile.gettempdir(), 'h2t_preferred_sql_server.txt')
 
 
@@ -315,53 +316,43 @@ def get_db():
 
     cfg = config.SQLSERVER_CONFIG
 
-    global _preferred_sql_server
+    global _preferred_sql_server, _preferred_sql_driver
     if _preferred_sql_server is None:
         _preferred_sql_server = _read_cached_server()
     servers_to_try = [_preferred_sql_server, cfg.get('server', 'localhost'),
                       'localhost', r'.\SQLEXPRESS', r'localhost\SQLEXPRESS', '.']
+    drivers_to_try = [_preferred_sql_driver, cfg.get('driver'),
+                      '{ODBC Driver 18 for SQL Server}', '{ODBC Driver 17 for SQL Server}']
 
     seen = set()
-
     unique_servers = [s for s in servers_to_try if s and not (s in seen or seen.add(s))]
-
-
+    seen_drv = set()
+    unique_drivers = [d for d in drivers_to_try if d and not (d in seen_drv or seen_drv.add(d))]
 
     last_err = None
 
     for attempt in range(2):
+        for drv in unique_drivers:
+            for srv in unique_servers:
+                trust_cert = str(cfg.get('TrustServerCertificate', '')).strip().lower()
+                extra_cert = "TrustServerCertificate=yes;" if (trust_cert in ('yes', 'true', '1') or '18' in str(drv)) else ""
+                if cfg.get('trusted_connection', 'yes').lower() == 'yes':
+                    conn_str = f"DRIVER={drv};SERVER={srv};DATABASE={cfg['database']};Trusted_Connection=yes;{extra_cert}"
+                else:
+                    conn_str = f"DRIVER={drv};SERVER={srv};DATABASE={cfg['database']};UID={cfg['uid']};PWD={cfg['pwd']};{extra_cert}"
 
-        for srv in unique_servers:
-
-            trust_cert = str(cfg.get('TrustServerCertificate', '')).strip().lower()
-            extra_cert = "TrustServerCertificate=yes;" if (trust_cert in ('yes', 'true', '1') or '18' in str(cfg.get('driver', ''))) else ""
-            if cfg.get('trusted_connection', 'yes').lower() == 'yes':
-
-                conn_str = f"DRIVER={cfg['driver']};SERVER={srv};DATABASE={cfg['database']};Trusted_Connection=yes;{extra_cert}"
-
-            else:
-
-                conn_str = f"DRIVER={cfg['driver']};SERVER={srv};DATABASE={cfg['database']};UID={cfg['uid']};PWD={cfg['pwd']};{extra_cert}"
-
-            try:
-
-                raw_conn = pyodbc.connect(conn_str, timeout=2)
-
-                if _preferred_sql_server != srv:
-                    _preferred_sql_server = srv
-                    _write_cached_server(srv)
-                conn = UnifiedConnection(raw_conn, server=srv)
-
-                return conn
-
-            except Exception as e:
-
-                last_err = e
-
-                continue
+                try:
+                    raw_conn = pyodbc.connect(conn_str, timeout=2)
+                    _preferred_sql_driver = drv
+                    if _preferred_sql_server != srv:
+                        _preferred_sql_server = srv
+                        _write_cached_server(srv)
+                    return UnifiedConnection(raw_conn, server=srv)
+                except Exception as e:
+                    last_err = e
+                    continue
 
         if attempt == 0:
-
             time.sleep(0.3)
 
     raise last_err

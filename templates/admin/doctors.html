@@ -31,7 +31,7 @@
             </p>
         </div>
         <div class="flex items-center gap-2.5 flex-wrap">
-            {% if curr_user.get('vai_tro') in ['ADMIN', 'LETAN'] %}
+            {% if curr_user.get('vai_tro') == 'ADMIN' %}
 
             <button onclick="openCreateDoctorModal()" 
                     class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md shadow-teal-600/20 transition-all flex items-center gap-2 cursor-pointer">
@@ -104,10 +104,12 @@
                 <select id="staff-filter-role" onchange="applyStaffFilters()" class="text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none bg-slate-50 focus:bg-white font-medium text-slate-700">
                     <option value="">Tất cả vị trí & vai trò</option>
                     <option value="BACSI">🩺 Bác sĩ chuyên khoa</option>
+                    {% if curr_user.get('vai_tro') != 'BACSI' %}
                     <option value="LETAN">🎧 Nhân viên Tiếp tân / Lễ tân</option>
                     <option value="KTV">🔬 Kỹ thuật viên xét nghiệm</option>
                     <option value="DUOCSI">💊 Dược sĩ nhà thuốc</option>
                     <option value="ADMIN">🛡️ Ban Quản trị</option>
+                    {% endif %}
                 </select>
                 <!-- Lọc Chuyên khoa / Bộ phận -->
                 <select id="staff-filter-dept" onchange="applyStaffFilters()" class="text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none bg-slate-50 focus:bg-white font-medium text-slate-700">
@@ -115,8 +117,10 @@
                     {% for ck in departments %}
                     <option value="{{ ck.ten_khoa }}">{{ ck.ten_khoa }}</option>
                     {% endfor %}
+                    {% if curr_user.get('vai_tro') != 'BACSI' %}
                     <option value="Hành chính">Hành chính / Tiếp đón</option>
                     <option value="Ban Quản trị">Ban Quản trị</option>
+                    {% endif %}
                 </select>
                 <!-- Lọc Trạng thái -->
                 <select id="staff-filter-status" onchange="applyStaffFilters()" class="text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none bg-slate-50 focus:bg-white font-medium text-slate-700">

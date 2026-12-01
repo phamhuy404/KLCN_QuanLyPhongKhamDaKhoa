@@ -46,7 +46,7 @@ flowchart TD
         HomeController["home_controller.py (Trang chủ, Bảng giá, Chuyên khoa, Bác sĩ)"]
         PatientController["patient_controller.py (Đặt lịch ma trận, Bệnh án, Viện phí)"]
         AdminController["admin_controller.py (EMR, Tiếp đón, Kho dược, Viện phí, Báo cáo)"]
-        ApiController["api_controller.py (REST API nội bộ)"]
+        ApiController["controllers/api/ (REST API nội bộ theo phân hệ)"]
         MobileController["mobile_patient_controller.py & mobile_auth_controller.py"]
     end
     
@@ -102,18 +102,20 @@ sequenceDiagram
 
 ```text
 KLCN_QuanLyPhongKhamDaKhoa/
-├── app.py                         # Điểm khởi chạy ứng dụng Flask, cấu hình Blueprints & Middleware
-├── config.py                      # Cấu hình kết nối SQL Server, SMTP, Auto-backup, Tọa độ bản đồ
-├── requirements.txt               # Danh mục thư viện Python phụ thuộc
+├── app.py                         # Điểm khởi chạy ứng dụng Flask, cấu hình Blueprints và Middleware
+├── config.py                      # Cấu hình kết nối SQL Server, SMTP, VietQR, Auto-backup, Tọa độ bản đồ
+├── .env.example                   # Mẫu biến môi trường cho triển khai và cấu hình cục bộ
+├── requirements.txt               # Danh mục thư viện Python phụ thuộc (flask, pyodbc, pillow, reportlab, qrcode)
 ├── README.md                      # Tài liệu kỹ thuật tổng quan và hướng dẫn dự án
-├── HUONGDAN.md                    # Cẩm nang hướng dẫn chi tiết cài đặt, cấu hình & kiểm thử
+├── HUONGDAN.md                    # Cẩm nang hướng dẫn chi tiết cài đặt, cấu hình và kiểm thử
 ├── run_mobile_auth_test_server.py # Server phụ trợ kiểm thử Mobile API độc lập
 │
-├── controllers/                   # Tầng điều khiển nghiệp vụ (Controllers)
+├── controllers/                   # Tầng điều khiển nghiệp vụ (Thin Controllers)
+│   ├── api/                       #   - REST API nội bộ chia theo 9 phân hệ (appointments, emr, lab, pharmacy, billing...)
 │   ├── admin_controller.py        #   - Nghiệp vụ quản trị: EMR, tiếp đón, kho dược, viện phí, nhân sự
-│   ├── api_controller.py          #   - Toàn bộ REST API phục vụ Web App
-│   ├── auth_controller.py         #   - Xác thực: Đăng nhập (Username/SĐT/Mã), đăng ký, đổi mật khẩu
-│   ├── home_controller.py         #   - Cổng công cộng: Trang chủ, bảng giá, chuyên khoa, bác sĩ, bảo trì
+│   ├── api_controller.py          #   - Facade tương thích ngược re-export api_bp từ controllers/api/
+│   ├── auth_controller.py         #   - Xác thực: Đăng nhập (Username/SĐT/Mã), đăng ký, đổi mật khẩu, Rate Limit
+│   ├── home_controller.py         #   - Cổng công cộng: Trang chủ, bảng giá, chuyên khoa, bác sĩ, Kiosk công khai, bảo trì
 │   ├── mobile_auth_controller.py  #   - REST API xác thực cho ứng dụng di động
 │   ├── mobile_patient_controller.py # - REST API nghiệp vụ bệnh nhân cho ứng dụng di động
 │   └── patient_controller.py      #   - Cổng bệnh nhân: Đặt lịch ma trận, bệnh án, kết quả CLS, viện phí
@@ -177,10 +179,11 @@ KLCN_QuanLyPhongKhamDaKhoa/
 
 Chi tiết từng bước cấu hình vui lòng xem tại file [`HUONGDAN.md`](HUONGDAN.md). Dưới đây là tóm tắt nhanh:
 
-### Bước 1: Cài đặt thư viện phụ thuộc
+### Bước 1: Cài đặt thư viện phụ thuộc và cấu hình biến môi trường
 ```powershell
 pip install -r requirements.txt
 ```
+Bao gồm `flask`, `pyodbc`, `pillow`, `reportlab` (xuất PDF đơn thuốc và phiếu chỉ định) và `qrcode` (tạo mã VietQR ngoại tuyến). Tham khảo tệp `.env.example` để thiết lập biến môi trường (`SQL_SERVER_NAME`, `SQL_ODBC_DRIVER`, `BANK_*`, `SMTP_*`, `FLASK_DEBUG`).
 
 ### Bước 2: Đồng bộ Cơ sở dữ liệu tự động (1-Click)
 Chạy lệnh đồng bộ tự động để hệ thống tự động phát hiện instance SQL Server, kiểm tra driver ODBC và nạp đầy đủ toàn bộ 28 bảng dữ liệu chuẩn y khoa:
@@ -484,16 +487,11 @@ Dự án cung cấp hệ thống 214 routes với bộ REST API đầy đủ ph�
 
 ---
 
-## 10. KIỂM THỬ & ĐẢM BẢO CHẤT LƯỢNG
+## 10. KIỂM THỬ VÀ ĐẢM BẢO CHẤT LƯỢNG
 
-Toàn bộ **33 bộ Unit test** hồi quy tại [`tests/test_mobile_patient_api.py`](tests/test_mobile_patient_api.py) vượt qua 100%:
+Chạy toàn bộ bộ kiểm thử tự động (79 bài kiểm thử bao gồm BHYT, thanh toán VietQR, Mobile API, bảo mật CSRF/Rate Limit, phân quyền và kiến trúc):
 ```powershell
-python -m unittest discover tests
-```
-
-Chạy kiểm thử tích hợp chuyên sâu (BHYT, giá gốc niêm yết, tự động chọn khi đặt khám):
-```powershell
-python scratch/test_preselection_booking.py
+python -m unittest discover -s tests -v
 ```
 
 ---

@@ -3,12 +3,12 @@ import os
 
 # Cấu hình ứng dụng Flask
 SECRET_KEY = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
-DEBUG = True
+DEBUG = os.environ.get('FLASK_DEBUG', 'true').lower() in ('true', '1', 'yes')
 
-# Cấu hình VietQR mặc định (có thể ghi đè qua biến môi trường)
-BANK_ID = os.environ.get('BANK_ID', 'MB').strip().upper()
-BANK_ACCOUNT_NO = os.environ.get('BANK_ACCOUNT_NO', '0774603405').strip()
-BANK_ACCOUNT_NAME = os.environ.get('BANK_ACCOUNT_NAME', 'PHAM QUOC HUY').strip()
+# Cấu hình VietQR (đọc từ biến môi trường, không lưu thông tin cá nhân mặc định)
+BANK_ID = os.environ.get('BANK_ID', '').strip().upper()
+BANK_ACCOUNT_NO = os.environ.get('BANK_ACCOUNT_NO', '').strip()
+BANK_ACCOUNT_NAME = os.environ.get('BANK_ACCOUNT_NAME', '').strip()
 PAYMENT_WEBHOOK_SECRET = os.environ.get('PAYMENT_WEBHOOK_SECRET', '').strip()
 SEPAY_API_TOKEN = os.environ.get('SEPAY_API_TOKEN', '').strip()
 
@@ -26,7 +26,7 @@ DB_ENGINE = 'sqlserver'
 
 # Cấu hình kết nối Microsoft SQL Server
 SQLSERVER_CONFIG = {
-    'driver': '{ODBC Driver 18 for SQL Server}',
+    'driver': os.environ.get('SQL_ODBC_DRIVER', '{ODBC Driver 18 for SQL Server}'),
     'server': os.environ.get('SQL_SERVER_NAME', 'localhost'),
     'database': 'quan_ly_phong_kham',
     'trusted_connection': 'yes',

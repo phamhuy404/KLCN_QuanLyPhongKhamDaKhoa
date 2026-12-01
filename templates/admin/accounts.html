@@ -235,7 +235,7 @@
                 <i class="fa-solid fa-id-card-clip"></i>
                 <span>Xem Thẻ Bác Sĩ</span>
             </a>
-            {% elif current_role in ['LETAN', 'DUOCSI', 'KTV'] %}
+            {% elif is_admin and current_role in ['LETAN', 'DUOCSI', 'KTV'] %}
             <button type="button" data-role="{{ current_role }}" onclick="openCreateStaffModal(this.dataset.role)" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs whitespace-nowrap shadow-sm transition-all flex items-center gap-1.5">
                 <i class="fa-solid fa-plus text-medical-600"></i>
                 <span>Thêm Mới</span>

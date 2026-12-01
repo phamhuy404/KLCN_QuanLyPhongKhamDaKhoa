@@ -92,8 +92,8 @@
                 <i class="fa-solid fa-calendar-xmark"></i>
             </div>
             <div>
-                <span class="text-xs text-slate-400 font-medium">Cận hạn dùng (&lt; 3 tháng)</span>
-                <h4 class="text-xl font-bold text-slate-900 mt-0.5">{{ stats.can_han_dung }} <span class="text-xs font-normal text-rose-600 font-semibold">loại</span></h4>
+                <span class="text-xs text-slate-400 font-medium">Hết hàng trong kho</span>
+                <h4 class="text-xl font-bold text-slate-900 mt-0.5">{{ stats.het_hang }} <span class="text-xs font-normal text-rose-600 font-semibold">loại</span></h4>
             </div>
         </div>
 
@@ -129,7 +129,7 @@
                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
                     <i class="fa-solid fa-magnifying-glass text-xs"></i>
                 </span>
-                <input type="text" id="search-medicine" onkeyup="filterMedicines()" placeholder="Tìm tên thuốc, hoạt chất, mã thuốc..." 
+                <input type="text" id="search-medicine" oninput="filterMedicines()" onkeyup="filterMedicines()" placeholder="Tìm tên thuốc, hoạt chất, mã thuốc..." 
                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:border-medical-500 transition-all">
             </div>
 
@@ -416,9 +416,10 @@ async function showStockHistory(id) {
         hoat_chat: m.hoat_chat || 'Hoạt chất chuẩn',
         dvt: m.don_vi_tinh || m.dvt || 'Viên',
         ton: m.so_luong_ton !== undefined ? m.so_luong_ton : (m.ton || 0),
+        min_ton: (m.ton_kho_toi_thieu !== undefined && m.ton_kho_toi_thieu !== null) ? Number(m.ton_kho_toi_thieu) : 25,
         gia: m.don_gia !== undefined ? m.don_gia : (m.gia || 0),
         hsd: m.hsd || '2028-12-31',
-        status: (m.so_luong_ton !== undefined ? m.so_luong_ton : m.ton) < 25 ? 'low_stock' : 'in_stock'
+        status: (m.so_luong_ton !== undefined ? m.so_luong_ton : m.ton) < ((m.ton_kho_toi_thieu !== undefined && m.ton_kho_toi_thieu !== null) ? Number(m.ton_kho_toi_thieu) : 25) ? 'low_stock' : 'in_stock'
     }));
 
     let rawPrescriptions = JSON.parse(document.getElementById('pharmacy-prescriptions-data').textContent || '[]');
@@ -770,7 +771,7 @@ async function showStockHistory(id) {
             const matchQ = !q || (window.fuzzyMatchRecord
                 ? window.fuzzyMatchRecord(q, [m.ten, m.hoat_chat, m.ma, m.dvt, m.hang_sx])
                 : (m.ten.toLowerCase().includes(q) || m.hoat_chat.toLowerCase().includes(q) || m.ma.toLowerCase().includes(q)));
-            const matchS = !s || (s === 'low_stock' ? m.ton < 25 : m.ton >= 25);
+            const matchS = !s || (s === 'low_stock' ? m.ton < (m.min_ton || 25) : m.ton >= (m.min_ton || 25));
             return matchQ && matchS;
         });
 

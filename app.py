@@ -1,4 +1,5 @@
 from flask import Flask, session, url_for as flask_url_for, redirect, request, make_response, render_template, jsonify, send_from_directory
+import time
 import config
 import secrets
 
@@ -12,6 +13,7 @@ from controllers.mobile_patient_controller import mobile_patient_bp
 from controllers.payment_controller import payment_bp
 
 _DEVELOPMENT_SECRET_KEY = secrets.token_hex(32)
+_ASSET_VERSION = str(int(time.time()))
 
 def create_app(test_config=None):
     """Khởi tạo ứng dụng Flask theo mô hình kiến trúc MVC."""
@@ -37,6 +39,9 @@ def create_app(test_config=None):
 
     # Mobile uses Bearer tokens, not web cookies. Only explicitly configured web origins.
     import os
+    app.config.setdefault('SESSION_COOKIE_HTTPONLY', True)
+    app.config.setdefault('SESSION_COOKIE_SAMESITE', 'Lax')
+    app.config.setdefault('SESSION_COOKIE_SECURE', os.environ.get('SESSION_COOKIE_SECURE', 'false').lower() in ('true', '1', 'yes'))
     app.config.setdefault('MOBILE_ALLOWED_ORIGINS', tuple(
         value.strip() for value in os.environ.get('MOBILE_ALLOWED_ORIGINS', '').split(',') if value.strip()))
 
@@ -75,9 +80,19 @@ def create_app(test_config=None):
                 response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
                 response.vary.add('Origin')
 
-        # Bộ nhớ đệm trình duyệt cho tài nguyên tĩnh
+        # Security headers cho mọi response
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+        response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+
+        # Bộ nhớ đệm trình duyệt cho tài nguyên tĩnh và trang xác thực
         if request.path.startswith('/static/'):
-            response.headers['Cache-Control'] = 'public, max-age=86400, stale-while-revalidate=3600'
+            if app.debug:
+                response.headers['Cache-Control'] = 'no-cache, must-revalidate'
+            else:
+                response.headers['Cache-Control'] = 'public, max-age=86400, stale-while-revalidate=3600'
+        elif request.path in ('/login', '/register', '/auth/login', '/auth/register'):
+            response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate'
         elif response.mimetype == 'text/html':
             response.headers['Cache-Control'] = 'no-cache, must-revalidate'
 
@@ -275,19 +290,32 @@ def create_app(test_config=None):
         if isinstance(maint_pages, dict) and any(maint_pages.values()):
             import urllib.parse
             page_rules = [
-                # Nhóm Bệnh nhân
+                # Nhóm Bệnh nhân (bao gồm cả Web và Mobile API tương ứng)
                 ('patient_booking', 'Đặt Lịch Khám Bệnh', 'patient',
-                 lambda p: p.startswith('/patient/booking') or p.startswith('/booking') or p.startswith('/api/appointment/book') or p.startswith('/api/appointment/booking-matrix')),
+                 lambda p: p.startswith((
+                     '/patient/booking', '/booking', '/api/appointment/book',
+                     '/api/appointment/booking-matrix', '/api/v1/mobile/patient/booking-meta',
+                     '/api/v1/mobile/patient/booking-options', '/api/v1/mobile/patient/appointments'
+                 ))),
                 ('patient_records', 'Hồ Sơ và Lịch Sử Khám Bệnh', 'patient',
-                 lambda p: p.startswith('/patient/records') or p.startswith('/patient/prescriptions') or p.startswith('/patient/patient-details')),
+                 lambda p: p.startswith((
+                     '/patient/records', '/patient/prescriptions', '/patient/patient-details',
+                     '/api/v1/mobile/patient/records', '/api/v1/mobile/patient/prescriptions'
+                 ))),
                 ('patient_lab', 'Kết Quả Xét Nghiệm và Cận Lâm Sàng', 'patient',
-                 lambda p: p.startswith('/patient/lab-results') or p.startswith('/patient/lab_results')),
+                 lambda p: p.startswith((
+                     '/patient/lab-results', '/patient/lab_results', '/api/v1/mobile/patient/lab-results'
+                 ))),
                 ('patient_billing', 'Tra Cứu Viện Phí và Hóa Đơn', 'patient',
-                 lambda p: p.startswith('/patient/billing') or p.startswith('/patient/invoices')),
+                 lambda p: p.startswith((
+                     '/patient/billing', '/patient/invoices', '/api/v1/mobile/patient/billing'
+                 ))),
                 ('patient_feedbacks', 'Góp Ý và Đánh Giá Dịch Vụ', 'patient',
-                 lambda p: p.startswith('/patient/feedbacks')),
+                 lambda p: p.startswith(('/patient/feedbacks', '/api/v1/mobile/patient/feedbacks'))),
                 ('patient_profile', 'Hồ Sơ Sức Khỏe Cá Nhân', 'patient',
-                 lambda p: p.startswith('/patient/profile')),
+                 lambda p: p.startswith((
+                     '/patient/profile', '/api/v1/mobile/patient/profile', '/api/v1/mobile/patient/complete-profile'
+                 ))),
                 # Nhóm Nhân viên y tế
                 ('admin_emr', 'Khám Bệnh và Bệnh Án EMR', 'staff',
                  lambda p: p.startswith('/admin/emr') or p.startswith('/api/emr')),
@@ -322,14 +350,19 @@ def create_app(test_config=None):
 
         return None
 
+    from core.csrf import init_csrf
+    init_csrf(app)
 
     # Context processor truyền thông tin người dùng, danh mục và resolver url_for vào templates
     @app.context_processor
     def inject_globals():
+        import urllib.parse
         from core.catalog import get_all_catalogs
-        from core.billing_policy import insurance_reduction
+        from core.billing_policy import DEFAULT_BHYT_PERCENT, insurance_reduction
         def smart_url_for(endpoint, **values):
             target = alias_map.get(endpoint, endpoint)
+            if target == 'static' and current_app.debug:
+                values.setdefault('v', _ASSET_VERSION)
             try:
                 return flask_url_for(target, **values)
             except Exception:
@@ -339,13 +372,20 @@ def create_app(test_config=None):
                     return flask_url_for(endpoint, **values)
 
         import config
+        from flask import current_app
+        clinic_address = current_app.config.get(
+            'CLINIC_ADDRESS',
+            getattr(config, 'CLINIC_ADDRESS', '140 Lê Trọng Tấn, Phường Tây Thạnh, Quận Tân Phú, TP. Hồ Chí Minh')
+        )
+        clinic_lat = current_app.config.get('CLINIC_LATITUDE', getattr(config, 'CLINIC_LATITUDE', 10.806689))
+        clinic_lng = current_app.config.get('CLINIC_LONGITUDE', getattr(config, 'CLINIC_LONGITUDE', 106.628581))
         clinic_info = {
-            'address': getattr(config, 'CLINIC_ADDRESS', '140 Lê Trọng Tấn, Phường Tây Thạnh, Quận Tân Phú, TP. Hồ Chí Minh'),
-            'lat': getattr(config, 'CLINIC_LATITUDE', 10.806689),
-            'lng': getattr(config, 'CLINIC_LONGITUDE', 106.628581),
-            'maps_api_key': getattr(config, 'GOOGLE_MAPS_API_KEY', ''),
-            'maps_search_url': f"https://www.google.com/maps/search/?api=1&query={getattr(config, 'CLINIC_LATITUDE', 10.806689)},{getattr(config, 'CLINIC_LONGITUDE', 106.628581)}",
-            'maps_dir_url': f"https://www.google.com/maps/dir/?api=1&destination=140+L%C3%AA+Tr%E1%BB%8Dng+T%E1%BA%A5n,+T%C3%A2y+Th%E1%BA%A1nh,+T%C3%A2n+Ph%C3%BA,+TP.+H%E1%BB%93+Ch%C3%AD+Minh"
+            'address': clinic_address,
+            'lat': clinic_lat,
+            'lng': clinic_lng,
+            'maps_api_key': current_app.config.get('GOOGLE_MAPS_API_KEY', getattr(config, 'GOOGLE_MAPS_API_KEY', '')),
+            'maps_search_url': f"https://www.google.com/maps/search/?api=1&query={clinic_lat},{clinic_lng}",
+            'maps_dir_url': f"https://www.google.com/maps/dir/?api=1&destination={urllib.parse.quote_plus(str(clinic_address))}"
         }
 
         return dict(
@@ -353,6 +393,7 @@ def create_app(test_config=None):
             curr_user=session.get('user') or {},
             catalogs=get_all_catalogs(),
             insurance_reduction=insurance_reduction(),
+            bhyt_default_percent=int(DEFAULT_BHYT_PERCENT),
             clinic_info=clinic_info,
             url_for=smart_url_for,
             str=str
@@ -441,4 +482,4 @@ if __name__ == '__main__':
     auto_backup_hours = getattr(config, 'AUTO_BACKUP_INTERVAL_HOURS', 2)
     BackupModel.start_auto_backup_scheduler(interval_hours=auto_backup_hours)
 
-    app.run(debug=True, use_reloader=False, host=os.environ.get('FLASK_HOST', '127.0.0.1'), port=5000)
+    app.run(debug=bool(app.config.get('DEBUG', False)), use_reloader=False, host=os.environ.get('FLASK_HOST', '127.0.0.1'), port=5000)

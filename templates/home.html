@@ -228,7 +228,7 @@
 
             <!-- Search Box -->
 
-            <div class="hidden md:flex flex-1 max-w-md mx-6">
+            <div class="hidden md:flex flex-1 min-w-[200px] max-w-md mx-3 lg:mx-6">
 
                 <div class="relative w-full">
 
@@ -248,11 +248,11 @@
 
             <!-- Action Buttons: Mở khóa điều hướng chuẩn -->
 
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 lg:gap-3 shrink-0">
 
                 <a href="{{ url_for('booking') }}" 
 
-                   class="hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-xl bg-medical-50 border border-medical-200 text-medical-700 hover:bg-medical-100 font-semibold text-xs shadow-sm transition-all" title="Đặt lịch khám trực tuyến">
+                   class="hidden sm:flex items-center gap-2 px-3.5 lg:px-4 py-2.5 rounded-xl bg-medical-50 border border-medical-200 text-medical-700 hover:bg-medical-100 font-semibold text-xs shadow-sm transition-all whitespace-nowrap shrink-0" title="Đặt lịch khám trực tuyến">
 
                     <i class="fa-solid fa-calendar-check text-medical-600"></i>
 
@@ -270,15 +270,15 @@
 
                             <a href="{{ url_for('admin_dashboard') }}" 
 
-                               class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all flex items-center gap-2"
+                               class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all flex items-center gap-2 max-w-[230px]"
 
                                title="Vào Cổng Bác sĩ / Quản trị">
 
-                                <i class="fa-solid fa-user-doctor text-medical-400"></i>
+                                <i class="fa-solid fa-user-doctor text-medical-400 shrink-0"></i>
 
-                                <span>{{ curr_user.get('ho_ten', 'Quản trị viên') }}</span>
+                                <span class="truncate">{{ curr_user.get('ho_ten', 'Quản trị viên') }}</span>
 
-                                <span class="bg-slate-800 text-[10px] text-teal-300 px-1.5 py-0.5 rounded font-normal">{{ curr_user.get('chuc_vu') or curr_user.get('ten_vai_tro') }}</span>
+                                <span class="hidden xl:inline-block bg-slate-800 text-[10px] text-teal-300 px-1.5 py-0.5 rounded font-normal shrink-0">{{ curr_user.get('chuc_vu') or curr_user.get('ten_vai_tro') }}</span>
 
                             </a>
 
@@ -372,37 +372,37 @@
 
         <nav class="bg-white border-t border-slate-100 px-4 sm:px-6">
 
-            <div class="max-w-7xl mx-auto flex items-center justify-between overflow-x-auto custom-scrollbar-x pb-2 pt-1 text-xs font-semibold text-slate-600 space-x-1 sm:space-x-2">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-1 py-1.5 text-xs font-semibold text-slate-600">
 
-                <a href="{{ url_for('home') }}" class="px-3.5 py-2 rounded-lg text-medical-700 bg-medical-50/80 font-bold whitespace-nowrap">
+                <a href="{{ url_for('home') }}" class="px-2.5 lg:px-3.5 py-1.5 rounded-lg text-medical-700 bg-medical-50/80 font-bold whitespace-nowrap">
 
                     Trang chủ
 
                 </a>
 
-                <a href="{{ url_for('home.departments') }}" class="px-3.5 py-2 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">Chuyên khoa</a>
+                <a href="{{ url_for('home.departments') }}" class="px-2.5 lg:px-3.5 py-1.5 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">Chuyên khoa</a>
 
-                <a href="{{ url_for('home.doctors') }}" class="px-3.5 py-2 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">Đội ngũ Nhân viên & Bác sĩ</a>
+                <a href="{{ url_for('home.doctors') }}" class="px-2.5 lg:px-3.5 py-1.5 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">Đội ngũ Nhân viên & Bác sĩ</a>
 
-                <a href="#quy-trinh-dang-ky" class="px-3.5 py-2 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">
+                <a href="#quy-trinh-dang-ky" class="px-2.5 lg:px-3.5 py-1.5 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">
 
                     Quy trình Đăng ký
 
                 </a>
 
-                <a href="#quy-trinh-kham" class="px-3.5 py-2 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">
+                <a href="#quy-trinh-kham" class="px-2.5 lg:px-3.5 py-1.5 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap">
 
                     Quy trình Khám bệnh
 
                 </a>
 
-                <a href="{{ url_for('articles') }}" class="px-3.5 py-2 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap font-bold text-teal-700">
+                <a href="{{ url_for('articles') }}" class="px-2.5 lg:px-3.5 py-1.5 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap font-bold text-teal-700">
 
                     <i class="fa-solid fa-newspaper mr-1"></i> Tin tức và Bài viết
 
                 </a>
 
-                <a href="{{ url_for('home.pricing') }}" class="px-3.5 py-2 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap font-bold text-emerald-700">Bảng giá và Viện phí</a>
+                <a href="{{ url_for('home.pricing') }}" class="px-2.5 lg:px-3.5 py-1.5 rounded-lg hover:text-medical-600 hover:bg-slate-50 transition-colors whitespace-nowrap font-bold text-emerald-700">Bảng giá và Viện phí</a>
 
             </div>
 

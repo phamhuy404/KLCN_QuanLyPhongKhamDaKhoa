@@ -6,7 +6,7 @@ I. CÀI ĐẶT MÔI TRƯỜNG VÀ THƯ VIỆN
 - Hệ điều hành: Windows 10/11 hoặc Windows Server.
 - Python: Phiên bản 3.9 trở lên (khuyến nghị Python 3.10 hoặc 3.11).
 - Cơ sở dữ liệu: Microsoft SQL Server 2017, 2019, 2022 hoặc SQL Server Express.
-- Driver kết nối: Microsoft ODBC Driver 17 hoặc 18 for SQL Server.
+- Driver kết nối: Microsoft ODBC Driver 18 for SQL Server (tự động fallback sang ODBC Driver 17).
 
 2. Cài đặt các thư viện Python:
 Mở terminal tại thư mục gốc dự án và chạy lệnh:
@@ -16,14 +16,16 @@ Danh sách thư viện phụ thuộc:
 - flask: Framework phát triển ứng dụng Web theo chuẩn MVC.
 - pyodbc: Driver giao tiếp và thực thi lệnh T-SQL với Microsoft SQL Server.
 - pillow: Thư viện xử lý hình ảnh và tự động nén WebP siêu nhẹ.
+- reportlab: Xuất đơn thuốc và phiếu chỉ định cận lâm sàng ra PDF.
+- qrcode: Tạo mã QR VietQR dự phòng ngoại tuyến.
 
 
 II. CẤU HÌNH VÀ KHỞI TẠO CƠ SỞ DỮ LIỆU MICROSOFT SQL SERVER
-1. Cấu hình kết nối trong config.py:
+1. Cấu hình kết nối trong config.py (tham khảo .env.example):
 Hệ thống cố định DB_ENGINE = 'sqlserver' và kết nối qua cấu hình SQLSERVER_CONFIG:
 - server: localhost (hệ thống tự động thử kết nối localhost, .\SQLEXPRESS, localhost\SQLEXPRESS).
 - database: quan_ly_phong_kham
-- driver: ODBC Driver 17 for SQL Server
+- driver: ưu tiên ODBC Driver 18 for SQL Server và tự động fallback sang ODBC Driver 17 (có thể đổi qua biến môi trường SQL_ODBC_DRIVER).
 - trusted_connection: yes (xác thực Windows Authentication, hoặc đổi uid/pwd nếu dùng SQL Server Authentication).
 
 2. Khởi tạo và Đồng bộ Cơ sở dữ liệu Microsoft SQL Server:
@@ -52,7 +54,7 @@ python app.py
 - Cổng quản trị: http://127.0.0.1:5000/admin
 
 3. Chạy bộ kiểm thử tự động toàn diện:
-python scratch/test_full_system.py
+python -m unittest discover -s tests -v
 
 
 IV. DANH SÁCH 61 TÀI KHOẢN HỆ THỐNG CHUẨN

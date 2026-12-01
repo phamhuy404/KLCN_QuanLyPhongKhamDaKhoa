@@ -17,7 +17,7 @@ Tài liệu này cung cấp hướng dẫn chi tiết từ A đến Z dành cho 
 ### 2. Phần Mềm Bắt Buộc
 - **Python**: Phiên bản 3.9, 3.10, 3.11 hoặc 3.12 (khuyến nghị **Python 3.10** hoặc **3.11** 64-bit). Đảm bảo tích chọn *"Add Python to PATH"* khi cài đặt.
 - **Hệ quản trị CSDL**: **Microsoft SQL Server** (bản 2017, 2019, 2022 hoặc **SQL Server Express** miễn phí).
-- **Driver kết nối**: **Microsoft ODBC Driver 17 for SQL Server** (hoặc ODBC Driver 18 for SQL Server).
+- **Driver kết nối**: **Microsoft ODBC Driver 18 for SQL Server** (hệ thống mặc định ưu tiên Driver 18 và tự động fallback sang **ODBC Driver 17 for SQL Server**).
 - **Công cụ quản trị CSDL (tùy chọn)**: SQL Server Management Studio (SSMS) hoặc Azure Data Studio.
 
 ---
@@ -51,6 +51,8 @@ Danh mục các thư viện cốt lõi:
 - `flask>=3.0.0`: Micro-framework phát triển Web MVC và RESTful API.
 - `pyodbc>=5.3.0`: Driver kết nối và thực thi lệnh T-SQL với Microsoft SQL Server.
 - `pillow>=10.0.0`: Xử lý hình ảnh y tế, nén tối ưu WebP và thumbnail kết quả cận lâm sàng.
+- `reportlab>=4.0.0`: Xuất đơn thuốc và phiếu chỉ định cận lâm sàng ra PDF.
+- `qrcode>=7.4.0`: Sinh mã QR VietQR dự phòng ngoại tuyến.
 
 ### Bước 3: Thiết Lập và Đồng Bộ Cơ Sở Dữ Liệu Microsoft SQL Server
 Hệ thống sử dụng cơ sở dữ liệu có tên mặc định là: `quan_ly_phong_kham`.
@@ -97,16 +99,17 @@ python sync_db.py --fresh
 Mở file `config.py` tại thư mục gốc và kiểm tra cấu hình `SQLSERVER_CONFIG`:
 ```python
 SQLSERVER_CONFIG = {
-    'driver': '{ODBC Driver 17 for SQL Server}', # Hoặc {ODBC Driver 18 for SQL Server}
-    'server': os.environ.get('SQL_SERVER_NAME', 'localhost'), # Tên server SQL (localhost hoặc .\SQLEXPRESS)
+    'driver': os.environ.get('SQL_ODBC_DRIVER', '{ODBC Driver 18 for SQL Server}'),
+    'server': os.environ.get('SQL_SERVER_NAME', 'localhost'),
     'database': 'quan_ly_phong_kham',
-    'trusted_connection': 'yes',                 # Sử dụng Windows Authentication
-    'uid': 'sa',                                 # (Nếu dùng SQL Auth)
-    'pwd': 'your_password'                       # (Nếu dùng SQL Auth)
+    'trusted_connection': 'yes',
+    'TrustServerCertificate': 'yes',
+    'uid': 'sa',
+    'pwd': 'your_password'
 }
 ```
 
-> **Lưu ý Driver 18**: Nếu máy tính sử dụng ODBC Driver 18, có thể bổ sung `'TrustServerCertificate': 'yes'` nếu gặp lỗi SSL Certificate.
+> **Lưu ý Driver ODBC**: Hệ thống mặc định dùng `ODBC Driver 18 for SQL Server` (đã bật `TrustServerCertificate=yes`) và tự động fallback sang `ODBC Driver 17 for SQL Server` nếu máy chưa cài Driver 18; có thể chỉ định tường minh qua biến môi trường `SQL_ODBC_DRIVER`.
 
 ---
 
@@ -383,9 +386,9 @@ Ran 33 tests in 1.962s
 OK
 ```
 
-Chạy kịch bản kiểm tra tích hợp BHYT và luồng đặt khám tự động:
+Chạy toàn bộ bộ kiểm thử tự động (bao gồm kiểm tra BHYT, thanh toán VietQR, phân quyền và bảo mật):
 ```powershell
-python scratch/test_preselection_booking.py
+python -m unittest discover -s tests -v
 ```
 
 ---
@@ -397,9 +400,9 @@ python scratch/test_preselection_booking.py
    - Kiểm tra giao thức `TCP/IP` đã được **Enabled**.
    - Mở file `config.py` và đảm bảo tên server trong `'server'` khớp với tên SQL instance trên máy của bạn (ví dụ `localhost` hoặc `.\SQLEXPRESS`).
 
-2. **Lỗi `Can't open lib 'ODBC Driver 17 for SQL Server'`**:
-   - Máy tính chưa cài đặt ODBC Driver. Tải và cài đặt miễn phí từ trang chủ Microsoft: *"Microsoft ODBC Driver 17 for SQL Server"*.
-   - Hoặc nếu máy đang có ODBC Driver 18, đổi giá trị `'driver'` trong `config.py` thành `'{ODBC Driver 18 for SQL Server}'`.
+2. **Lỗi `Can't open lib 'ODBC Driver 18 for SQL Server'` hoặc không tìm thấy driver ODBC**:
+   - Hệ thống tự động fallback giữa Driver 18 và Driver 17; nếu máy chưa cài cả hai, tải và cài đặt miễn phí từ trang chủ Microsoft *"Microsoft ODBC Driver 18 for SQL Server"* (hoặc Driver 17).
+   - Bạn cũng có thể cấu hình biến môi trường `SQL_ODBC_DRIVER` (tham khảo `.env.example`).
 
 3. **Cổng 5000 bị chiếm dụng (Port 5000 in use)**:
    - Chạy ứng dụng trên cổng khác:

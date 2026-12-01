@@ -142,6 +142,7 @@ class PharmacyModel:
                 don_vi_tinh, don_vi_tinh AS dvt,
                 don_gia, don_gia AS gia,
                 so_luong_ton, so_luong_ton AS ton,
+                COALESCE(ton_kho_toi_thieu, 20) AS ton_kho_toi_thieu,
                 hang_san_xuat, nuoc_san_xuat, huong_dan_su_dung, trang_thai
             FROM thuoc
             ORDER BY id ASC

@@ -4,17 +4,17 @@ Tài liệu này hướng dẫn chi tiết cách cấu hình, thay đổi nguồ
 
 ## 1. Cấu Hình Mặc Định Hiện Tại
 
-Hệ thống lấy cấu hình từ **Backend Flask** làm nguồn chính thức, đồng thời giữ thông tin dự phòng đồng nhất trên App Mobile:
+Hệ thống lấy cấu hình từ **Backend Flask** qua biến môi trường (tham khảo [.env.example](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/.env.example)), không lưu cứng thông tin tài khoản ngân hàng cá nhân trong [config.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/config.py):
 
-* **Ngân hàng (`BANK_ID`)**: `MB` (Ngân hàng Quân đội MB Bank, mã BIN `970422`)
-* **Số tài khoản (`BANK_ACCOUNT_NO`)**: `0774603405`
-* **Chủ tài khoản (`BANK_ACCOUNT_NAME`)**: `PHAM QUOC HUY`
+* **Ngân hàng (`BANK_ID`)**: Đọc từ biến môi trường `BANK_ID` (ví dụ `MB`, `VCB`, `TCB`...)
+* **Số tài khoản (`BANK_ACCOUNT_NO`)**: Đọc từ biến môi trường `BANK_ACCOUNT_NO` (để trống theo mặc định cho đến khi quản trị viên cấu hình)
+* **Chủ tài khoản (`BANK_ACCOUNT_NAME`)**: Đọc từ biến môi trường `BANK_ACCOUNT_NAME` (chữ in hoa không dấu)
 * **Nội dung chuyển khoản (`reference`)**: `H2T<id_hoa_don>` (ví dụ `H2T105`)
 * **Thời gian đếm ngược mặc định (`expires_in_seconds`)**: `600` giây (10 phút)
 
 Các endpoint cung cấp thông tin tạo mã QR:
 
-* **Web Bệnh nhân và Thu ngân**: `POST /api/billing/request` tại [controllers/api_controller.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/api_controller.py)
+* **Web Bệnh nhân và Thu ngân**: `POST /api/billing/request` tại [controllers/api/billing_api.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/api/billing_api.py)
 * **App Mobile Bệnh nhân**: `POST /api/v1/mobile/patient/billing/<invoice_id>/instructions` tại [controllers/mobile_patient_controller.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/mobile_patient_controller.py)
 * **Thăm dò trạng thái chung (3 giây/lần)**: `GET /api/payment/status/<invoice_id>` tại [controllers/payment_controller.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/payment_controller.py)
 

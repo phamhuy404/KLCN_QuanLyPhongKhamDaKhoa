@@ -1182,7 +1182,13 @@ class AppointmentModel:
 
 
 
-        where_clauses = []
+        where_clauses = [
+
+            "(bn.ma_benh_nhan IS NULL OR bn.ma_benh_nhan != 'BN_ADMIN')",
+
+            "(tk_bn.vai_tro_id IS NULL OR tk_bn.vai_tro_id != 1)"
+
+        ]
 
         params = []
 
@@ -1247,6 +1253,8 @@ class AppointmentModel:
             FROM lich_hen lh
 
             JOIN benh_nhan bn ON lh.benh_nhan_id = bn.id
+
+            LEFT JOIN tai_khoan tk_bn ON bn.tai_khoan_id = tk_bn.id
 
             JOIN chuyen_khoa ck ON lh.chuyen_khoa_id = ck.id
 
@@ -6489,6 +6497,178 @@ class AppointmentModel:
 
 
             return False, str(e)
+
+    @staticmethod
+    def get_doctor_emr_patient_sets(doctor_id):
+        """Lấy tập bệnh nhân đang chờ khám hôm nay và bệnh nhân bác sĩ từng phụ trách."""
+        if not doctor_id:
+            return set(), set()
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT DISTINCT benh_nhan_id
+                FROM lich_hen
+                WHERE (bac_si_id = ? OR phong_kham_id IN (SELECT phong_kham_chinh_id FROM bac_si WHERE id = ?))
+                  AND CAST(ngay_hen AS DATE) = CAST(GETDATE() AS DATE)
+                  AND trang_thai IN (N'Đã tiếp nhận', N'Đã duyệt', N'Đã xác nhận', N'Đang khám', N'Chờ kết quả CLS')
+            ''', (doctor_id, doctor_id))
+            queue_ids = {r['benh_nhan_id'] for r in cursor.fetchall()}
+
+            cursor.execute('''
+                SELECT DISTINCT benh_nhan_id FROM lich_hen WHERE bac_si_id = ?
+                UNION
+                SELECT DISTINCT benh_nhan_id FROM phieu_kham WHERE bac_si_id = ?
+            ''', (doctor_id, doctor_id))
+            all_doc_patient_ids = {r['benh_nhan_id'] for r in cursor.fetchall()}
+            return queue_ids, all_doc_patient_ids
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_doctor_unregistered_appointments(doctor_id, today_str):
+        """Lấy lịch hẹn sắp tới của bác sĩ chưa có ca trực tương ứng."""
+        if not doctor_id:
+            return []
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT lh.id, lh.ma_lich_hen, lh.ngay_hen, lh.gio_hen, bn.ho_ten AS ten_benh_nhan,
+                       ck.ten_khoa
+                FROM lich_hen lh
+                JOIN benh_nhan bn ON lh.benh_nhan_id = bn.id
+                JOIN chuyen_khoa ck ON lh.chuyen_khoa_id = ck.id
+                WHERE lh.bac_si_id = ? AND lh.ngay_hen >= ? AND lh.trang_thai NOT IN (N'Đã hủy', N'Đã khám', N'Hoàn thành')
+                ORDER BY lh.ngay_hen ASC, lh.gio_hen ASC
+            ''', (doctor_id, today_str))
+            appts = [dict(r) for r in cursor.fetchall()]
+
+            cursor.execute('''
+                SELECT ngay_lam, ca_lam FROM lich_lam_viec
+                WHERE bac_si_id = ? AND ngay_lam >= ? AND trang_thai = 1
+            ''', (doctor_id, today_str))
+            existing_shifts = {(str(s['ngay_lam'])[:10], int(s['ca_lam'])) for s in cursor.fetchall()}
+        finally:
+            conn.close()
+
+        shift_names = {1: 'Sáng (07:00 - 11:30)', 2: 'Chiều (13:30 - 17:00)', 3: 'Tối (17:30 - 20:30)'}
+        unregistered = []
+        for a in appts:
+            w_date = str(a['ngay_hen'])[:10]
+            w_time = str(a['gio_hen'])[:5]
+            shift_num = AppointmentModel.get_shift_from_time(w_time)
+            if (w_date, int(shift_num)) not in existing_shifts:
+                a['ca_lam'] = shift_num
+                a['ten_ca'] = shift_names.get(shift_num, f"Ca {shift_num}")
+                a['gio_hen_fmt'] = w_time
+                try:
+                    a['ngay_hen_fmt'] = datetime.strptime(w_date, '%Y-%m-%d').strftime('%d/%m/%Y')
+                except Exception:
+                    a['ngay_hen_fmt'] = w_date
+                a['ngay_hen_raw'] = w_date
+                unregistered.append(a)
+        return unregistered
+
+    @staticmethod
+    def get_booking_summary_by_code(ma_lich_hen):
+        """Lấy thông tin tóm tắt lịch hẹn theo mã lịch hẹn."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT lh.id, lh.ma_lich_hen, lh.stt_ngay, pk.ten_phong, bs_nv.ho_ten AS ten_bac_si
+                FROM lich_hen lh
+                LEFT JOIN phong_kham pk ON lh.phong_kham_id = pk.id
+                LEFT JOIN bac_si bs ON lh.bac_si_id = bs.id
+                LEFT JOIN nhan_vien bs_nv ON bs.nhan_vien_id = bs_nv.id
+                WHERE lh.ma_lich_hen = ?
+            ''', (ma_lich_hen,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_appointment_department_id(appt_id):
+        """Lấy benh_nhan_id và chuyen_khoa_id của lịch hẹn."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('SELECT benh_nhan_id, chuyen_khoa_id FROM lich_hen WHERE id = ?', (appt_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+    @staticmethod
+    def get_kiosk_live_queue_data(is_staff=False):
+        """Lấy dữ liệu STT đang khám và hàng đợi theo từng phòng cho Kiosk TV."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT pk.id, pk.ten_phong, pk.loai_phong, pk.vi_tri_tang,
+                       COALESCE(doc.ho_ten, N'Bác sĩ phụ trách') AS ten_bac_si,
+                       ck.ten_khoa
+                FROM phong_kham pk
+                LEFT JOIN chuyen_khoa ck ON pk.chuyen_khoa_id = ck.id
+                OUTER APPLY (
+                    SELECT TOP 1 t.ho_ten
+                    FROM (
+                        SELECT bs.id AS sort_id, 0 AS prio, nv.ho_ten
+                        FROM lich_lam_viec llv
+                        JOIN bac_si bs ON llv.bac_si_id = bs.id
+                        JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+                        WHERE llv.phong_kham_id = pk.id
+                          AND CAST(llv.ngay_lam AS DATE) = CAST(GETDATE() AS DATE)
+                          AND llv.trang_thai = 1
+                          AND (llv.trang_thai_duyet IS NULL OR llv.trang_thai_duyet IN (N'DA_DUYET', N'Đã duyệt'))
+                        UNION ALL
+                        SELECT bs.id AS sort_id, 1 AS prio, nv.ho_ten
+                        FROM bac_si bs
+                        JOIN nhan_vien nv ON bs.nhan_vien_id = nv.id
+                        WHERE bs.phong_kham_chinh_id = pk.id AND nv.trang_thai = 1
+                    ) t
+                    ORDER BY t.prio ASC, t.sort_id ASC
+                ) doc
+                WHERE pk.trang_thai = 1
+                ORDER BY pk.ten_phong ASC
+            ''')
+            rooms = [dict(r) for r in cursor.fetchall()]
+
+            cursor.execute('''
+                SELECT lh.id, lh.stt_ngay, lh.trang_thai, lh.phong_kham_id, lh.gio_hen, lh.da_goi_kham,
+                       lh.thoi_gian_goi, bn.ho_ten AS ten_benh_nhan, bn.ma_benh_nhan
+                FROM lich_hen lh
+                JOIN benh_nhan bn ON lh.benh_nhan_id = bn.id
+                WHERE CAST(lh.ngay_hen AS DATE) = CAST(GETDATE() AS DATE)
+                  AND lh.trang_thai NOT IN (N'Đã hủy', N'Hủy')
+                ORDER BY lh.stt_ngay ASC, lh.gio_hen ASC
+            ''')
+            appts = [dict(r) for r in cursor.fetchall()]
+        finally:
+            conn.close()
+
+        if not is_staff:
+            for a in appts:
+                stt_label = a.get('stt_ngay') or a.get('id')
+                a['ten_benh_nhan'] = f"Bệnh nhân #{stt_label}"
+                a['ma_benh_nhan'] = ''
+
+        room_map = {}
+        for rm in rooms:
+            rid = rm['id']
+            room_appts = [a for a in appts if a.get('phong_kham_id') == rid]
+            current_appt = next((a for a in room_appts if a['trang_thai'] == 'Đang khám' or a.get('da_goi_kham') == 1), None)
+            waiting = [a for a in room_appts if a['trang_thai'] in ['Đã tiếp nhận', 'Đã duyệt', 'Đã xác nhận', 'Chờ khám', 'Chờ tiếp nhận'] and a != current_appt]
+            room_map[rid] = {
+                'room': rm,
+                'current': current_appt,
+                'waiting': waiting[:3],
+                'total_waiting': len(waiting)
+            }
+        return room_map
 
 
 

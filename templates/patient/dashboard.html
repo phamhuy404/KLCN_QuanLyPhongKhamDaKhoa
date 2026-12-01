@@ -159,7 +159,7 @@
                                     <i class="fa-solid fa-stethoscope"></i>
                                 </div>
                                 <div>
-                                    <h4 class="font-medium text-sm text-slate-800">Đợt khám: {{ enc.chan_doan_so_bo or enc.ly_do_kham }}</h4>
+                                    <h4 class="font-medium text-sm text-slate-800">Đợt khám: {{ (enc.chan_doan_so_bo|clinical) or (enc.ly_do_kham|clinical) or 'Khám bệnh tổng quát' }}</h4>
                                     <span class="text-xs text-slate-400">Ngày khám: {{ (enc.thoi_gian_kham|string)[:16] }} • {{ enc.bac_si }}</span>
                                 </div>
                             </div>

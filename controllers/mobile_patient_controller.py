@@ -389,7 +389,7 @@ def lab_image(result_id):
 @mobile_patient_bp.get('/billing')
 @contract
 def billing():
-    from core.billing_policy import DEFAULT_BHYT_PERCENT, insurance_reduction
+    from core.billing_policy import DEFAULT_BHYT_PERCENT
     from core.payment import sync_pending_invoices_from_sepay
     pid = patient_id()
     invoices = BillingModel.get_by_patient(pid)
@@ -399,10 +399,7 @@ def billing():
     patient = profile_data()
     raw_bhyt = str(patient.get('bhyt') or '').strip()
     has_bhyt = bool(raw_bhyt)
-    try:
-        reduction_val = float(insurance_reduction())
-    except Exception:
-        reduction_val = 50000.0
+    reduction_val = 0.0
     bhyt_percent = int(DEFAULT_BHYT_PERCENT)
 
     for inv in invoices:
@@ -423,6 +420,7 @@ def billing():
     stats = {
         'has_bhyt': has_bhyt,
         'so_the_bhyt': raw_bhyt,
+        'bhyt_policy': 'percent_per_service',
         'insurance_reduction': reduction_val,
         'bhyt_percent': bhyt_percent,
         'tong_tien': tong_tien,
@@ -439,6 +437,7 @@ def billing():
         invoices=invoices,
         has_bhyt=has_bhyt,
         so_the_bhyt=raw_bhyt,
+        bhyt_policy='percent_per_service',
         insurance_reduction=reduction_val,
         bhyt_percent=bhyt_percent,
         stats=stats,

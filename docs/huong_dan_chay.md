@@ -8,7 +8,7 @@ Tài liệu này hướng dẫn chi tiết từng bước thiết lập môi tr�
 1. **Hệ điều hành**: Windows 10/11 hoặc Windows Server 64-bit.
 2. **Python**: Phiên bản 3.9 trở lên (Khuyến nghị Python 3.10 hoặc 3.11).
 3. **Cơ sở dữ liệu**: Microsoft SQL Server 2017, 2019, 2022 hoặc Microsoft SQL Server Express (Bản miễn phí).
-4. **Driver ODBC**: Microsoft ODBC Driver 17 for SQL Server (hoặc Driver 18).
+4. **Driver ODBC**: Microsoft ODBC Driver 18 for SQL Server (hệ thống ưu tiên Driver 18 và tự động fallback sang Driver 17).
 5. **Công cụ quản trị (tùy chọn)**: SQL Server Management Studio (SSMS) hoặc Azure Data Studio.
 
 ## II. CÁC BƯỚC THIẾT LẬP VÀ KHỞI CHẠY CHI TIẾT
@@ -18,6 +18,7 @@ Mở cửa sổ dòng lệnh (PowerShell hoặc Command Prompt) tại thư mục
 ```bash
 pip install -r requirements.txt
 ```
+Thư viện cốt lõi bao gồm `flask`, `pyodbc`, `pillow`, `reportlab` và `qrcode`. Tham khảo tệp `.env.example` để thiết lập biến môi trường (`SQL_SERVER_NAME`, `SQL_ODBC_DRIVER`, `BANK_*`, `SMTP_*`, `FLASK_DEBUG`).
 
 ### Bước 2: Thiết lập và Đồng bộ Cơ sở dữ liệu Microsoft SQL Server
 
@@ -37,13 +38,14 @@ python sync_db.py
 3. Bấm **Execute** (hoặc nhấn phím **F5**). Script sẽ tự động tạo cơ sở dữ liệu `quan_ly_phong_kham`, tạo toàn bộ 28 bảng và nạp đầy đủ dữ liệu mẫu chuẩn y khoa.
 
 ### Bước 3: Kiểm tra cấu hình kết nối trong config.py
-Mở file `config.py` tại thư mục gốc và kiểm tra cấu hình kết nối CSDL:
+Mở file `config.py` tại thư mục gốc và kiểm tra cấu hình kết nối CSDL (hoặc ghi đè qua biến môi trường theo `.env.example`):
 ```python
 SQLSERVER_CONFIG = {
-    'driver': '{ODBC Driver 17 for SQL Server}',
+    'driver': os.environ.get('SQL_ODBC_DRIVER', '{ODBC Driver 18 for SQL Server}'),
     'server': os.environ.get('SQL_SERVER_NAME', 'localhost'),
     'database': 'quan_ly_phong_kham',
     'trusted_connection': 'yes',
+    'TrustServerCertificate': 'yes',
     'uid': 'sa',
     'pwd': 'your_password'
 }
@@ -68,8 +70,8 @@ Mở trình duyệt web bất kỳ và truy cập địa chỉ:
 - **Bệnh nhân (`BENHNHAN`)**: `hoangbaonam` (SĐT: `0901234561`, có thẻ BHYT), `0989900112` (chưa có thẻ BHYT) / Mật khẩu: `123`.
 
 ## IV. BỘ KIỂM THỬ TỰ ĐỘNG
-Chạy toàn bộ 33 unit tests hồi quy:
+Chạy toàn bộ 79 bài kiểm thử tự động:
 ```bash
-python -m unittest discover tests
+python -m unittest discover -s tests -v
 ```
 Chi tiết kịch bản kiểm thử quy trình y tế khép kín vui lòng tham khảo file [`HUONGDAN.md`](../HUONGDAN.md).

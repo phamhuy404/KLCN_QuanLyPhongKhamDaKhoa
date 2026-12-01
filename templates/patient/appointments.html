@@ -170,7 +170,7 @@
                             <div class="text-xs text-slate-600 flex flex-wrap items-center gap-3">
                                 {% if app.bac_si and app.bac_si != 'Bác sĩ chuyên khoa' and app.bac_si != 'Đang sắp xếp bác sĩ phù hợp' %}
                                     <span class="flex items-center gap-1.5 font-medium text-slate-700">
-                                        <i class="fa-solid fa-user-doctor text-medical-600"></i> BS. {{ app.bac_si }}
+                                        <i class="fa-solid fa-user-doctor text-medical-600"></i> {{ app.bac_si if app.bac_si.startswith(('BS.', 'ThS.', 'TS.', 'PGS.', 'GS.')) else ('BS. ' + app.bac_si) }}
                                     </span>
                                     {% if app.ten_phong %}
                                         <span class="text-slate-400">•</span>
@@ -428,8 +428,9 @@
             callStatus.innerText = "⏳ Đang trong hàng đợi gọi số theo thứ tự";
         }
 
+        const fmtDoc = (n) => (!n ? '' : (/^(BS\.|ThS\.|TS\.|PGS\.|GS\.)/i.test(n.trim()) ? n.trim() : ('BS. ' + n.trim())));
         document.getElementById('detail-modal-dept').innerText = app.khoa || app.ten_khoa || 'Nội Tổng Quát';
-        document.getElementById('detail-modal-doctor').innerText = app.bac_si ? ('BS. ' + app.bac_si) : 'Đang sắp xếp bác sĩ';
+        document.getElementById('detail-modal-doctor').innerText = app.bac_si ? fmtDoc(app.bac_si) : 'Đang sắp xếp bác sĩ';
         document.getElementById('detail-modal-room').innerText = app.ten_phong || 'Phòng khám đa khoa';
         document.getElementById('detail-modal-time').innerText = (app.gio_hen_short || app.gio_hen || '') + ' - Ngày ' + (app.ngay_hen || '');
         document.getElementById('detail-modal-reason').innerText = app.ly_do || app.ly_do_kham || 'Khám theo yêu cầu';
@@ -545,7 +546,8 @@
         const docBadge = document.getElementById('reschedule-doc-badge');
         if (docBadge) {
             if (docName && docName !== 'Bác sĩ chuyên khoa' && docName !== 'Đang sắp xếp bác sĩ phù hợp') {
-                docBadge.innerHTML = `<i class="fa-solid fa-user-doctor text-medical-600 mr-1.5"></i> Bác sĩ phụ trách: <strong>BS. ${docName}</strong>`;
+                const formattedDoc = /^(BS\.|ThS\.|TS\.|PGS\.|GS\.)/i.test(docName.trim()) ? docName.trim() : ('BS. ' + docName.trim());
+                docBadge.innerHTML = `<i class="fa-solid fa-user-doctor text-medical-600 mr-1.5"></i> Bác sĩ phụ trách: <strong>${formattedDoc}</strong>`;
                 docBadge.classList.remove('hidden');
             } else {
                 docBadge.innerHTML = `<i class="fa-solid fa-hourglass-half text-amber-600 mr-1.5"></i> Bác sĩ: <span class="text-amber-800 font-medium">Đang sắp xếp bác sĩ phù hợp (chọn khung giờ chuyên khoa)</span>`;

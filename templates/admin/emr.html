@@ -274,7 +274,7 @@
 
 
 
-        <div class="lg:col-span-4 sticky top-24 self-start space-y-4 max-h-[calc(100vh-7rem)] overflow-y-auto pr-1">
+        <div class="lg:col-span-4 lg:sticky lg:top-24 lg:self-start space-y-4 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pr-1">
 
 
 
@@ -769,7 +769,7 @@
 
 
 
-            <div class="sticky top-[76px] z-10 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs font-semibold select-none">
+            <div class="lg:sticky lg:top-16 z-10 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 text-xs font-semibold select-none">
 
 
 
@@ -5623,7 +5623,7 @@
 
 
         // Chuyển đổi giữa các tab khám bệnh riêng biệt độc lập (ẩn/hiện từng tab rõ ràng)
-    function switchEmrStep(step) {
+    function switchEmrStep(step, shouldScroll = false) {
         currentEmrStep = step;
         updateStepperUI(step);
 
@@ -5645,14 +5645,16 @@
             }
         }
 
-        const workspace = document.getElementById('emr-workspace-card');
-        if (workspace) {
-            workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (shouldScroll) {
+            const workspace = document.getElementById('emr-workspace-card');
+            if (workspace) {
+                workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         }
     }
 
     function scrollToEmrSection(step) {
-        switchEmrStep(step);
+        switchEmrStep(step, true);
     }
 
     // Lọc dịch vụ: Chỉ hiện Chuyên khoa của ca khám/bác sĩ và Khoa Cận Lâm Sàng và CĐHA (Khoa 8)

@@ -5,6 +5,20 @@ from core.database import get_db
 from models.patient_model import PatientModel
 from models.appointment_model import AppointmentModel
 
+
+def _sql_server_available():
+    try:
+        conn = get_db()
+        conn.close()
+        return True
+    except Exception:
+        return False
+
+
+_SQL_READY = _sql_server_available()
+
+
+@unittest.skipUnless(_SQL_READY, 'Yêu cầu SQL Server cục bộ đang hoạt động cho integration test')
 class TestArchitecturalUpgrades(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

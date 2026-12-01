@@ -6,7 +6,6 @@ from models.clinic_model import ClinicModel
 from models.banner_model import BannerModel
 from models.user_model import UserModel
 from models.feedback_model import FeedbackModel
-from core.database import get_db
 import random
 home_bp = Blueprint('home', __name__)
 
@@ -112,38 +111,14 @@ def article_detail(slug):
 @home_bp.route('/chuyen-khoa')
 def departments():
     """Trang danh sách toàn bộ các chuyên khoa y tế mũi nhọn."""
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT id, ma_khoa, ten_khoa, mo_ta, icon, gia_kham_mac_dinh, trang_thai
-        FROM chuyen_khoa
-        WHERE trang_thai = 1
-        ORDER BY id ASC
-    """)
-    depts = [dict(r) for r in cursor.fetchall()]
-
-    cursor.execute("""
-        SELECT id, chuyen_khoa_id, ma_phong, ten_phong, vi_tri_tang
-        FROM phong_kham
-        WHERE trang_thai = 1
-        ORDER BY id ASC
-    """)
-    rooms = cursor.fetchall()
+    depts, rooms, services = ClinicModel.get_public_departments_bundle()
     rooms_by_dept = {}
     for r in rooms:
         rooms_by_dept.setdefault(r['chuyen_khoa_id'], []).append(dict(r))
 
-    cursor.execute("""
-        SELECT id, chuyen_khoa_id, ma_dich_vu, ten_dich_vu, loai_dich_vu, don_gia, bhyt_chi_tra_pt, mo_ta
-        FROM dich_vu
-        WHERE trang_thai = 1
-        ORDER BY id ASC
-    """)
-    services = cursor.fetchall()
     services_by_dept = {}
     for s in services:
         services_by_dept.setdefault(s['chuyen_khoa_id'], []).append(dict(s))
-    conn.close()
 
     raw_doctors = UserModel.get_all_doctors()
     doctors_by_dept = {}
@@ -172,21 +147,7 @@ def doctors():
     """Trang danh sách đội ngũ y bác sĩ và nhân viên y tế."""
     raw_doctors = UserModel.get_all_doctors()
     doctors_list = list(raw_doctors) if raw_doctors else []
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT nv.id, nv.ho_ten, nv.chuc_vu, nv.sdt, nv.email, v.ma_vai_tro, v.ten_vai_tro
-        FROM nhan_vien nv
-        JOIN tai_khoan tk ON nv.tai_khoan_id = tk.id
-        JOIN vai_tro v ON tk.vai_tro_id = v.id
-        WHERE v.ma_vai_tro IN ('LETAN', 'DUOCSI', 'KTV')
-          AND nv.trang_thai = 1
-          AND nv.ho_ten NOT LIKE '%Test%' AND nv.ho_ten NOT LIKE N'%Kiểm Thử%'
-        ORDER BY v.id, nv.id
-    """)
-    other_staff = [dict(r) for r in cursor.fetchall()]
-    conn.close()
+    other_staff = UserModel.get_public_support_staff()
 
     # Nhóm bác sĩ theo từng chuyên khoa
     departments_doctors = []
@@ -225,19 +186,7 @@ def doctors():
 @home_bp.route('/pricing')
 def pricing():
     """Bảng giá dịch vụ khám chữa bệnh và viện phí niêm yết công khai."""
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT dv.id, dv.chuyen_khoa_id, dv.ma_dich_vu, dv.ten_dich_vu, dv.loai_dich_vu,
-               dv.don_gia, dv.bhyt_chi_tra_pt, dv.mo_ta, dv.trang_thai,
-               ck.ten_khoa, ck.icon, ck.ma_khoa
-        FROM dich_vu dv
-        LEFT JOIN chuyen_khoa ck ON dv.chuyen_khoa_id = ck.id
-        WHERE dv.trang_thai = 1 AND (dv.chuyen_khoa_id IS NULL OR ck.trang_thai = 1)
-        ORDER BY COALESCE(ck.id, 999), dv.loai_dich_vu, dv.id
-    """)
-    services = [dict(r) for r in cursor.fetchall()]
-    conn.close()
+    services = ClinicModel.get_public_pricing_services()
 
     # Nhóm dịch vụ theo chuyên khoa và loại khám
     departments_pricing = []
@@ -317,6 +266,13 @@ def privacy_policy():
     return render_template('privacy_policy.html')
 
 
+@home_bp.route('/kiosk')
+def public_kiosk():
+    """Màn hình sảnh TV Kiosk công khai, không bắt buộc đăng nhập nhân viên."""
+    rooms = ClinicModel.get_all_rooms(active_only=True)
+    return render_template('admin/kiosk.html', rooms=rooms, is_public_kiosk=True)
+
+
 def _json_safe(value):
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}
@@ -330,19 +286,7 @@ def _json_safe(value):
 
 
 def _query_public_pricing():
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT dv.id, dv.chuyen_khoa_id, dv.ma_dich_vu, dv.ten_dich_vu, dv.loai_dich_vu,
-               dv.don_gia, dv.bhyt_chi_tra_pt, dv.mo_ta, dv.trang_thai,
-               ck.ten_khoa, ck.icon, ck.ma_khoa
-        FROM dich_vu dv
-        LEFT JOIN chuyen_khoa ck ON dv.chuyen_khoa_id = ck.id
-        WHERE dv.trang_thai = 1 AND (dv.chuyen_khoa_id IS NULL OR ck.trang_thai = 1)
-        ORDER BY COALESCE(ck.id, 999), dv.loai_dich_vu, dv.id
-    """)
-    services = [dict(r) for r in cursor.fetchall()]
-    conn.close()
+    services = ClinicModel.get_public_pricing_services()
 
     from core.billing_policy import invoice_totals, insurance_reduction
     departments_pricing = []

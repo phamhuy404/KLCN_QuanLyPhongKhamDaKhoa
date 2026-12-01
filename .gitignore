@@ -9,10 +9,13 @@ venv/
 ENV/
 .venv
 
-# Database backups & local databases
+# Database backups, scratch & environment
 backups/*.bak
+backups/*.zip
 *.bak
 *.db-journal
+scratch/
+.env
 
 # Uploaded media (giu repo nhe, khong commit anh nguoi dung upload)
 static/uploads/
