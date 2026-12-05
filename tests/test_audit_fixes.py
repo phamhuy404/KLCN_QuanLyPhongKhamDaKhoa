@@ -251,12 +251,8 @@ class AuditFixesTests(unittest.TestCase):
         self.assertEqual(captured['stats']['het_hang'], 1)
 
     def test_controllers_contain_no_raw_sql(self):
-        targets = [
-            pathlib.Path('controllers/admin_controller.py'),
-            pathlib.Path('controllers/home_controller.py'),
-            pathlib.Path('controllers/mobile_auth_controller.py'),
-            pathlib.Path('controllers/api_controller.py'),
-        ] + sorted(pathlib.Path('controllers/api').glob('*.py'))
+        targets = sorted(pathlib.Path('controllers').rglob('*.py'))
+        self.assertGreater(len(targets), 0)
 
         for p in targets:
             txt = p.read_text(encoding='utf-8-sig')
@@ -472,6 +468,190 @@ class AuditFixesTests(unittest.TestCase):
         self.assertIn('id="search-lab" oninput="filterLabOrders()"', lab_html)
         self.assertIn('id="search-medicine" oninput="filterMedicines()"', pharm_html)
         self.assertIn("['ADMIN', 'LETAN', 'BACSI'].includes(userRole)", main_js)
+
+    def test_register_schedule_duocsi_without_department_succeeds(self):
+        from datetime import date, timedelta
+        from models.schedule_model import ScheduleModel
+
+        work_date = date.today() + timedelta(days=2)
+        executed = []
+
+        class FakeCursor:
+            def __init__(self):
+                self._last_sql = ''
+
+            def execute(self, sql, params=()):
+                self._last_sql = sql
+                executed.append((sql, params))
+                return self
+
+            def fetchone(self):
+                s = self._last_sql.lower()
+                if 'sp_getapplock' in s or 'calendar_lock_result' in s:
+                    return {'calendar_lock_result': 0}
+                if 'from nhan_vien' in s:
+                    return {
+                        'staff_id': 7,
+                        'ho_ten': 'Dược sĩ Minh',
+                        'vai_tro_id': 4,
+                        'ma_vai_tro': 'DUOCSI',
+                        'ten_vai_tro': 'Dược sĩ',
+                        'bac_si_id': None,
+                        'phong_kham_chinh_id': None,
+                        'chuyen_khoa_id': None,
+                        'ten_khoa': None,
+                    }
+                return None
+
+            def fetchall(self):
+                return []
+
+        class FakeConn:
+            def cursor(self):
+                return FakeCursor()
+
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
+            def close(self):
+                pass
+
+        sched_app = create_test_app({'DATABASE_CONNECTION_FACTORY': FakeConn})
+        bounds = {
+            'next_week_1': (work_date, work_date + timedelta(days=6)),
+            'next_week_2': (work_date + timedelta(days=7), work_date + timedelta(days=13)),
+        }
+        with sched_app.app_context(), \
+                patch('models.schedule_model.ScheduleModel.get_week_bounds', return_value=bounds), \
+                patch('models.schedule_model.ScheduleModel.check_role_shift_capacity', return_value=(0, 5, False)), \
+                patch('models.schedule_model.validate_schedule'):
+            ok, msg = ScheduleModel.register_schedule(
+                {'id': 7}, work_date.strftime('%Y-%m-%d'), 1, phong_kham_id=None, chuyen_khoa_id=None
+            )
+        self.assertTrue(ok, msg)
+        self.assertIn('thành công', msg)
+        self.assertTrue(any('INSERT INTO lich_lam_viec' in sql for sql, _ in executed))
+
+    def test_approve_cancellation_rejects_even_with_active_appointments(self):
+        from core.scheduling import CalendarError
+        from models.schedule_model import ScheduleModel
+
+        updates = []
+        schedule_row = {
+            'id': 1789,
+            'nhan_vien_id': 17,
+            'bac_si_id': 1,
+            'phong_kham_id': 1,
+            'ngay_lam': '2026-12-09',
+            'ca_lam': 1,
+            'gio_bat_dau': '07:00:00',
+            'gio_ket_thuc': '11:30:00',
+            'so_luong_kham_toi_da': 20,
+            'trang_thai_duyet': 'CHO_HUY',
+        }
+
+        class FakeCursor:
+            def __init__(self):
+                self._last_sql = ''
+
+            def execute(self, sql, params=()):
+                self._last_sql = sql
+                if 'UPDATE lich_lam_viec' in sql:
+                    updates.append((sql, params))
+                return self
+
+            def fetchone(self):
+                s = self._last_sql.lower()
+                if 'sp_getapplock' in s or 'calendar_lock_result' in s:
+                    return {'calendar_lock_result': 0}
+                if 'from lich_lam_viec' in s:
+                    return dict(schedule_row)
+                return None
+
+            def fetchall(self):
+                return []
+
+        class FakeConn:
+            def cursor(self):
+                return FakeCursor()
+
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
+            def close(self):
+                pass
+
+        sched_app = create_test_app({'DATABASE_CONNECTION_FACTORY': FakeConn})
+        reviewer = {'id': 1, 'vai_tro': 'ADMIN'}
+        with sched_app.app_context(), \
+                patch('models.schedule_model.appointments', return_value=[{'id': 999}]), \
+                patch('models.schedule_model.in_schedule', return_value=True), \
+                patch('models.schedule_model.validate_schedule'):
+            ok_approve, msg_approve = ScheduleModel.approve_cancellation(1789, reviewer, approved=True)
+            ok, msg = ScheduleModel.approve_cancellation(1789, reviewer, approved=False)
+
+        self.assertFalse(ok_approve)
+        self.assertIn('Ca còn lịch hẹn', msg_approve)
+        self.assertTrue(ok)
+        self.assertIn('từ chối', msg)
+        self.assertEqual(len(updates), 1)
+        sql, params = updates[0]
+        self.assertIn('ly_do_huy=CASE WHEN ?=1 THEN ly_do_huy ELSE NULL END', sql)
+        self.assertEqual(params[:3], ('DA_DUYET', 1, 0))
+
+    def test_csrf_token_preserved_across_logout_and_anonymous_refresh(self):
+        from core.security import refresh_session_user
+
+        class DummyConn:
+            def cursor(self): return self
+            def execute(self, *a, **kw): return self
+            def fetchone(self): return {'calendar_lock_result': 0}
+            def fetchall(self): return []
+            def commit(self): pass
+            def rollback(self): pass
+            def close(self): pass
+
+        csrf_app = create_app({
+            'TESTING': True,
+            'SECRET_KEY': 'isolated-csrf-test-secret-32-bytes',
+            'CSRF_ENABLED': True,
+            'DATABASE_CONNECTION_FACTORY': DummyConn,
+        })
+        client = csrf_app.test_client()
+
+        client.get('/logout')
+        page = client.get('/login')
+        html = page.get_data(as_text=True)
+        m = re.search(r'name="csrf_token"\s+value="([^"]+)"', html)
+        self.assertIsNotNone(m)
+        token = m.group(1)
+
+        with csrf_app.test_request_context('/home'):
+            from flask import session
+            session['_csrf_token'] = token
+            session['logged_in'] = False
+            session['user'] = {'id': 1}
+            self.assertIsNone(refresh_session_user())
+            self.assertEqual(session.get('_csrf_token'), token)
+
+        with patch('models.user_model.UserModel.authenticate', return_value=None):
+            res = client.post('/login', data={'username': 'u', 'password': 'p', 'csrf_token': token})
+        self.assertEqual(res.status_code, 200)
+
+    def test_feedback_form_no_footer_collision_and_unicode_sql(self):
+        fb_html = pathlib.Path('templates/patient/feedbacks.html').read_text(encoding='utf-8')
+        fb_model = pathlib.Path('models/feedback_model.py').read_text(encoding='utf-8')
+        self.assertIn('onsubmit="submitPatientFeedback(event)"', fb_html)
+        self.assertIn('async function submitPatientFeedback(e)', fb_html)
+        self.assertNotIn('function submitFeedback(', fb_html)
+        self.assertIn("N'Chờ tiếp nhận'", fb_model)
+        self.assertIn("N'Phản hồi'", fb_model)
 
 
 if __name__ == '__main__':

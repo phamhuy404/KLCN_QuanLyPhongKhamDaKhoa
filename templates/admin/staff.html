@@ -2918,10 +2918,10 @@ async function renderRegisterGrid(weekType) {
                 let actionBtn = '';
 
                 if (isPendingCancel) {
-                    statusBadge = `<span class="font-bold bg-amber-400 text-slate-950 px-2 py-0.5 rounded-lg text-[9px] uppercase shadow-xs">Chờ duyệt hủy</span>`;
+                    statusBadge = `<span class="font-bold bg-amber-400 text-slate-950 px-2 py-0.5 rounded-lg text-[9px] uppercase shadow-xs whitespace-nowrap shrink-0">Chờ duyệt hủy</span>`;
                     actionBtn = `<div class="w-full mt-1.5 py-1 px-2 bg-amber-500/20 text-amber-200 border border-amber-400/30 font-bold text-[10px] rounded-lg text-center"><i class="fa-solid fa-hourglass-half text-[9px] mr-1"></i>Đang chờ duyệt hủy</div>`;
                 } else if (isPendingApproval) {
-                    statusBadge = `<span class="font-bold bg-sky-200 text-sky-900 px-2 py-0.5 rounded-lg text-[9px] uppercase shadow-xs">Chờ duyệt</span>`;
+                    statusBadge = `<span class="font-bold bg-sky-200 text-sky-900 px-2 py-0.5 rounded-lg text-[9px] uppercase shadow-xs whitespace-nowrap shrink-0">Chờ duyệt</span>`;
                     actionBtn = `
                         <button type="button" 
                                 onclick="event.stopPropagation(); handleCancelRegisteredShift(${myShift.id}, '${d.date_str}', 'CHO_DUYET')"
@@ -2931,7 +2931,7 @@ async function renderRegisterGrid(weekType) {
                         </button>
                     `;
                 } else {
-                    statusBadge = `<span class="font-bold bg-white/20 text-white px-2 py-0.5 rounded-lg text-[9px] uppercase shadow-xs">Đã duyệt</span>`;
+                    statusBadge = `<span class="font-bold bg-white/20 text-white px-2 py-0.5 rounded-lg text-[9px] uppercase shadow-xs whitespace-nowrap shrink-0">Đã duyệt</span>`;
                     actionBtn = `
                         <button type="button" 
                                 onclick="event.stopPropagation(); handleCancelRegisteredShift(${myShift.id}, '${d.date_str}', 'DA_DUYET')"
@@ -2956,9 +2956,9 @@ async function renderRegisterGrid(weekType) {
                             ${myShift.ten_phong ? `<div class="text-[10px] text-teal-100 flex items-center gap-1 mt-0.5 font-medium"><i class="fa-solid fa-door-open text-[9px]"></i><span class="truncate">${myShift.ten_phong}</span></div>` : ''}
                         </div>
                         <div class="pt-1.5 border-t border-white/20 mt-1.5">
-                            <div class="flex items-center justify-between text-[10px] mb-1">
+                            <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] mb-1">
                                 ${statusBadge}
-                                <span class="text-[10px] opacity-85 font-semibold">${isDoctor ? `Khoa: ${sameDeptDoctorsCount}/5` : `Vị trí: ${sameRoleCount}/5`}</span>
+                                <span class="text-[10px] opacity-85 font-semibold whitespace-nowrap shrink-0">${isDoctor ? `Khoa: ${sameDeptDoctorsCount}/5` : `Vị trí: ${sameRoleCount}/5`}</span>
                             </div>
                             ${actionBtn}
                         </div>

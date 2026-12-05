@@ -1292,6 +1292,12 @@
 
             const allowedDoctorIds = selectedTime ? (slotDoctorsMap[selectedTime] || []) : null;
 
+            if (selectedTime && selectedDoctorId && allowedDoctorIds && !allowedDoctorIds.includes(selectedDoctorId)) {
+                selectedDoctorId = null;
+                selectedDoctorName = "Để phòng khám tự phân công bác sĩ";
+                showToast(`Bác sĩ đã chọn không có ca trực lúc ${selectedTime}. Đã chuyển về tự phân công hoặc bạn có thể chọn bác sĩ đang trực.`, 'warning');
+            }
+
 
 
             // Thẻ "Để phòng khám tự phân công": luôn khả dụng

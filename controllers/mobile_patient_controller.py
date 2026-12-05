@@ -2,8 +2,7 @@
 from datetime import date, datetime, time
 from decimal import Decimal
 from flask import Blueprint, request, jsonify, g
-from core.database import get_db
-from core.mobile_auth import contract, bearer, verify, fail, public_user, MobileAuthError
+from core.mobile_auth import contract, bearer, verify_bearer_session, fail, public_user, MobileAuthError
 from core.validators import validate_patient_profile
 from core.security import positive_id
 from core.catalog import get_all_catalogs
@@ -50,11 +49,7 @@ def authenticate():
 
 def authenticate_request():
     token = bearer()
-    connection = get_db()
-    try:
-        user, _, _ = verify(connection.cursor(), token)
-    finally:
-        connection.close()
+    user, _, _ = verify_bearer_session(token)
     # Request-local only: do not create or authenticate a Flask cookie session.
     g.authenticated_user = user
     g.mobile_patient = user

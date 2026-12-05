@@ -5,8 +5,7 @@ import hmac
 
 from flask import Blueprint, current_app, jsonify, request
 
-from core.database import get_db
-from core.mobile_auth import MobileAuthError, bearer, verify
+from core.mobile_auth import MobileAuthError, bearer, verify_bearer_session
 from core.payment import bank_ready, parse_transactions, sync_pending_invoices_from_sepay, webhook_authorized
 from core.scheduling import CalendarError
 from core.security import refresh_session_user, require_patient_access
@@ -30,13 +29,10 @@ def _json_safe(value):
 
 def requested_invoice(invoice_id):
     if request.headers.get('Authorization', '').lower().startswith('bearer '):
-        connection = get_db()
         try:
-            user, _, _ = verify(connection.cursor(), bearer())
+            user, _, _ = verify_bearer_session(bearer())
         except MobileAuthError as error:
             return None, (jsonify(success=False, message=error.message), error.status)
-        finally:
-            connection.close()
         if not user.get('da_hoan_thien_ho_so'):
             return None, (jsonify(success=False, message='Vui lòng hoàn thiện hồ sơ.'), 409)
         patient_id = user['patient_id']

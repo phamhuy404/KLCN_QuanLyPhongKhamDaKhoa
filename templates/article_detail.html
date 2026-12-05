@@ -251,7 +251,7 @@
 
                         <!-- Nội dung bài viết -->
                         <div class="article-body prose max-w-none">
-                            {{ article.content | safe }}
+                            {{ article.content | sanitize_html }}
                         </div>
 
                         <!-- Tags -->

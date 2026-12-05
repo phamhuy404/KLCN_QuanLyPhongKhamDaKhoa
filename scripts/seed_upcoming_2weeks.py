@@ -66,10 +66,6 @@ def seed_upcoming_2weeks():
     """)
     support_staff = [dict(r) for r in cursor.fetchall()]
 
-    cursor.execute("SELECT TOP 1 id FROM phong_kham WHERE trang_thai = 1 ORDER BY id")
-    default_room_row = cursor.fetchone()
-    fallback_room_id = default_room_row['id'] if default_room_row else 1
-
     # 2. Đảm bảo ca trực bác sĩ cho tất cả 15 ngày (chủ yếu DA_DUYET, kèm một ít CHO_DUYET)
     doc_shifts_added = 0
     for day_idx, day_str in enumerate(target_days):
@@ -111,6 +107,7 @@ def seed_upcoming_2weeks():
                     if cursor.fetchone():
                         continue
                     approval = 'CHO_DUYET' if (day_idx > 1 and (day_idx + ca_id + pick) % 10 == 0) else 'DA_DUYET'
+                    room_for_staff = st.get('phong_kham_id') if st.get('ma_vai_tro') == 'KTV' else None
                     cursor.execute("""
                         INSERT INTO lich_lam_viec (
                             nhan_vien_id, bac_si_id, phong_kham_id, ngay_lam, ca_lam,
@@ -118,7 +115,7 @@ def seed_upcoming_2weeks():
                             trang_thai, trang_thai_duyet, ghi_chu
                         ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
                     """, (
-                        st['id'], st.get('phong_kham_id') or fallback_room_id,
+                        st['id'], room_for_staff,
                         day_str, ca_id, start_t, end_t, 30, 0, approval,
                         f"Trực {st['ten_vai_tro']}"
                     ))

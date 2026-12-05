@@ -306,7 +306,175 @@ window.smartMatchRecord = function(query, fields) {
 
 window.fuzzyMatchRecord = window.smartMatchRecord;
 
+// Khởi tạo bộ chọn thẻ (tag selector) chuẩn hóa từ danh mục y tế
+window.initCatalogTagSelector = function({ containerId, hiddenInputId, catalog = [], placeholder = '', badgeClass = '', emptyLabel = 'Không có', maxSuggestions = 5 }) {
+    const container = document.getElementById(containerId);
+    const hiddenInput = document.getElementById(hiddenInputId);
+    if (!container || !hiddenInput) return null;
 
+    let selectedTags = [];
+    const rawVal = (hiddenInput.value || '').trim();
+    if (rawVal && rawVal !== 'Không có' && rawVal !== 'Không') {
+        selectedTags = rawVal.split(',').map(s => s.trim()).filter(Boolean);
+    }
+
+    function syncHiddenInput() {
+        hiddenInput.value = selectedTags.length > 0 ? selectedTags.join(', ') : (emptyLabel || 'Không có');
+    }
+
+    container.innerHTML = `
+        <div class="relative bg-slate-50 border border-slate-200 rounded-2xl p-2.5 focus-within:bg-white focus-within:border-medical-500 focus-within:ring-2 focus-within:ring-medical-500/20 transition-all">
+            <div class="tag-badges-box flex flex-wrap items-center gap-1.5 mb-2"></div>
+            <div class="relative">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs"></i>
+                    <input type="text" class="tag-search-input w-full bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none" placeholder="${placeholder}">
+                </div>
+                <div class="tag-dropdown hidden absolute left-0 right-0 top-full mt-2 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-40 p-1.5 space-y-1"></div>
+            </div>
+        </div>
+        <div class="quick-suggestions flex flex-wrap items-center gap-1.5 pt-1.5"></div>
+    `;
+
+    const badgesBox = container.querySelector('.tag-badges-box');
+    const searchInput = container.querySelector('.tag-search-input');
+    const dropdown = container.querySelector('.tag-dropdown');
+    const suggestionsBox = container.querySelector('.quick-suggestions');
+
+    function renderBadges() {
+        badgesBox.innerHTML = '';
+        if (selectedTags.length === 0) {
+            badgesBox.innerHTML = `<span class="text-[11px] text-slate-400 italic py-0.5">${emptyLabel || 'Chưa ghi nhận (Không có)'}</span>`;
+            return;
+        }
+        selectedTags.forEach((tag, idx) => {
+            const badge = document.createElement('span');
+            badge.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold shadow-sm border ${badgeClass || 'bg-slate-100 text-slate-700 border-slate-200'}`;
+            badge.innerHTML = `
+                <span>${tag}</span>
+                <button type="button" class="hover:opacity-70 focus:outline-none ml-0.5" title="Xóa mục này">
+                    <i class="fa-solid fa-xmark text-[10px]"></i>
+                </button>
+            `;
+            badge.querySelector('button').addEventListener('click', () => {
+                selectedTags.splice(idx, 1);
+                syncHiddenInput();
+                renderBadges();
+                renderSuggestions();
+            });
+            badgesBox.appendChild(badge);
+        });
+    }
+
+    function addTag(tag) {
+        const clean = tag.trim();
+        if (!clean || clean === 'Không có' || clean === 'Không') return;
+        if (!selectedTags.includes(clean)) {
+            selectedTags.push(clean);
+            syncHiddenInput();
+            renderBadges();
+            renderSuggestions();
+        }
+        searchInput.value = '';
+        dropdown.classList.add('hidden');
+    }
+
+    function renderDropdown(filterText = '') {
+        const query = filterText.toLowerCase().trim();
+        dropdown.innerHTML = '';
+
+        const matched = (catalog || []).filter(item =>
+            !selectedTags.includes(item) && (!query || window.fuzzyMatch(query, item))
+        );
+
+        if (matched.length > 0) {
+            matched.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left px-3 py-2 text-xs rounded-lg text-slate-700 hover:bg-medical-50 hover:text-medical-700 flex items-center justify-between transition-colors';
+                btn.innerHTML = `<span>${item}</span><i class="fa-solid fa-plus text-[10px] text-slate-400"></i>`;
+                btn.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    addTag(item);
+                });
+                dropdown.appendChild(btn);
+            });
+        }
+
+        // Chi cho phep chon dung cac muc co trong danh muc chuan (.txt)
+        if (query && matched.length === 0) {
+            const noteDiv = document.createElement('div');
+            noteDiv.className = 'p-2.5 text-center text-xs text-amber-700 bg-amber-50 rounded-lg border border-amber-200';
+            noteDiv.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i>Vui lòng chọn đúng danh mục chuẩn trong hệ thống`;
+            dropdown.appendChild(noteDiv);
+        }
+
+        if (dropdown.children.length === 0) {
+            dropdown.innerHTML = '<div class="p-3 text-center text-xs text-slate-400">Không tìm thấy mục phù hợp</div>';
+        }
+
+        dropdown.classList.remove('hidden');
+    }
+
+    function renderSuggestions() {
+        suggestionsBox.innerHTML = '<span class="text-[11px] text-slate-400 font-medium">Gợi ý nhanh:</span>';
+        const unselected = (catalog || []).filter(c => !selectedTags.includes(c)).slice(0, maxSuggestions);
+        if (unselected.length === 0) {
+            suggestionsBox.classList.add('hidden');
+            return;
+        }
+        suggestionsBox.classList.remove('hidden');
+        unselected.forEach(c => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'text-[11px] px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors flex items-center gap-1';
+            btn.innerHTML = `<i class="fa-solid fa-plus text-[8px] text-slate-400"></i>${c.split('(')[0].trim()}`;
+            btn.title = c;
+            btn.addEventListener('click', () => addTag(c));
+            suggestionsBox.appendChild(btn);
+        });
+    }
+
+    searchInput.addEventListener('focus', () => renderDropdown(searchInput.value));
+    searchInput.addEventListener('input', () => renderDropdown(searchInput.value));
+    searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const firstBtn = dropdown.querySelector('button');
+            if (firstBtn) firstBtn.dispatchEvent(new MouseEvent('mousedown'));
+            // Khong cho them tu do ngoai danh muc chuan
+            else { searchInput.value = ''; dropdown.classList.add('hidden'); }
+        } else if (e.key === 'Backspace' && !searchInput.value && selectedTags.length > 0) {
+            selectedTags.pop();
+            syncHiddenInput();
+            renderBadges();
+            renderSuggestions();
+        }
+    });
+
+    searchInput.addEventListener('blur', () => {
+        setTimeout(() => dropdown.classList.add('hidden'), 200);
+    });
+
+    renderBadges();
+    renderSuggestions();
+
+    return {
+        getTags: () => [...selectedTags],
+        setTags: (tags) => {
+            selectedTags = Array.isArray(tags) ? [...tags] : (tags ? tags.split(',').map(s=>s.trim()).filter(Boolean) : []);
+            syncHiddenInput();
+            renderBadges();
+            renderSuggestions();
+        },
+        clear: () => {
+            selectedTags = [];
+            syncHiddenInput();
+            renderBadges();
+            renderSuggestions();
+        }
+    };
+};
 
 document.addEventListener('DOMContentLoaded', () => {
     // 1. Cập nhật thời gian và ngày tháng thực trên Dashboard
@@ -471,176 +639,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         removeTimer = setTimeout(dismissToast, Math.max(4500, duration));
-    };
-
-    // 4. Khởi tạo bộ chọn thẻ (tag selector) chuẩn hóa từ danh mục y tế
-    window.initCatalogTagSelector = function({ containerId, hiddenInputId, catalog = [], placeholder = '', badgeClass = '', emptyLabel = 'Không có', maxSuggestions = 5 }) {
-        const container = document.getElementById(containerId);
-        const hiddenInput = document.getElementById(hiddenInputId);
-        if (!container || !hiddenInput) return null;
-
-        let selectedTags = [];
-        const rawVal = (hiddenInput.value || '').trim();
-        if (rawVal && rawVal !== 'Không có' && rawVal !== 'Không') {
-            selectedTags = rawVal.split(',').map(s => s.trim()).filter(Boolean);
-        }
-
-        function syncHiddenInput() {
-            hiddenInput.value = selectedTags.length > 0 ? selectedTags.join(', ') : (emptyLabel || 'Không có');
-        }
-
-        container.innerHTML = `
-            <div class="relative bg-slate-50 border border-slate-200 rounded-2xl p-2.5 focus-within:bg-white focus-within:border-medical-500 focus-within:ring-2 focus-within:ring-medical-500/20 transition-all">
-                <div class="tag-badges-box flex flex-wrap items-center gap-1.5 mb-2"></div>
-                <div class="relative">
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs"></i>
-                        <input type="text" class="tag-search-input w-full bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none" placeholder="${placeholder}">
-                    </div>
-                    <div class="tag-dropdown hidden absolute left-0 right-0 top-full mt-2 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-40 p-1.5 space-y-1"></div>
-                </div>
-            </div>
-            <div class="quick-suggestions flex flex-wrap items-center gap-1.5 pt-1.5"></div>
-        `;
-
-        const badgesBox = container.querySelector('.tag-badges-box');
-        const searchInput = container.querySelector('.tag-search-input');
-        const dropdown = container.querySelector('.tag-dropdown');
-        const suggestionsBox = container.querySelector('.quick-suggestions');
-
-        function renderBadges() {
-            badgesBox.innerHTML = '';
-            if (selectedTags.length === 0) {
-                badgesBox.innerHTML = `<span class="text-[11px] text-slate-400 italic py-0.5">${emptyLabel || 'Chưa ghi nhận (Không có)'}</span>`;
-                return;
-            }
-            selectedTags.forEach((tag, idx) => {
-                const badge = document.createElement('span');
-                badge.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold shadow-sm border ${badgeClass || 'bg-slate-100 text-slate-700 border-slate-200'}`;
-                badge.innerHTML = `
-                    <span>${tag}</span>
-                    <button type="button" class="hover:opacity-70 focus:outline-none ml-0.5" title="Xóa mục này">
-                        <i class="fa-solid fa-xmark text-[10px]"></i>
-                    </button>
-                `;
-                badge.querySelector('button').addEventListener('click', () => {
-                    selectedTags.splice(idx, 1);
-                    syncHiddenInput();
-                    renderBadges();
-                    renderSuggestions();
-                });
-                badgesBox.appendChild(badge);
-            });
-        }
-
-        function addTag(tag) {
-            const clean = tag.trim();
-            if (!clean || clean === 'Không có' || clean === 'Không') return;
-            if (!selectedTags.includes(clean)) {
-                selectedTags.push(clean);
-                syncHiddenInput();
-                renderBadges();
-                renderSuggestions();
-            }
-            searchInput.value = '';
-            dropdown.classList.add('hidden');
-        }
-
-        function renderDropdown(filterText = '') {
-            const query = filterText.toLowerCase().trim();
-            dropdown.innerHTML = '';
-
-            const matched = (catalog || []).filter(item => 
-                !selectedTags.includes(item) && (!query || window.fuzzyMatch(query, item))
-            );
-
-            if (matched.length > 0) {
-                matched.forEach(item => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'w-full text-left px-3 py-2 text-xs rounded-lg text-slate-700 hover:bg-medical-50 hover:text-medical-700 flex items-center justify-between transition-colors';
-                    btn.innerHTML = `<span>${item}</span><i class="fa-solid fa-plus text-[10px] text-slate-400"></i>`;
-                    btn.addEventListener('mousedown', (e) => {
-                        e.preventDefault();
-                        addTag(item);
-                    });
-                    dropdown.appendChild(btn);
-                });
-            }
-
-            // Chi cho phep chon dung cac muc co trong danh muc chuan (.txt)
-            if (query && matched.length === 0) {
-                const noteDiv = document.createElement('div');
-                noteDiv.className = 'p-2.5 text-center text-xs text-amber-700 bg-amber-50 rounded-lg border border-amber-200';
-                noteDiv.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i>Vui lòng chọn đúng danh mục chuẩn trong hệ thống`;
-                dropdown.appendChild(noteDiv);
-            }
-
-            if (dropdown.children.length === 0) {
-                dropdown.innerHTML = '<div class="p-3 text-center text-xs text-slate-400">Không tìm thấy mục phù hợp</div>';
-            }
-
-            dropdown.classList.remove('hidden');
-        }
-
-        function renderSuggestions() {
-            suggestionsBox.innerHTML = '<span class="text-[11px] text-slate-400 font-medium">Gợi ý nhanh:</span>';
-            const unselected = (catalog || []).filter(c => !selectedTags.includes(c)).slice(0, maxSuggestions);
-            if (unselected.length === 0) {
-                suggestionsBox.classList.add('hidden');
-                return;
-            }
-            suggestionsBox.classList.remove('hidden');
-            unselected.forEach(c => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'text-[11px] px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors flex items-center gap-1';
-                btn.innerHTML = `<i class="fa-solid fa-plus text-[8px] text-slate-400"></i>${c.split('(')[0].trim()}`;
-                btn.title = c;
-                btn.addEventListener('click', () => addTag(c));
-                suggestionsBox.appendChild(btn);
-            });
-        }
-
-        searchInput.addEventListener('focus', () => renderDropdown(searchInput.value));
-        searchInput.addEventListener('input', () => renderDropdown(searchInput.value));
-        searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                const firstBtn = dropdown.querySelector('button');
-                if (firstBtn) firstBtn.dispatchEvent(new MouseEvent('mousedown'));
-                // Khong cho them tu do ngoai danh muc chuan
-                else { searchInput.value = ''; dropdown.classList.add('hidden'); }
-            } else if (e.key === 'Backspace' && !searchInput.value && selectedTags.length > 0) {
-                selectedTags.pop();
-                syncHiddenInput();
-                renderBadges();
-                renderSuggestions();
-            }
-        });
-
-        searchInput.addEventListener('blur', () => {
-            setTimeout(() => dropdown.classList.add('hidden'), 200);
-        });
-
-        renderBadges();
-        renderSuggestions();
-
-        return {
-            getTags: () => [...selectedTags],
-            setTags: (tags) => {
-                selectedTags = Array.isArray(tags) ? [...tags] : (tags ? tags.split(',').map(s=>s.trim()).filter(Boolean) : []);
-                syncHiddenInput();
-                renderBadges();
-                renderSuggestions();
-            },
-            clear: () => {
-                selectedTags = [];
-                syncHiddenInput();
-                renderBadges();
-                renderSuggestions();
-            }
-        };
     };
 
     // 5. Tự động kiểm tra và đồng bộ chấm thông báo chưa đọc trên Header

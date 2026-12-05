@@ -53,6 +53,10 @@ class UnifiedCursor:
 
         self.lastrowid = None
 
+    @property
+    def rowcount(self):
+        return getattr(self._cur, 'rowcount', -1)
+
 
 
     def execute(self, sql, params=()):

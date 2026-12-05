@@ -27,7 +27,7 @@ class FeedbackModel:
         try:
             cursor.execute('''
                 INSERT INTO phan_hoi (benh_nhan_id, phieu_kham_id, chu_de, diem_danh_gia, noi_dung, trang_thai, thoi_gian)
-                VALUES (?, ?, ?, ?, ?, 'Chờ tiếp nhận', ?)
+                VALUES (?, ?, ?, ?, ?, N'Chờ tiếp nhận', ?)
             ''', (benh_nhan_id, phieu_kham_id if phieu_kham_id else None, chu_de, diem_danh_gia, noi_dung.strip(), datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
             conn.commit()
             conn.close()
@@ -130,7 +130,7 @@ class FeedbackModel:
             if fb.get('tai_khoan_id'):
                 cursor.execute('''
                     INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
-                    VALUES (?, ?, ?, 'Phản hồi', '/patient/feedbacks', 0, ?)
+                    VALUES (?, ?, ?, N'Phản hồi', '/patient/feedbacks', 0, ?)
                 ''', (
                     fb['tai_khoan_id'],
                     f"Phản hồi về ý kiến: {fb.get('chu_de')}",

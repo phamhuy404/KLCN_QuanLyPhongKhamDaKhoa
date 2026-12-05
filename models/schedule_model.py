@@ -961,11 +961,9 @@ class ScheduleModel:
 
         # 1. Bác sĩ: tối đa 5 bác sĩ/khoa/ca; vị trí khác (Lễ tân, KTV, Dược sĩ): tối đa 5 người/vị trí/ca
 
+        effective_dept_id = chuyen_khoa_id or staff_row.get('chuyen_khoa_id')
 
         if staff_row.get('bac_si_id'):
-
-
-            effective_dept_id = chuyen_khoa_id or staff_row.get('chuyen_khoa_id')
 
 
             if effective_dept_id:
@@ -1257,68 +1255,31 @@ class ScheduleModel:
 
 
         conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute('SELECT * FROM lich_lam_viec WHERE id = ?', (schedule_id,))
+            schedule = cursor.fetchone()
+            if not schedule:
+                return False, "Không tìm thấy ca trực!"
 
+            if approved and schedule.get('bac_si_id') and any(in_schedule(item, schedule) for item in appointments(cursor, str(schedule['ngay_lam'])[:10])):
+                raise CalendarError('Ca còn lịch hẹn. Vui lòng đổi/hủy từng lịch hẹn trước.')
 
-        cursor = conn.cursor()
+            if not approved:
+                validate_schedule(cursor, schedule['nhan_vien_id'], schedule.get('bac_si_id'), schedule.get('phong_kham_id'),
+                                  schedule['ngay_lam'], schedule['ca_lam'], schedule['gio_bat_dau'], schedule['gio_ket_thuc'],
+                                  schedule['so_luong_kham_toi_da'], exclude=schedule['id'])
 
-
-        cursor.execute('SELECT id, trang_thai_duyet FROM lich_lam_viec WHERE id = ?', (schedule_id,))
-
-
-        row = cursor.fetchone()
-
-
-        if not row:
-
-
+            approved_flag = 1 if approved else 0
+            cursor.execute(
+                "UPDATE lich_lam_viec SET trang_thai_duyet=?, trang_thai=?, ly_do_huy=CASE WHEN ?=1 THEN ly_do_huy ELSE NULL END, nguoi_duyet_id=?, ngay_duyet=GETDATE() WHERE id=?",
+                ('DA_HUY' if approved else 'DA_DUYET', 0 if approved else 1, approved_flag, reviewer_user.get('id'), schedule_id)
+            )
+            conn.commit()
+        finally:
             conn.close()
 
-
-            return False, "Không tìm thấy ca trực!"
-
-
-
-
-
-        cursor.execute('SELECT * FROM lich_lam_viec WHERE id = ?', (schedule_id,))
-
-
-        schedule = cursor.fetchone()
-
-
-        if schedule.get('bac_si_id') and any(in_schedule(item, schedule) for item in appointments(cursor,str(schedule['ngay_lam'])[:10])):
-
-
-            raise CalendarError('Ca còn lịch hẹn. Vui lòng đổi/hủy từng lịch hẹn trước.')
-
-
-        if not approved:
-
-
-            validate_schedule(cursor,schedule['nhan_vien_id'],schedule.get('bac_si_id'),schedule.get('phong_kham_id'),
-
-
-                              schedule['ngay_lam'],schedule['ca_lam'],schedule['gio_bat_dau'],schedule['gio_ket_thuc'],
-
-
-                              schedule['so_luong_kham_toi_da'],exclude=schedule['id'])
-
-
-        cursor.execute("UPDATE lich_lam_viec SET trang_thai_duyet=?,trang_thai=?,nguoi_duyet_id=?,ngay_duyet=GETDATE() WHERE id=?",
-
-
-                       ('DA_HUY' if approved else 'DA_DUYET',0 if approved else 1,reviewer_user.get('id'),schedule_id))
-
-
-        conn.commit()
-
-
-        conn.close()
-
-
         msg = "Đã duyệt hủy ca trực thành công!" if approved else "Đã từ chối đơn xin hủy, ca trực vẫn được duy trì."
-
-
         return True, msg
 
 

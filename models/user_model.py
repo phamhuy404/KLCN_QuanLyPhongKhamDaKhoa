@@ -2369,6 +2369,45 @@ class UserModel:
             return False, f'Lỗi khi đổi mật khẩu: {str(e)}'
 
     @staticmethod
+    def complete_force_change_password(account_id, new_password, performed_by_name=None):
+        """Hoàn tất đổi mật khẩu bắt buộc lần đầu sau khi được cấp lại mật khẩu tạm."""
+        new_pw = (new_password or '').strip()
+        if not new_pw or len(new_pw) < 6:
+            return False, 'Mật khẩu mới phải có tối thiểu 6 ký tự!'
+        if new_pw == '123':
+            return False, 'Vui lòng đặt mật khẩu mới khác với mật khẩu tạm thời (123) để đảm bảo an toàn!'
+
+        conn = get_db()
+        cursor = conn.cursor()
+        try:
+            hashed = hash_password(new_pw)
+            cursor.execute(
+                'UPDATE tai_khoan SET password = ?, yeu_cau_doi_mat_khau = 0 WHERE id = ?',
+                (hashed, account_id)
+            )
+            if cursor.rowcount == 0:
+                conn.rollback()
+                return False, 'Không tìm thấy tài khoản cần cập nhật mật khẩu!'
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            return False, f'Lỗi khi đổi mật khẩu: {str(e)}'
+        finally:
+            conn.close()
+
+        AuditLogger.log(
+            table_name='tai_khoan',
+            row_id=account_id,
+            action='FORCE_CHANGE_PASSWORD',
+            performed_by=account_id,
+            performed_by_name=performed_by_name,
+            reason='Người dùng hoàn tất đổi mật khẩu lần đầu sau khi được cấp lại mật khẩu',
+            before_data={'password': '***', 'yeu_cau_doi_mat_khau': 1},
+            after_data={'password': '***', 'yeu_cau_doi_mat_khau': 0}
+        )
+        return True, 'Đổi mật khẩu thành công! Tài khoản của bạn đã được kích hoạt an toàn.'
+
+    @staticmethod
 
     def reset_account_password(account_id, new_password, audit_user=None):
 

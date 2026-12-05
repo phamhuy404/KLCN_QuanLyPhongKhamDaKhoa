@@ -197,30 +197,18 @@ def force_change_password():
         if new_pw != confirm_pw:
             return render_template('auth/force_change_password.html', error='Mật khẩu xác nhận không trùng khớp!', user=user)
 
-        from core.security import hash_password
-        from core.database import get_db
-        from core.audit import AuditLogger
-
-        conn = get_db()
-        cursor = conn.cursor()
-        hashed = hash_password(new_pw)
-        cursor.execute('UPDATE tai_khoan SET password = ?, yeu_cau_doi_mat_khau = 0 WHERE id = ?', (hashed, user['id']))
-        conn.commit()
-        conn.close()
-
-        AuditLogger.log(
-            table_name='tai_khoan',
-            row_id=user['id'],
-            action='FORCE_CHANGE_PASSWORD',
-            performed_by=user['id'],
-            performed_by_name=user.get('ho_ten') or user.get('username'),
-            reason='Người dùng hoàn tất đổi mật khẩu lần đầu sau khi được cấp lại mật khẩu'
+        ok, msg = UserModel.complete_force_change_password(
+            user['id'],
+            new_pw,
+            performed_by_name=user.get('ho_ten') or user.get('username')
         )
+        if not ok:
+            return render_template('auth/force_change_password.html', error=msg, user=user)
 
         user['yeu_cau_doi_mat_khau'] = 0
         session['user'] = user
         session.pop('force_change_password', None)
-        flash('Đổi mật khẩu thành công! Tài khoản của bạn đã được kích hoạt an toàn.', 'success')
+        flash(msg, 'success')
 
         if user.get('vai_tro') == 'BACSI' and not user.get('da_hoan_thien_ho_so'):
             return redirect(url_for('admin.doctor_complete_profile'))

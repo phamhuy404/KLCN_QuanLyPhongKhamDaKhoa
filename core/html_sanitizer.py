@@ -1,4 +1,5 @@
 """Làm sạch nội dung HTML bài viết phía máy chủ để ngăn chặn Stored XSS."""
+import re
 from html import escape
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -12,7 +13,21 @@ _ALLOWED_TAGS = frozenset({
 
 _VOID_TAGS = frozenset({'br', 'hr', 'img'})
 
-_DROP_CONTENT_TAGS = frozenset({'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math'})
+_DROP_CONTENT_TAGS = frozenset({'script', 'style', 'iframe', 'object', 'svg', 'math'})
+
+_STYLE_AND_CLASS_TAGS = frozenset({
+    'p', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote', 'pre',
+})
+
+_QUILL_CLASS_RE = re.compile(r'^ql-(?:align-(?:center|right|justify)|indent-[1-8]|syntax)$')
+_SAFE_COLOR_RE = re.compile(
+    r'^(?:#[0-9a-fA-F]{3,6}|rgba?\(\s*(?:\d{1,3}\s*,\s*){2}\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|[a-zA-Z]{3,20})$'
+)
+_SAFE_TEXT_ALIGN_RE = re.compile(r'^(?:left|right|center|justify)$')
+_SAFE_DATA_IMAGE_RE = re.compile(
+    r'^data:image/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$',
+    re.IGNORECASE,
+)
 
 _ALLOWED_ATTRS = {
     'a': frozenset({'href', 'title', 'target', 'rel'}),
@@ -22,14 +37,38 @@ _ALLOWED_ATTRS = {
 }
 
 
-def _is_safe_url(value):
+def _is_safe_url(value, allow_data_image=False):
     raw = (value or '').strip()
     if not raw:
+        return False
+    if allow_data_image and _SAFE_DATA_IMAGE_RE.match(raw):
+        return True
+    if re.search(r'[\x00-\x1f\x7f]', raw):
         return False
     if raw.startswith(('/', '#')):
         return not raw.startswith('//')
     parsed = urlparse(raw)
     return parsed.scheme.lower() in ('http', 'https', 'mailto')
+
+
+def _sanitize_class(value):
+    tokens = [t.strip() for t in (value or '').split() if _QUILL_CLASS_RE.match(t.strip())]
+    return ' '.join(tokens)
+
+
+def _sanitize_style(value):
+    safe_pairs = []
+    for item in (value or '').split(';'):
+        if ':' not in item:
+            continue
+        prop, val = item.split(':', 1)
+        prop_clean = prop.strip().lower()
+        val_clean = val.strip()
+        if prop_clean in ('color', 'background-color') and _SAFE_COLOR_RE.match(val_clean):
+            safe_pairs.append(f'{prop_clean}: {val_clean}')
+        elif prop_clean == 'text-align' and _SAFE_TEXT_ALIGN_RE.match(val_clean.lower()):
+            safe_pairs.append(f'{prop_clean}: {val_clean.lower()}')
+    return '; '.join(safe_pairs)
 
 
 class _SafeHTMLParser(HTMLParser):
@@ -47,14 +86,25 @@ class _SafeHTMLParser(HTMLParser):
             return
 
         allowed = _ALLOWED_ATTRS.get(tag_lower, frozenset())
+        if tag_lower in _STYLE_AND_CLASS_TAGS:
+            allowed = allowed | {'class', 'style'}
         safe_attrs = []
         for attr_name, attr_val in attrs:
             name_lower = (attr_name or '').lower()
             if name_lower.startswith('on') or name_lower not in allowed:
                 continue
             val = (attr_val or '').strip()
-            if name_lower in ('href', 'src') and not _is_safe_url(val):
-                continue
+            if name_lower in ('href', 'src'):
+                if not _is_safe_url(val, allow_data_image=(tag_lower == 'img' and name_lower == 'src')):
+                    continue
+            elif name_lower == 'class':
+                val = _sanitize_class(val)
+                if not val:
+                    continue
+            elif name_lower == 'style':
+                val = _sanitize_style(val)
+                if not val:
+                    continue
             if tag_lower == 'a' and name_lower == 'target' and val not in ('_blank', '_self'):
                 continue
             safe_attrs.append(f'{name_lower}="{escape(val, quote=True)}"')

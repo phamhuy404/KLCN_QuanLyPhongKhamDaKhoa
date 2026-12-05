@@ -89,15 +89,9 @@ class VietQRTests(unittest.TestCase):
             pay.assert_not_called()
 
     def test_mobile_status_is_scoped_to_own_invoice(self):
-        class Connection:
-            def cursor(self):
-                return object()
-            def close(self):
-                pass
         identity = {'patient_id': 101, 'da_hoan_thien_ho_so': True}
         invoice = {'id': 105, 'benh_nhan_id': 202, 'trang_thai': 'Đã thanh toán'}
-        with patch('controllers.payment_controller.get_db', return_value=Connection()), \
-                patch('controllers.payment_controller.verify', return_value=(identity, None, None)), \
+        with patch('controllers.payment_controller.verify_bearer_session', return_value=(identity, None, None)), \
                 patch('controllers.payment_controller.BillingModel.get_invoice', return_value=invoice):
             response = self.client.get('/api/payment/status/105',
                 headers={'Authorization': 'Bearer valid-token'})
@@ -194,12 +188,6 @@ class VietQRTests(unittest.TestCase):
         self.assertTrue(payment['qr_fallback_url'].startswith('data:image/png;base64,'))
 
     def test_payment_status_handles_pending_paid_canceled_and_serializes_types(self):
-        class Connection:
-            def cursor(self):
-                return object()
-            def close(self):
-                pass
-
         identity = {'patient_id': 101, 'da_hoan_thien_ho_so': True}
         invoice = {
             'id': 105,
@@ -209,8 +197,7 @@ class VietQRTests(unittest.TestCase):
             'thanh_tien': Decimal('125000.00'),
             'thoi_gian_thanh_toan': datetime(2026, 11, 19, 10, 30, 0),
         }
-        with patch('controllers.payment_controller.get_db', return_value=Connection()), \
-                patch('controllers.payment_controller.verify', return_value=(identity, None, None)), \
+        with patch('controllers.payment_controller.verify_bearer_session', return_value=(identity, None, None)), \
                 patch('controllers.payment_controller.BillingModel.get_invoice', return_value=invoice):
             pending_resp = self.client.get('/api/payment/status/105',
                 headers={'Authorization': 'Bearer valid-token'})

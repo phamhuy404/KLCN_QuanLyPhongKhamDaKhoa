@@ -215,7 +215,7 @@ endblock %}
 
                     <div id="quill-editor" class="bg-white rounded-b-xl border border-slate-200 min-h-[350px] text-sm">
 
-                        {{ (article.noi_dung if article else '') | safe }}
+                        {{ (article.noi_dung if article else '') | sanitize_html }}
 
                     </div>
 

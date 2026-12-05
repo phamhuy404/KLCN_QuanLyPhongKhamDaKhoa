@@ -57,7 +57,11 @@ def refresh_session_user():
         identity = UserModel.get_session_user(account_id)
     g.authenticated_user = identity
     if identity is None:
-        session.clear()
+        if any(k in session for k in ('logged_in', 'user', 'force_change_password')):
+            csrf_token = session.get('_csrf_token')
+            session.clear()
+            if csrf_token:
+                session['_csrf_token'] = csrf_token
     else:
         session['user'] = identity
         session['force_change_password'] = bool(identity.get('yeu_cau_doi_mat_khau'))

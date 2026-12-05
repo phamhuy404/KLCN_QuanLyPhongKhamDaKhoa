@@ -116,6 +116,9 @@ def create_app(test_config=None):
     app.jinja_env.filters['format_currency_raw'] = format_currency_raw
     app.jinja_env.filters['format_date_vn'] = format_date_vn
     app.jinja_env.filters['format_datetime_vn'] = format_datetime_vn
+    from markupsafe import Markup
+    from core.html_sanitizer import sanitize_article_html
+    app.jinja_env.filters['sanitize_html'] = lambda val: Markup(sanitize_article_html(val))
     app.config['TEMPLATES_AUTO_RELOAD'] = True
     app.jinja_env.auto_reload = True
     if app.config.get('MAX_CONTENT_LENGTH') is None:

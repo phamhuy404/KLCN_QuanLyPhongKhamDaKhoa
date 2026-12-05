@@ -1909,7 +1909,7 @@
 
 
 
-                            <span>Xác Nhận Chỉ Định & Chuyển Phiên</span>
+                            <span>Xác Nhận Chỉ Định và Chuyển Phiên</span>
 
 
 
@@ -3576,12 +3576,31 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
+    function isPostClsRecord(record) {
+        return Boolean(
+            record && (
+                record.trang_thai === 'Chờ kết quả CLS' ||
+                record.trang_thai === 'Đã có kết quả CLS' ||
+                (Array.isArray(record.can_lam_sang) && record.can_lam_sang.length > 0)
+            )
+        );
+    }
+
+    function syncEmrFinishButtons(record) {
+        const postCls = isPostClsRecord(record);
+        const finishBtn = document.getElementById('btn-finish-cls');
+        const completeBtn = document.getElementById('btn-complete-exam');
+        if (finishBtn) finishBtn.classList.toggle('hidden', !record);
+        if (completeBtn) completeBtn.classList.toggle('hidden', postCls);
+    }
+
     function syncOpenEncounterState(patientId, recordId, maPhieu, status, doctorId, symptoms, clsItems) {
         if (!recordId) return;
         const p = rawPatients.find(x => String(x.id) === String(patientId));
+        let rec = null;
         if (p) {
             if (!Array.isArray(p.lich_su_kham)) p.lich_su_kham = [];
-            let rec = p.lich_su_kham.find(r => String(r.id) === String(recordId));
+            rec = p.lich_su_kham.find(r => String(r.id) === String(recordId)) || null;
             if (!rec) {
                 rec = {
                     id: recordId,
@@ -3601,8 +3620,7 @@
                 rec.can_lam_sang = clsItems;
             }
         }
-        const finishBtn = document.getElementById('btn-finish-cls');
-        if (finishBtn) finishBtn.classList.remove('hidden');
+        syncEmrFinishButtons(rec || { id: recordId, trang_thai: status || 'Đang khám', can_lam_sang: clsItems || [] });
         const banner = document.getElementById('emr-pending-finish-banner');
         if (banner) banner.classList.remove('hidden');
         const codeEl = document.getElementById('pending-finish-code');
@@ -4028,9 +4046,7 @@
 
 
 
-        document.getElementById('btn-finish-cls')?.classList.toggle('hidden', !record);
-
-
+        syncEmrFinishButtons(record || null);
 
         document.getElementById('emr-pending-finish-banner')?.classList.toggle('hidden', !record);
 
@@ -5088,9 +5104,7 @@
 
 
 
-        document.getElementById('btn-finish-cls')?.classList.add('hidden');
-
-
+        syncEmrFinishButtons(null);
 
         document.getElementById('emr-pending-finish-banner')?.classList.add('hidden');
 
@@ -5363,8 +5377,19 @@
     }
 
     function advanceEmrStep(fromStep, toStep) {
-
-
+        if (fromStep === 2 && toStep === 3) {
+            const p = rawPatients.find(x => String(x.id) === String(currentSelectedPatientId));
+            const activeRec = p && Array.isArray(p.lich_su_kham)
+                ? p.lich_su_kham.find(r => String(r.id) === String(currentActiveEncounterId))
+                : null;
+            const checkedClsNodes = Array.from(document.querySelectorAll('.cls-checkbox:checked, input[name="cls_service_id"]:checked'));
+            if (checkedClsNodes.length > 0 && !isPostClsRecord(activeRec)) {
+                if (confirm('Bạn đang chọn dịch vụ Cận lâm sàng chưa gửi sang phòng KTV. Chọn OK để Xác Nhận Chỉ Định và Chuyển Phiên ngay, hoặc Cancel để chuyển sang Bước 3.')) {
+                    transferEmrSession();
+                    return;
+                }
+            }
+        }
 
         const context = emrContextPayload();
 
@@ -8389,8 +8414,18 @@ Xác nhận lưu chỉ định?`;
 
 
     function completeExamination() {
-
-
+        const p = rawPatients.find(x => String(x.id) === String(currentSelectedPatientId));
+        const activeRec = p && Array.isArray(p.lich_su_kham)
+            ? p.lich_su_kham.find(r => String(r.id) === String(currentActiveEncounterId))
+            : null;
+        const finishBtn = document.getElementById('btn-finish-cls');
+        const completeBtn = document.getElementById('btn-complete-exam');
+        if ((finishBtn && !finishBtn.classList.contains('hidden') && completeBtn && completeBtn.classList.contains('hidden')) || isPostClsRecord(activeRec)) {
+            if (typeof finishExaminationRecord === 'function') {
+                finishExaminationRecord();
+                return;
+            }
+        }
 
         const context = emrContextPayload();
 
