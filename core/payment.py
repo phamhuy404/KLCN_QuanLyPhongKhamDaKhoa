@@ -4,6 +4,7 @@ import hmac
 import hashlib
 import io
 import json
+import logging
 import re
 import threading
 import time
@@ -14,6 +15,8 @@ from urllib.parse import quote, urlencode
 from flask import current_app, request
 
 from core.billing_policy import money
+
+logger = logging.getLogger(__name__)
 
 
 REFERENCE = re.compile(r'(?<![A-Z0-9])H2T([1-9][0-9]*)(?![A-Z0-9])', re.I)
@@ -111,7 +114,8 @@ def qr_fallback_data_uri(payload):
         img.save(buf, format='PNG')
         encoded = base64.b64encode(buf.getvalue()).decode('ascii')
         return f'data:image/png;base64,{encoded}'
-    except Exception:
+    except Exception as exc:
+        logger.warning('Không tạo được QR fallback data URI: %s', exc)
         return ''
 
 
@@ -263,7 +267,8 @@ def sync_pending_invoices_from_sepay(invoices):
             if getattr(resp, 'status', 200) != 200:
                 return False
             payload = json.loads(resp.read().decode('utf-8'))
-    except Exception:
+    except Exception as exc:
+        logger.warning('Lỗi đối soát giao dịch SePay: %s', exc)
         return False
 
     transactions = payload.get('transactions') if isinstance(payload, dict) else None

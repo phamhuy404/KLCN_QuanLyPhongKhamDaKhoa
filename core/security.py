@@ -1,4 +1,5 @@
 from functools import wraps
+import hmac
 from flask import session, redirect, url_for, request, abort, jsonify, g
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -6,12 +7,21 @@ def hash_password(password):
     """Mã hóa mật khẩu bằng thuật toán scrypt an toàn."""
     return generate_password_hash(password)
 
+def is_password_hashed(stored_hash):
+    """Kiểm tra chuỗi mật khẩu đã được băm theo định dạng chuẩn (scrypt/pbkdf2) chưa."""
+    return isinstance(stored_hash, str) and stored_hash.startswith(('scrypt:', 'pbkdf2:'))
+
 def verify_password(stored_hash, password):
     """Kiểm tra mật khẩu nhập vào so với mật khẩu lưu trong CSDL."""
-    try:
-        return check_password_hash(stored_hash, password)
-    except Exception:
-        return stored_hash == password
+    if not stored_hash or not isinstance(password, str):
+        return False
+    if is_password_hashed(stored_hash):
+        try:
+            return check_password_hash(stored_hash, password)
+        except Exception:
+            return False
+    # Chỉ fallback so sánh hằng thời gian cho dữ liệu legacy chưa băm để re-hash khi đăng nhập
+    return hmac.compare_digest(str(stored_hash), password)
 
 
 STAFF_ROLES = frozenset({'ADMIN', 'LETAN', 'BACSI', 'DUOCSI', 'KTV'})
@@ -237,10 +247,7 @@ def visible_patients(include_history=False):
         return [patient] if patient else []
     if not scope:
         return []
-    return [
-        p for p in PatientModel.get_all(include_history=include_history)
-        if positive_id(p.get('id')) in scope
-    ]
+    return PatientModel.get_all(include_history=include_history, patient_ids=scope)
 
 
 def safe_next_url(value):

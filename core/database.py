@@ -1,3 +1,4 @@
+import logging
 import os
 import tempfile
 
@@ -10,6 +11,8 @@ from decimal import Decimal
 import config
 
 from flask import current_app, has_app_context
+
+logger = logging.getLogger(__name__)
 
 
 # Ghi nhớ instance và driver SQL Server kết nối thành công để tránh chờ timeout
@@ -25,8 +28,8 @@ def _read_cached_server():
                 val = f.read().strip()
                 if val:
                     return val
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug('Không đọc được cache SQL Server: %s', exc)
     return None
 
 
@@ -35,8 +38,8 @@ def _write_cached_server(srv):
         if srv:
             with open(_SERVER_CACHE_FILE, 'w', encoding='utf-8') as f:
                 f.write(str(srv))
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug('Không ghi được cache SQL Server: %s', exc)
 
 
 
@@ -166,9 +169,9 @@ class UnifiedCursor:
 
             return self._cur.close()
 
-        except Exception:
+        except Exception as exc:
 
-            pass
+            logger.debug('Lỗi đóng cursor SQL Server: %s', exc)
 
 
 
@@ -603,9 +606,9 @@ def ensure_schema_updates(conn):
 
                 conn.commit()
 
-            except Exception:
+            except Exception as exc:
 
-                pass
+                logger.warning('Bỏ qua câu lệnh cập nhật schema SQL Server: %s', exc)
 
     except Exception as e:
 
