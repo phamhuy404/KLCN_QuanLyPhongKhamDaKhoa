@@ -3,6 +3,7 @@ import unicodedata
 import re
 from datetime import datetime
 from core.database import get_db
+from core.html_sanitizer import sanitize_article_html
 
 DEFAULT_ARTICLE_IMAGE = '/static/img/articles/kham-tong-quat.jpg'
 _ARTICLE_IMG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static', 'img', 'articles')
@@ -327,7 +328,7 @@ class ArticleModel:
         tieu_de = data.get('tieu_de', '').strip()
         slug = data.get('slug', '').strip()
         tom_tat = data.get('tom_tat', '').strip()
-        noi_dung = data.get('noi_dung', '').strip()
+        noi_dung = sanitize_article_html(data.get('noi_dung', '').strip())
         danh_muc = data.get('danh_muc', 'Sức khoẻ tổng quát').strip()
         hinh_anh = data.get('hinh_anh', '').strip()
         tac_gia_id = data.get('tac_gia_id') or 1
@@ -361,7 +362,7 @@ class ArticleModel:
         """Cập nhật bài viết."""
         tieu_de = data.get('tieu_de', '').strip()
         tom_tat = data.get('tom_tat', '').strip()
-        noi_dung = data.get('noi_dung', '').strip()
+        noi_dung = sanitize_article_html(data.get('noi_dung', '').strip())
         danh_muc = data.get('danh_muc', '').strip()
         hinh_anh = data.get('hinh_anh', '').strip()
         trang_thai = int(data.get('trang_thai', 1))

@@ -34,9 +34,15 @@ class PatientModel:
 
     @staticmethod
 
-    def get_all(include_history=False, page=None, limit=None, search=None):
+    def get_all(include_history=False, page=None, limit=None, search=None, patient_ids=None):
 
         """Lấy danh sách bệnh nhân kèm sinh hiệu và phân trang chuẩn T-SQL OFFSET FETCH."""
+
+        clean_ids = None
+        if patient_ids is not None:
+            clean_ids = sorted({int(pid) for pid in patient_ids if pid})
+            if not clean_ids:
+                return []
 
         conn = get_db()
 
@@ -51,6 +57,11 @@ class PatientModel:
         ]
 
         params = []
+
+        if clean_ids is not None:
+            placeholders = ', '.join('?' for _ in clean_ids)
+            where_clauses.append(f"b.id IN ({placeholders})")
+            params.extend(clean_ids)
 
         if search and str(search).strip():
 

@@ -2,7 +2,7 @@ from datetime import datetime
 
 from core.database import get_db
 
-from core.security import hash_password, verify_password
+from core.security import hash_password, is_password_hashed, verify_password
 
 from core.audit import AuditLogger
 from core.billing_policy import invoice_totals, service_bhyt_percent
@@ -73,13 +73,16 @@ class UserModel:
 
 
 
-        # Cập nhật thời gian đăng nhập cuối
-
-        cursor.execute('''
-
-            UPDATE tai_khoan SET lan_dang_nhap_cuoi = ? WHERE id = ?
-
-        ''', (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), user_row['id']))
+        # Tự động băm lại mật khẩu nếu dữ liệu cũ đang lưu dạng thuần
+        if not is_password_hashed(user_row['password']):
+            cursor.execute('''
+                UPDATE tai_khoan SET password = ?, lan_dang_nhap_cuoi = ? WHERE id = ?
+            ''', (hash_password(password), datetime.now().strftime('%Y-%m-%d %H:%M:%S'), user_row['id']))
+        else:
+            # Cập nhật thời gian đăng nhập cuối
+            cursor.execute('''
+                UPDATE tai_khoan SET lan_dang_nhap_cuoi = ? WHERE id = ?
+            ''', (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), user_row['id']))
 
         conn.commit()
 
