@@ -1,6 +1,29 @@
 import secrets
 import os
 
+
+def _load_dotenv():
+    """Nạp biến môi trường từ tệp .env cục bộ (nếu có) mà không ghi đè biến đã đặt sẵn."""
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+    if not os.path.isfile(env_path):
+        return
+    try:
+        with open(env_path, 'r', encoding='utf-8') as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                key, val = line.split('=', 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key and not os.environ.get(key):
+                    os.environ[key] = val
+    except OSError:
+        pass
+
+
+_load_dotenv()
+
 # Cấu hình ứng dụng Flask
 SECRET_KEY = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
 DEBUG = os.environ.get('FLASK_DEBUG', 'true').lower() in ('true', '1', 'yes')
