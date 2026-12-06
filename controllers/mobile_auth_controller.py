@@ -1,7 +1,7 @@
 """Patient-only mobile contract; independent of Flask web cookie sessions."""
 from datetime import date
 from flask import Blueprint, request, jsonify
-from core.security import verify_password
+from core.security import is_password_hashed, verify_password
 from core.validators import validate_name, VN_PHONE_PATTERN, EMAIL_PATTERN
 from core.mobile_auth import (
     contract,
@@ -79,6 +79,8 @@ def login():
             record_failure(client_ip, identifier)
             fail('INVALID_CREDENTIALS', 'Thông tin đăng nhập không chính xác.')
         clear_failures(client_ip, identifier)
+        if not is_password_hashed(accounts[0]['password']):
+            UserModel.upgrade_password_hash(accounts[0]['id'], password)
         return issue_current(accounts[0]['id'])
     return jsonify(mutation(operation))
 
