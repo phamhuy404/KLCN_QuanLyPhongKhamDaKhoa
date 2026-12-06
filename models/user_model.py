@@ -29,6 +29,20 @@ class UserModel:
 
 
     @staticmethod
+    def upgrade_password_hash(account_id, plain_password):
+        """Nâng cấp mật khẩu thuần legacy sang scrypt hash khi đăng nhập thành công."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                'UPDATE tai_khoan SET password = ? WHERE id = ?',
+                (hash_password(plain_password), account_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    @staticmethod
 
     def authenticate(username, password, clean_phone=None):
 
