@@ -53,7 +53,7 @@ def live_identity(cursor, account_id):
     if user['vai_tro'] != 'BENHNHAN':
         fail('ROLE_NOT_ALLOWED', 'Chỉ tài khoản bệnh nhân được sử dụng Mobile.', 403)
     if user.get('yeu_cau_doi_mat_khau'):
-        fail('PASSWORD_CHANGE_REQUIRED', 'Vui lòng đổi mật khẩu trên Website trước khi dùng Mobile.', 403)
+        fail('PASSWORD_CHANGE_REQUIRED', 'Vui lòng đổi mật khẩu bằng nút Đổi mật khẩu trên ứng dụng hoặc trên Website trước khi đăng nhập.', 403)
     cursor.execute('SELECT id FROM benh_nhan WHERE tai_khoan_id=?', (account_id,))
     patients = cursor.fetchall()
     if len(patients) != 1 or patients[0]['id'] != user.get('patient_id'):

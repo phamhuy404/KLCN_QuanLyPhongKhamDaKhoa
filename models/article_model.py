@@ -95,14 +95,19 @@ class ArticleModel:
                 WHERE trang_thai = 1
                 GROUP BY danh_muc
             ''')
-            counts = {r['danh_muc']: r['cnt'] for r in cursor.fetchall()}
+            counts = {}
+            for r in cursor.fetchall():
+                raw_name = (r['danh_muc'] or '').strip()
+                norm_key = remove_vietnamese_tones(raw_name).strip()
+                counts[norm_key] = counts.get(norm_key, 0) + int(r['cnt'] or 0)
             conn.close()
         except Exception:
             counts = {}
         res = []
         for cat in cls._CATEGORIES:
             c = dict(cat)
-            c['count'] = counts.get(cat['name'], 0)
+            norm_cat = remove_vietnamese_tones(cat['name']).strip()
+            c['count'] = counts.get(norm_cat, 0)
             res.append(c)
         return res
 

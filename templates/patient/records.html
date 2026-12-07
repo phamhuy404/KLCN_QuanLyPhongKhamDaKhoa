@@ -155,7 +155,8 @@
                                 <span class="bg-blue-50 text-blue-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">Mã đợt: {{ enc.ma_phieu }}</span>
                             </div>
                             <p class="text-xs text-slate-500 mt-1">
-                                Bác sĩ khám: <strong class="text-slate-700">{{ enc.bac_si }}</strong> • Chuyên khoa {{ enc.khoa }} • {{ enc.phong }}
+                                {% set ck = enc.khoa or 'Đa khoa' %}
+                                Bác sĩ khám: <strong class="text-slate-700">{{ enc.bac_si }}</strong> • {{ ck if ck.startswith('Khoa ') or ck.startswith('Chuyên khoa') else 'Chuyên khoa ' ~ ck }} • {{ enc.phong }}
                             </p>
                         </div>
                     </div>
@@ -182,7 +183,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200 space-y-1.5">
                             <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Triệu chứng và Lý do khám</span>
-                            <p class="text-xs text-slate-700 leading-relaxed">{{ enc.trieu_chung or enc.ly_do_kham }}</p>
+                            <p class="text-xs text-slate-700 leading-relaxed">{{ (enc.trieu_chung|clinical) or (enc.ly_do_kham|clinical) or 'Khám chuyên khoa theo lịch hẹn' }}</p>
                         </div>
                         <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-200 space-y-1.5">
                             <span class="text-xs font-bold text-medical-800 uppercase tracking-wider">Chẩn đoán xác định (ICD-10)</span>

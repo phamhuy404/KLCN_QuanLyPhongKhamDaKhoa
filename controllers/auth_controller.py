@@ -57,6 +57,8 @@ def login():
         # Riêng Quản trị viên (ADMIN) chuyển hướng vào Dashboard Admin
         if user.get('vai_tro') == 'ADMIN':
             return redirect(url_for('admin.dashboard'))
+        if user.get('vai_tro') == 'BENHNHAN':
+            return redirect(url_for('patient.dashboard'))
         return redirect(url_for('home.home'))
 
     if request.method == 'POST':
@@ -104,7 +106,9 @@ def login():
         # Riêng Quản trị viên (ADMIN) khi đăng nhập sẽ bắt đầu ở Dashboard Admin
         if user.get('vai_tro') == 'ADMIN':
             return redirect(url_for('admin.dashboard'))
-        # Bệnh nhân và nhân viên y tế khi đăng nhập bắt đầu ở trang Home
+        if user.get('vai_tro') == 'BENHNHAN':
+            return redirect(url_for('patient.dashboard'))
+        # Nhân viên y tế khi đăng nhập bắt đầu ở trang Home
         return redirect(url_for('home.home'))
 
     return render_template('auth/login.html')
@@ -118,6 +122,8 @@ def register():
             return redirect(url_for('admin.doctor_complete_profile'))
         if user.get('vai_tro') == 'BENHNHAN' and not user.get('da_hoan_thien_ho_so'):
             return redirect(url_for('patient.complete_profile'))
+        if user.get('vai_tro') == 'BENHNHAN':
+            return redirect(url_for('patient.dashboard'))
         return redirect(url_for('home.home'))
 
     if request.method == 'POST':
@@ -182,6 +188,8 @@ def force_change_password():
             return redirect(url_for('admin.doctor_complete_profile'))
         if user.get('vai_tro') == 'BENHNHAN' and not user.get('da_hoan_thien_ho_so'):
             return redirect(url_for('patient.complete_profile'))
+        if user.get('vai_tro') == 'BENHNHAN':
+            return redirect(url_for('patient.dashboard'))
         return redirect(url_for('home.home'))
 
     if request.method == 'POST':
@@ -214,6 +222,8 @@ def force_change_password():
             return redirect(url_for('admin.doctor_complete_profile'))
         if user.get('vai_tro') == 'BENHNHAN' and not user.get('da_hoan_thien_ho_so'):
             return redirect(url_for('patient.complete_profile'))
+        if user.get('vai_tro') == 'BENHNHAN':
+            return redirect(url_for('patient.dashboard'))
         return redirect(url_for('home.home'))
 
     return render_template('auth/force_change_password.html', user=user)

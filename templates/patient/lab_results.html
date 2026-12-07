@@ -46,9 +46,21 @@
             </div>
             <div>
                 <span class="text-slate-400 block">Trạng thái kết quả</span>
+                {% set total_cls = cls_stats.tong_cls if cls_stats else all_cls|length %}
+                {% set done_cls = cls_stats.da_co_ket_qua if cls_stats else 0 %}
+                {% if total_cls == 0 %}
+                <span class="inline-flex items-center gap-1.5 font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full text-xs mt-0.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Chưa có chỉ định
+                </span>
+                {% elif done_cls >= total_cls %}
                 <span class="inline-flex items-center gap-1.5 font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full text-xs mt-0.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Đã có kết quả đầy đủ
                 </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1.5 font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full text-xs mt-0.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Đã duyệt {{ done_cls }}/{{ total_cls }} chỉ định
+                </span>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -142,7 +154,7 @@
                         </td>
                         <td class="py-3.5 px-5 text-center">
                             <span class="bg-emerald-50 text-emerald-700 font-semibold px-2.5 py-1 rounded-full text-[11px]">
-                                {{ item.cls.trang_thai|clinical }}
+                                {{ 'Đã duyệt' if item.cls.trang_thai == 'DA_DUYET' else (item.cls.trang_thai|clinical) }}
                             </span>
                         </td>
                     </tr>

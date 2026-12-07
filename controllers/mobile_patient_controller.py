@@ -446,6 +446,24 @@ def billing():
 def billing_export_csv():
     import csv
     import io
+    from datetime import date, datetime
+
+    def _fmt_csv_dt(val):
+        if not val:
+            return ''
+        if isinstance(val, datetime):
+            return val.strftime('%d/%m/%Y %H:%M')
+        if isinstance(val, date):
+            return val.strftime('%d/%m/%Y')
+        text = str(val).strip()
+        if not text:
+            return ''
+        try:
+            parsed = datetime.fromisoformat(text.replace('Z', '+00:00'))
+            return parsed.strftime('%d/%m/%Y %H:%M')
+        except ValueError:
+            return text.split('.')[0]
+
     invoices = BillingModel.get_by_patient(patient_id())
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -457,7 +475,7 @@ def billing_export_csv():
     for inv in invoices:
         writer.writerow([
             inv.get('ma_hoa_don') or '',
-            inv.get('thoi_gian_tao') or inv.get('ngay_tao') or '',
+            _fmt_csv_dt(inv.get('thoi_gian_tao') or inv.get('ngay_tao')),
             inv.get('khoan_muc') or '',
             int(float(inv.get('tong_tien') or 0)),
             int(float(inv.get('tien_bhyt') or 0)),
@@ -465,7 +483,7 @@ def billing_export_csv():
             int(float(inv.get('thanh_tien') or 0)),
             inv.get('trang_thai') or '',
             inv.get('hinh_thuc_thanh_toan') or inv.get('phuong_thuc') or '',
-            inv.get('thoi_gian_thanh_toan') or '',
+            _fmt_csv_dt(inv.get('thoi_gian_thanh_toan')),
         ])
     return respond(
         csv_content=buf.getvalue(),

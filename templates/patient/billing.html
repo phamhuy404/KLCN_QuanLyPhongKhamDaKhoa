@@ -74,7 +74,7 @@
                         <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase">Chờ thanh toán</span>
                         <h3 class="font-bold text-base text-slate-900">Hóa đơn KCB: {{ unpaid.ma_hoa_don }}</h3>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Thời gian tạo: <span class="font-mono font-semibold text-slate-700">{{ unpaid.thoi_gian_tao }}</span></p>
+                    <p class="text-xs text-slate-500 mt-1">Thời gian tạo: <span class="font-mono font-semibold text-slate-700">{{ (unpaid.thoi_gian_tao|string)[:19] if unpaid.thoi_gian_tao else 'Hôm nay' }}</span></p>
                 </div>
                 
                 <div class="text-left md:text-right space-y-1">
@@ -133,7 +133,7 @@
                         <th class="py-3 px-5">Ngày lập</th>
                         <th class="py-3 px-5">Nội dung chi phí</th>
                         <th class="py-3 px-5 text-right">Tổng Chi Phí<br><span class="text-[10px] text-slate-400 font-normal lowercase">(chưa BHYT)</span></th>
-                        <th class="py-3 px-5 text-right">BHYT chi trả<br><span class="text-[10px] text-emerald-600 font-bold lowercase">(chi trả)</span></th>
+                        <th class="py-3 px-5 text-right">Quỹ BHYT chi trả<br><span class="text-[10px] text-emerald-600 font-bold lowercase">(khấu trừ)</span></th>
                         <th class="py-3 px-5 text-right">Người Bệnh Trả<br><span class="text-[10px] text-slate-900 font-bold lowercase">(thực thu)</span></th>
                         <th class="py-3 px-5 text-center">Trạng thái</th>
                         <th class="py-3 px-5 text-right">Hành động</th>

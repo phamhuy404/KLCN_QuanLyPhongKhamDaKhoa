@@ -343,7 +343,15 @@ def mobile_public_home():
     categories = ArticleModel.get_categories()
     banners = list(BannerModel.get_active() or [])
     departments = list(ClinicModel.get_all_departments(active_only=True) or [])
-    doctors = list(UserModel.get_all_doctors() or [])[:8]
+    all_doctors = list(UserModel.get_all_doctors() or [])
+    doctor_counts = {}
+    for doc in all_doctors:
+        dep_id = doc.get('chuyen_khoa_id')
+        if dep_id is not None:
+            doctor_counts[dep_id] = doctor_counts.get(dep_id, 0) + 1
+    for dep in departments:
+        dep['so_bac_si'] = doctor_counts.get(dep.get('id'), 0)
+    doctors = all_doctors[:8]
     pricing_data = _query_public_pricing()
     raw_feedbacks = FeedbackModel.get_all() or []
     public_feedbacks = []

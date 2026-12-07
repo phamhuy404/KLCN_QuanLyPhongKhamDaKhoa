@@ -71,7 +71,7 @@ SMTP_USERNAME = os.environ.get('SMTP_USERNAME', '')
 SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
 SMTP_USE_TLS = os.environ.get('SMTP_USE_TLS', 'true').lower() in ('true', '1', 'yes')
 SMTP_SENDER_EMAIL = os.environ.get('SMTP_SENDER_EMAIL', SMTP_USERNAME)
-SMTP_SENDER_NAME = os.environ.get('SMTP_SENDER_NAME', 'Phòng Khám Đa Khoa H2T Care')
+SMTP_SENDER_NAME = os.environ.get('SMTP_SENDER_NAME', 'Phòng Khám Đa Khoa H2T Healthcare')
 
 # Múi giờ hệ thống (Việt Nam UTC+7)
 TIMEZONE = 'Asia/Ho_Chi_Minh'

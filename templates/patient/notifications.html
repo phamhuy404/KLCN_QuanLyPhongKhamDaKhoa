@@ -22,7 +22,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
             <span class="text-xs px-3 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold border border-slate-200 flex items-center gap-1.5">
-                <i class="fa-solid fa-database text-medical-600"></i> Tổng số: <strong class="text-medical-700 font-extrabold">{{ notifications|length }}</strong> thông báo
+                <i class="fa-solid fa-database text-medical-600"></i> Hiển thị: <strong class="text-medical-700 font-extrabold">{{ notifications|length }}</strong> thông báo gần nhất
             </span>
             <span class="text-xs px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold flex items-center gap-1.5" id="unread-badge">
                 <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> {{ unread_count or 0 }} chưa đọc
@@ -42,15 +42,15 @@
             </a>
             <a href="{{ url_for('patient.notifications', tab='appointment') }}" 
                class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 {{ 'bg-indigo-600 text-white shadow-sm' if active_tab == 'appointment' else 'bg-gray-100 hover:bg-gray-200 text-gray-600' }}">
-                <i class="fa-solid fa-calendar-check text-[11px]"></i> Lịch hẹn & Tái khám
+                <i class="fa-solid fa-calendar-check text-[11px]"></i> Lịch hẹn và Tái khám
             </a>
             <a href="{{ url_for('patient.notifications', tab='exam') }}" 
                class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 {{ 'bg-emerald-600 text-white shadow-sm' if active_tab == 'exam' else 'bg-gray-100 hover:bg-gray-200 text-gray-600' }}">
-                <i class="fa-solid fa-stethoscope text-[11px]"></i> Kết quả & Khám bệnh
+                <i class="fa-solid fa-stethoscope text-[11px]"></i> Kết quả và Khám bệnh
             </a>
             <a href="{{ url_for('patient.notifications', tab='pharmacy_billing') }}" 
                class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 {{ 'bg-purple-600 text-white shadow-sm' if active_tab == 'pharmacy_billing' else 'bg-gray-100 hover:bg-gray-200 text-gray-600' }}">
-                <i class="fa-solid fa-receipt text-[11px]"></i> Viện phí & Đơn thuốc
+                <i class="fa-solid fa-receipt text-[11px]"></i> Viện phí và Đơn thuốc
             </a>
         </div>
 

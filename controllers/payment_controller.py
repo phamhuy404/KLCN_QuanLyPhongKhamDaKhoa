@@ -65,7 +65,7 @@ def status(invoice_id):
     state = {'Đã thanh toán': 'PAID', 'Chưa thanh toán': 'PENDING', 'Đã hủy': 'CANCELED'}.get(
         invoice['trang_thai'], 'UNKNOWN')
     payload_invoice = _json_safe(dict(invoice))
-    payload_invoice['clinic_name'] = 'Phòng Khám Đa Khoa H2T Care'
+    payload_invoice['clinic_name'] = 'Phòng Khám Đa Khoa H2T Healthcare'
     payload_invoice['clinic_address'] = current_app.config.get('CLINIC_ADDRESS', '')
     response = jsonify(success=True, status=state, invoice=payload_invoice)
     response.headers['Cache-Control'] = 'private, no-store'

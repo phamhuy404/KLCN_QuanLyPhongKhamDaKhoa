@@ -3679,7 +3679,11 @@
 
 
 
-        appts.forEach(a => select.add(new Option(`Lịch hẹn ${a.ma_lich_hen || a.ma_hen} - ${a.ngay_hen} ${a.gio_hen} (${a.trang_thai}) - BS: ${a.bac_si || 'Chưa phân'}`, 'appointment:'+a.id)));
+        appts.forEach(a => {
+            const docRaw = String(a.bac_si || 'Chưa phân').trim();
+            const docLabel = /^(BS|ThS|TS|PGS)/i.test(docRaw) ? docRaw : `BS: ${docRaw}`;
+            select.add(new Option(`Lịch hẹn ${a.ma_lich_hen || a.ma_hen} - ${a.ngay_hen} ${a.gio_hen} (${a.trang_thai}) - ${docLabel}`, 'appointment:'+a.id));
+        });
 
 
 
@@ -3704,10 +3708,12 @@
 
 
             const timeStr = String(r.thoi_gian_kham || '').slice(0, 16);
+            const docRaw = String(r.bac_si || '').trim();
+            const docLabel = !docRaw ? '' : (/^(BS|ThS|TS|PGS)/i.test(docRaw) ? ` - ${docRaw}` : ` - BS: ${docRaw}`);
 
 
 
-            select.add(new Option(`Phiếu ${r.ma_phieu} - ${timeStr} (${r.trang_thai || 'Đã khám'}) - BS: ${r.bac_si || ''}`, 'record:'+r.id));
+            select.add(new Option(`Phiếu ${r.ma_phieu} - ${timeStr} (${r.trang_thai || 'Đã khám'})${docLabel}`, 'record:'+r.id));
 
 
 

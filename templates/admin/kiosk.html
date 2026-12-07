@@ -227,7 +227,7 @@
                                         ${room.ten_khoa || 'Khoa Khám Bệnh'} • ${room.ten_bac_si}
                                     </div>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${isOccupied ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'} flex items-center gap-1.5">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 ${isOccupied ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'} flex items-center gap-1.5">
                                     <span class="w-1.5 h-1.5 rounded-full ${isOccupied ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}"></span>
                                     ${isOccupied ? 'ĐANG KHÁM' : 'SẴN SÀNG'}
                                 </span>

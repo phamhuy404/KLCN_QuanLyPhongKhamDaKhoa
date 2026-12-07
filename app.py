@@ -79,6 +79,11 @@ def create_app(test_config=None):
                 response.headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type'
                 response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
                 response.vary.add('Origin')
+        elif request.path.startswith('/static/') and request.method in ('GET', 'HEAD'):
+            origin = request.headers.get('Origin')
+            if origin and _is_allowed_mobile_origin(origin):
+                response.headers['Access-Control-Allow-Origin'] = origin
+                response.vary.add('Origin')
 
         # Security headers cho mọi response
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
