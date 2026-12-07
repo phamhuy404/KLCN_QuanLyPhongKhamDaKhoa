@@ -474,6 +474,12 @@ if __name__ == '__main__':
 
     if is_main_startup:
         try:
+            from core.database import init_db
+            init_db()
+        except Exception as db_err:
+            print(f"[Canh bao] Khong the cap nhat schema CSDL khi khoi dong: {db_err}")
+
+        try:
             from models.clinic_model import ClinicModel
             ClinicModel.ensure_specialized_services()
         except Exception as seed_err:

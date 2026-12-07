@@ -51,15 +51,15 @@ DB_ENGINE = 'sqlserver'
 SQLSERVER_CONFIG = {
     'driver': os.environ.get('SQL_ODBC_DRIVER', '{ODBC Driver 18 for SQL Server}'),
     'server': os.environ.get('SQL_SERVER_NAME', 'localhost'),
-    'database': 'quan_ly_phong_kham',
-    'trusted_connection': 'yes',
-    'TrustServerCertificate': 'yes',
-    'uid': 'sa',
-    'pwd': 'your_password'
+    'database': os.environ.get('SQL_DATABASE', 'quan_ly_phong_kham'),
+    'trusted_connection': os.environ.get('SQL_TRUSTED_CONNECTION', 'yes'),
+    'TrustServerCertificate': os.environ.get('SQL_TRUST_SERVER_CERT', 'yes'),
+    'uid': os.environ.get('SQL_UID', 'sa'),
+    'pwd': os.environ.get('SQL_PWD', 'your_password')
 }
 
 # Cấu hình thư mục sao lưu dữ liệu
-BACKUP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backups')
+BACKUP_DIR = os.environ.get('BACKUP_DIR') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backups')
 AUTO_RESTORE_ON_STARTUP = os.environ.get('AUTO_RESTORE_ON_STARTUP', 'false').lower() in ('true', '1', 'yes')
 AUTO_BACKUP_INTERVAL_HOURS = int(os.environ.get('AUTO_BACKUP_INTERVAL_HOURS', '2'))
 AUTO_BACKUP_MAX_KEEP = int(os.environ.get('AUTO_BACKUP_MAX_KEEP', '5'))

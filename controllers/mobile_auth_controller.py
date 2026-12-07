@@ -78,10 +78,12 @@ def login():
         if len(accounts) != 1 or not verify_password(accounts[0]['password'], password):
             record_failure(client_ip, identifier)
             fail('INVALID_CREDENTIALS', 'Thông tin đăng nhập không chính xác.')
-        clear_failures(client_ip, identifier)
         if not is_password_hashed(accounts[0]['password']):
             UserModel.upgrade_password_hash(accounts[0]['id'], password)
-        return issue_current(accounts[0]['id'])
+        result = issue_current(accounts[0]['id'])
+        UserModel.record_last_login(accounts[0]['id'])
+        clear_failures(client_ip, identifier)
+        return result
     return jsonify(mutation(operation))
 
 

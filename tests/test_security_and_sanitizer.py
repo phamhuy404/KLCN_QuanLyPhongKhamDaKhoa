@@ -138,6 +138,55 @@ class TestSecurityAndSanitizer(unittest.TestCase):
         self.assertEqual(UnifiedCursor(RawCursor(0)).rowcount, 0)
         self.assertEqual(UnifiedCursor(object()).rowcount, -1)
 
+    def test_mobile_login_upgrades_only_legacy_plaintext_password(self):
+        from core.mobile_auth import MobileAuthError
+
+        app = create_app({'TESTING': True, 'SECRET_KEY': 'test-secret-key-at-least-32-bytes-long'})
+        client = app.test_client()
+        token_payload = {'success': True, 'access_token': 'tok', 'token_type': 'Bearer'}
+
+        with patch('controllers.mobile_auth_controller.check_limit', return_value=(True, 0)), \
+                patch('controllers.mobile_auth_controller.clear_failures') as clear_mock, \
+                patch('controllers.mobile_auth_controller.mutation', side_effect=lambda op: op()), \
+                patch('controllers.mobile_auth_controller.issue_current', return_value=token_payload), \
+                patch('controllers.mobile_auth_controller.UserModel.find_accounts_by_identifier',
+                      return_value=[{'id': 11, 'password': '123'}]), \
+                patch('controllers.mobile_auth_controller.UserModel.upgrade_password_hash') as upgrade_mock, \
+                patch('controllers.mobile_auth_controller.UserModel.record_last_login') as last_login_mock:
+            resp = client.post('/api/v1/mobile/auth/login', json={'identifier': 'bn11', 'password': '123'})
+        self.assertEqual(resp.status_code, 200)
+        upgrade_mock.assert_called_once_with(11, '123')
+        last_login_mock.assert_called_once_with(11)
+        clear_mock.assert_called_once()
+
+        hashed_pw = hash_password('Secret@123')
+        with patch('controllers.mobile_auth_controller.check_limit', return_value=(True, 0)), \
+                patch('controllers.mobile_auth_controller.clear_failures') as clear_mock, \
+                patch('controllers.mobile_auth_controller.mutation', side_effect=lambda op: op()), \
+                patch('controllers.mobile_auth_controller.issue_current', return_value=token_payload), \
+                patch('controllers.mobile_auth_controller.UserModel.find_accounts_by_identifier',
+                      return_value=[{'id': 12, 'password': hashed_pw}]), \
+                patch('controllers.mobile_auth_controller.UserModel.upgrade_password_hash') as upgrade_mock, \
+                patch('controllers.mobile_auth_controller.UserModel.record_last_login') as last_login_mock:
+            resp = client.post('/api/v1/mobile/auth/login', json={'identifier': 'bn12', 'password': 'Secret@123'})
+        self.assertEqual(resp.status_code, 200)
+        upgrade_mock.assert_not_called()
+        last_login_mock.assert_called_once_with(12)
+        clear_mock.assert_called_once()
+
+        with patch('controllers.mobile_auth_controller.check_limit', return_value=(True, 0)), \
+                patch('controllers.mobile_auth_controller.clear_failures') as clear_mock, \
+                patch('controllers.mobile_auth_controller.mutation', side_effect=lambda op: op()), \
+                patch('controllers.mobile_auth_controller.issue_current',
+                      side_effect=MobileAuthError('ROLE_NOT_ALLOWED', 'Không được phép.', 403)), \
+                patch('controllers.mobile_auth_controller.UserModel.find_accounts_by_identifier',
+                      return_value=[{'id': 13, 'password': hashed_pw}]), \
+                patch('controllers.mobile_auth_controller.UserModel.record_last_login') as last_login_mock:
+            resp = client.post('/api/v1/mobile/auth/login', json={'identifier': 'staff13', 'password': 'Secret@123'})
+        self.assertEqual(resp.status_code, 403)
+        clear_mock.assert_not_called()
+        last_login_mock.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

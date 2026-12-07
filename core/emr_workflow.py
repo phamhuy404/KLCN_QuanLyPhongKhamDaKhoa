@@ -185,9 +185,11 @@ def validated_medicines(cursor, medicines):
         row = cursor.fetchone()
         if not row or quantity > (row['so_luong_ton'] or 0):
             raise CalendarError('Thuốc không tồn tại hoặc không đủ tồn kho.')
+        usage_text = str(medicine.get('cach_dung') or '').strip()
+        dosage_text = str(medicine.get('lieu_dung') or '').strip()
         checked.append(dict(medicine,thuoc_id=drug,so_luong=quantity,ten_thuoc=row['ten_thuoc'],
                             don_gia=row['don_gia'],don_vi_tinh=row['don_vi_tinh'],
-                            lieu_dung=medicine.get('lieu_dung') or '',cach_dung=medicine.get('cach_dung') or ''))
+                            lieu_dung=dosage_text or usage_text,cach_dung=usage_text or dosage_text))
     return checked
 
 

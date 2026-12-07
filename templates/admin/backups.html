@@ -593,7 +593,7 @@
                 <div class="mt-4 flex justify-end">
                     <button type="button" onclick="handleSaveMaintenanceSettings()" id="btn-save-maint" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/25 flex items-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99]">
                         <i class="fa-solid fa-floppy-disk"></i>
-                        <span>Lưu cấu hình BHYT & Bảo trì</span>
+                        <span>Lưu cấu hình BHYT và Bảo trì</span>
                     </button>
                 </div>
             </div>
@@ -782,9 +782,9 @@
 </div>
 
 <div class="bg-white border border-slate-200 rounded-2xl p-5 my-4">
-<label for="insurance-fixed-reduction" class="font-bold">Cấu hình BHYT kế thừa dự phòng (VNĐ) — Không dùng cho công thức tính hóa đơn hiện tại</label>
+<label for="insurance-fixed-reduction" class="font-bold">Mức hỗ trợ BHYT mặc định (VNĐ)</label>
 <input id="insurance-fixed-reduction" type="number" min="0" step="1" value="{{ insurance_reduction }}" class="border rounded-xl p-2 ml-3">
-<p class="text-sm text-slate-500">Hệ thống hiện khấu trừ BHYT hoàn toàn theo tỷ lệ % (bhyt_chi_tra_pt) của từng dịch vụ trong danh mục. Trường dự phòng này chỉ giữ để tương thích dữ liệu cũ.</p>
+<p class="text-sm text-slate-500">Hệ thống hiện tính khấu trừ BHYT theo tỷ lệ phần trăm (%) cấu hình trên từng dịch vụ trong danh mục.</p>
 </div>
 <script>
 let currentRestoreFile = '';

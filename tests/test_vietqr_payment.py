@@ -123,7 +123,14 @@ class VietQRTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/payment/simulate-confirm/105').status_code, 404)
 
     def test_default_personal_vietqr_works_without_webhook_secret_while_webhook_stays_protected(self):
-        unconfigured_app = create_app({'TESTING': True, 'SECRET_KEY': 'isolated-test-secret-key-32bytes'})
+        unconfigured_app = create_app({
+            'TESTING': True,
+            'SECRET_KEY': 'isolated-test-secret-key-32bytes',
+            'BANK_ID': '',
+            'BANK_ACCOUNT_NO': '',
+            'BANK_ACCOUNT_NAME': '',
+            'PAYMENT_WEBHOOK_SECRET': '',
+        })
         with unconfigured_app.app_context():
             self.assertFalse(bank_ready())
 
@@ -132,7 +139,8 @@ class VietQRTests(unittest.TestCase):
             'SECRET_KEY': 'isolated-test-secret-key-32bytes',
             'BANK_ID': 'MB',
             'BANK_ACCOUNT_NO': '0123456789',
-            'BANK_ACCOUNT_NAME': 'PHONG KHAM H2T'
+            'BANK_ACCOUNT_NAME': 'PHONG KHAM H2T',
+            'PAYMENT_WEBHOOK_SECRET': '',
         })
         with configured_app.app_context():
             self.assertEqual(configured_app.config['BANK_ID'], 'MB')

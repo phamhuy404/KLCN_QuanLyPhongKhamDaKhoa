@@ -732,9 +732,9 @@ class AppointmentModel:
 
                 tieu_de = f"Lịch hẹn khám mới đã được duyệt: {ma_lich_hen}"
 
+                doc_label = ten_bac_si if (not bac_si_id or str(ten_bac_si).startswith(('BS.', 'BS ', 'ThS.', 'TS.', 'PGS.', 'GS.'))) else f"BS. {ten_bac_si}"
                 noi_dung = (f"Phòng khám đã tạo và xác nhận sẵn lịch hẹn #{ma_lich_hen} tại {ck['ten_khoa']} "
-
-                            f"vào ngày {day_iso} lúc {work_time_str} ({'BS. ' + ten_bac_si if bac_si_id else ten_bac_si}).")
+                            f"vào ngày {day_iso} lúc {work_time_str} ({doc_label}).")
 
             cursor.execute('''
 
@@ -2474,7 +2474,9 @@ class AppointmentModel:
 
             if c.get('bn_tk_id'):
 
-                doc_display = f"{c.get('hoc_vi') or 'BS'}. {c.get('ten_bac_si') or 'Bác sĩ'}"
+                raw_doc = str(c.get('ten_bac_si') or 'Bác sĩ').strip()
+                clean_doc = raw_doc[4:].strip() if raw_doc.startswith('BS. ') else (raw_doc[3:].strip() if raw_doc.startswith('BS ') else raw_doc)
+                doc_display = f"{c.get('hoc_vi')}. {clean_doc}" if c.get('hoc_vi') else (raw_doc if raw_doc.startswith(('BS.', 'BS ', 'ThS.', 'TS.', 'PGS.', 'GS.')) else f"BS. {raw_doc}")
 
                 tieu_de = f"Lịch khám #{c_ma} đã bị hủy tự động do trùng khung giờ"
 
@@ -4474,7 +4476,8 @@ class AppointmentModel:
 
 
 
-                    adm_content = f"Bệnh nhân {patient_name} vừa đặt lịch khám tại {ck['ten_khoa']} ({work_date_str} lúc {work_time_str}) với BS {ten_bac_si}. Vui lòng xét duyệt."
+                    doc_label = ten_bac_si if str(ten_bac_si).startswith(('BS.', 'BS ', 'ThS.', 'TS.', 'PGS.', 'GS.')) else f"BS. {ten_bac_si}"
+                    adm_content = f"Bệnh nhân {patient_name} vừa đặt lịch khám tại {ck['ten_khoa']} ({work_date_str} lúc {work_time_str}) với {doc_label}. Vui lòng xét duyệt."
 
 
 

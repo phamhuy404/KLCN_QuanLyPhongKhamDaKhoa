@@ -82,7 +82,7 @@ class PharmacyModel:
             perf_at = str(r.get('performed_at') or '')
 
             # Xác định loại chứng từ đối chiếu
-            doc_info = 'Nhập kho từ tệp CSV'
+            receipt_lower = str(receipt or '').lower()
             if action == 'STOCK_OUT' and receipt:
                 try:
                     pid = int(receipt)
@@ -103,8 +103,10 @@ class PharmacyModel:
                     doc_info = f"Đơn thuốc #{receipt}"
             elif 'initial' in reason.lower():
                 doc_info = 'Khởi tạo ban đầu'
-            elif 'csv' in reason.lower():
+            elif 'csv' in reason.lower() or receipt_lower.startswith('csv_'):
                 doc_info = 'Nhập kho từ file CSV'
+            else:
+                doc_info = 'Phiếu nhập kho trực tiếp'
 
             movements.append({
                 'id': r['id'],

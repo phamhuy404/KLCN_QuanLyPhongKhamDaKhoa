@@ -85,7 +85,7 @@
                     {% if patient and patient.bhyt and unpaid.tien_bhyt_chi_tra and unpaid.tien_bhyt_chi_tra > 0 %}
                     <div class="text-xs text-emerald-700 font-semibold flex items-center md:justify-end gap-1.5">
                         <i class="fa-solid fa-shield-heart text-emerald-600"></i>
-                        <span>2. Giảm BHYT mô phỏng (Thẻ: {{ patient.bhyt }}):</span>
+                        <span>2. Quỹ BHYT chi trả (Thẻ: {{ patient.bhyt }}):</span>
                         <strong class="font-mono">-{{ "{:,.0f}".format(unpaid.tien_bhyt_chi_tra) }} đ</strong>
                     </div>
                     {% endif %}
@@ -133,7 +133,7 @@
                         <th class="py-3 px-5">Ngày lập</th>
                         <th class="py-3 px-5">Nội dung chi phí</th>
                         <th class="py-3 px-5 text-right">Tổng Chi Phí<br><span class="text-[10px] text-slate-400 font-normal lowercase">(chưa BHYT)</span></th>
-                        <th class="py-3 px-5 text-right">Giảm BHYT mô phỏng<br><span class="text-[10px] text-emerald-600 font-bold lowercase">(chi trả)</span></th>
+                        <th class="py-3 px-5 text-right">BHYT chi trả<br><span class="text-[10px] text-emerald-600 font-bold lowercase">(chi trả)</span></th>
                         <th class="py-3 px-5 text-right">Người Bệnh Trả<br><span class="text-[10px] text-slate-900 font-bold lowercase">(thực thu)</span></th>
                         <th class="py-3 px-5 text-center">Trạng thái</th>
                         <th class="py-3 px-5 text-right">Hành động</th>
@@ -241,7 +241,7 @@
                     </div>
                     <div class="flex justify-between items-center text-emerald-700" id="pay-modal-bhyt-row">
                         <span class="font-semibold flex items-center gap-1.5">
-                            <i class="fa-solid fa-shield-heart text-emerald-600"></i> 2. Giảm BHYT mô phỏng (một lần):
+                            <i class="fa-solid fa-shield-heart text-emerald-600"></i> 2. Quỹ BHYT chi trả:
                         </span>
                         <strong class="font-mono text-sm" id="pay-modal-bhyt-deduct">0 đ</strong>
                     </div>
@@ -540,7 +540,7 @@
                     const bhytHtml = (patientCardBhyt && bhytVal > 0)
                         ? `<div class="text-xs text-emerald-700 font-semibold flex items-center md:justify-end gap-1.5">
                             <i class="fa-solid fa-shield-heart text-emerald-600"></i>
-                            <span>2. Giảm BHYT mô phỏng (Thẻ: ${escapePatientHtml(patientCardBhyt)}):</span>
+                            <span>2. Quỹ BHYT chi trả (Thẻ: ${escapePatientHtml(patientCardBhyt)}):</span>
                             <strong class="font-mono">-${Math.round(bhytVal).toLocaleString('en-US')} đ</strong>
                            </div>`
                         : '';
@@ -870,8 +870,8 @@
 
                     document.getElementById('pay-modal-name').textContent = inv.ho_ten_benh_nhan || inv.benh_nhan || 'Bệnh nhân';
                     const bhytText = inv.ma_the_bhyt
-                        ? `${inv.ma_the_bhyt} (mô phỏng)`
-                        : (inv.has_bhyt ? 'Có BHYT (mô phỏng)' : 'Không áp dụng BHYT');
+                        ? `${inv.ma_the_bhyt}`
+                        : (inv.has_bhyt ? 'Có thẻ BHYT' : 'Không áp dụng BHYT');
                     document.getElementById('pay-modal-bhyt').textContent = bhytText;
                     document.getElementById('pay-modal-total').textContent = formatPatientMoney(inv.tong_tien || inv.tong || 0);
 

@@ -26,6 +26,28 @@ class BackupLocalConfigTests(unittest.TestCase):
             ast.parse(source)
             self.assertIn(r"'.\\SQLEXPRESS'", source)
 
+    def test_sync_config_updates_env_backed_driver_default(self):
+        with tempfile.TemporaryDirectory(dir=os.path.dirname(__file__)) as root:
+            config_path = os.path.join(root, 'config.py')
+            with open(config_path, 'w', encoding='utf-8') as file:
+                file.write(
+                    "SQLSERVER_CONFIG = {\n"
+                    "    'driver': os.environ.get('SQL_ODBC_DRIVER', '{ODBC Driver 18 for SQL Server}'),\n"
+                    "    'server': os.environ.get('SQL_SERVER_NAME', 'localhost'),\n"
+                    "}\n"
+                )
+            params = {'server': r'.\SQLEXPRESS', 'driver': '{ODBC Driver 17 for SQL Server}'}
+            with patch.object(sync_db, 'CURRENT_DIR', root), patch.object(
+                sync_db.config, 'SQLSERVER_CONFIG',
+                {'server': 'localhost', 'driver': '{ODBC Driver 18 for SQL Server}'}
+            ):
+                sync_db.update_config_file_if_needed(params)
+            with open(config_path, encoding='utf-8') as file:
+                source = file.read()
+            ast.parse(source)
+            self.assertIn("os.environ.get('SQL_ODBC_DRIVER', '{ODBC Driver 17 for SQL Server}')", source)
+            self.assertIn(r"os.environ.get('SQL_SERVER_NAME', '.\\SQLEXPRESS')", source)
+
     def test_master_connection_uses_instance_selected_by_app(self):
         app_connection = Mock(server=r'.\SQLEXPRESS')
         master_connection = object()
@@ -35,6 +57,24 @@ class BackupLocalConfigTests(unittest.TestCase):
             self.assertIs(BackupModel._connect_master(), master_connection)
         app_connection.close.assert_called_once_with()
         self.assertIn(r'SERVER=.\SQLEXPRESS;', connect.call_args.args[0])
+
+    def test_master_connection_uses_detected_driver_and_falls_back(self):
+        app_connection = Mock(server='localhost', driver='{ODBC Driver 17 for SQL Server}')
+        master_connection = object()
+        with patch('models.backup_model.get_db', return_value=app_connection), patch(
+            'models.backup_model.pyodbc.connect', return_value=master_connection
+        ) as connect:
+            self.assertIs(BackupModel._connect_master(), master_connection)
+        self.assertIn('DRIVER={ODBC Driver 17 for SQL Server};', connect.call_args.args[0])
+
+        broken_app_conn = Mock(server='localhost', driver='{ODBC Driver 18 for SQL Server}')
+        fallback_conn = object()
+        with patch('models.backup_model.get_db', return_value=broken_app_conn), patch(
+            'models.backup_model.pyodbc.connect', side_effect=[RuntimeError('IM002'), fallback_conn]
+        ) as connect:
+            self.assertIs(BackupModel._connect_master(), fallback_conn)
+        self.assertEqual(connect.call_count, 2)
+        self.assertIn('DRIVER={ODBC Driver 17 for SQL Server};', connect.call_args_list[1].args[0])
 
     def test_restore_stops_if_safety_backup_fails(self):
         with tempfile.TemporaryDirectory(dir=os.path.dirname(__file__)) as root:

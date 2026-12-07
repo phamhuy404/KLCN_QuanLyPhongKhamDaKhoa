@@ -154,32 +154,18 @@ window.isWordFuzzyMatch = function(qWord, tWord) {
 
 
 
-    if (qWord.length <= 2) {
-
-        return (qWord.length === 2 && tWord.length === 2 && window.levenshteinDistance(qWord, tWord) <= 1);
-
+    if (/\d/.test(qWord)) {
+        return tWord.includes(qWord);
     }
 
-    if (qWord.length === 3) return tWord === qWord || (tWord.includes(qWord) && tWord.length <= 5) || window.levenshteinDistance(qWord, tWord) <= 1;
+    if (qWord.length <= 3) {
+        return qWord === tWord || tWord.startsWith(qWord) || qNormIY === tNormIY || tNormIY.startsWith(qNormIY);
+    }
 
     if (tWord.includes(qWord)) return true;
 
-
-
-    const maxDist = qWord.length >= 6 ? 2 : 1;
-
-    if (Math.abs(qWord.length - tWord.length) <= maxDist) {
-
-        if (window.levenshteinDistance(qWord, tWord) <= maxDist) return true;
-
-    }
-
-    if (tWord.length > qWord.length) {
-
-        const prefix = tWord.slice(0, qWord.length);
-
-        if (window.levenshteinDistance(qWord, prefix) <= maxDist) return true;
-
+    if (qWord.length >= 5 && qWord[0] === tWord[0] && Math.abs(qWord.length - tWord.length) <= 1) {
+        return window.levenshteinDistance(qWord, tWord) <= 1;
     }
 
     return false;
@@ -218,7 +204,7 @@ window.smartMatch = function(query, target) {
 
     const tDigits = tClean.replace(/\D/g, '');
 
-    if (qDigits.length >= 3 && tDigits.includes(qDigits)) return true;
+    if (!/[a-z]/i.test(qClean) && qDigits.length >= 3 && tDigits.includes(qDigits)) return true;
 
 
 
@@ -266,7 +252,7 @@ window.smartMatch = function(query, target) {
 
         for (let [abbr, list] of Object.entries(window.CLINIC_ABBREVIATIONS)) {
 
-            if (targetWords.includes(abbr) && list.some(item => item.includes(qToken) || qToken.includes(item))) {
+            if (targetWords.includes(abbr) && list.some(item => item === qToken || (qToken.length >= 3 && item.includes(qToken)))) {
 
                 return true;
 

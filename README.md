@@ -1,99 +1,96 @@
-# HỆ THỐNG QUẢN LÝ BỆNH VIỆN & PHÒNG KHÁM ĐA KHOA H2T HEALTHCARE (HIS & EMR)
+# HỆ THỐNG QUẢN LÝ PHÒNG KHÁM ĐA KHOA H2T HEALTHCARE
 
 [![Python Version](https://img.shields.io/badge/Python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![Framework](https://img.shields.io/badge/Framework-Flask%203.0+-green.svg)](https://flask.palletsprojects.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-MVC%20Pattern-orange.svg)]()
 [![Database Support](https://img.shields.io/badge/Database-Microsoft%20SQL%20Server%20(100%25%20T--SQL)-red.svg)]()
-[![Frontend](https://img.shields.io/badge/Frontend-TailwindCSS%20%7C%20HTML5%20%7C%20Chart.js-teal.svg)]()
+[![Frontend](https://img.shields.io/badge/Frontend-TailwindCSS%20%7C%20HTML5-teal.svg)]()
 [![Security](https://img.shields.io/badge/Security-RBAC%20%7C%20CSRF%20%7C%20Audit%20Log-purple.svg)]()
-[![Unit Tests](https://img.shields.io/badge/Tests-33%20Passed%20(100%25)-success.svg)]()
+[![Unit Tests](https://img.shields.io/badge/Tests-102%20Passed%20(100%25)-success.svg)]()
 
-Hệ thống ứng dụng Web quản lý toàn diện phòng khám đa khoa và bệnh viện theo mô hình kiến trúc MVC (Model - View - Controller), vận hành chuyên biệt 100% trên nền tảng **Microsoft SQL Server**. Hệ thống số hóa trọn vẹn quy trình y tế khép kín: từ cổng thông tin công cộng, đặt lịch khám ma trận hai chiều thông minh, bàn tiếp đón cấp số thứ tự tự động, bệnh án điện tử EMR 4 bước liên hoàn, điều phối cận lâm sàng và hình ảnh y tế, quản lý kho dược trừ tồn kho tự động, quyết toán viện phí tự động khấu trừ quỹ BHYT chuẩn tuyến, hệ thống sao lưu CSDL định kỳ, động cơ bảo trì độc lập hai tệp người dùng, đến bộ REST API chuẩn hóa cho ứng dụng di động.
+Hệ thống ứng dụng Web quản lý phòng khám đa khoa theo mô hình kiến trúc MVC (Model - View - Controller), vận hành cục bộ (local Windows) trên nền tảng **Microsoft SQL Server**. Hệ thống số hóa trọn vẹn quy trình y tế khép kín: từ cổng thông tin công khai, đặt lịch khám ma trận hai chiều, bàn tiếp đón cấp số thứ tự và Kiosk sảnh chờ, bệnh án điện tử EMR 4 bước, điều phối cận lâm sàng và hình ảnh y tế, nhà thuốc và tồn kho dược phẩm, quyết toán viện phí có khấu trừ BHYT theo tỷ lệ dịch vụ và VietQR, sao lưu và phục hồi CSDL (`.bak`/`.zip`), bảo trì độc lập theo phân hệ, đến bộ REST API cho ứng dụng di động.
 
 ---
 
 ## MỤC LỤC
-1. [Sơ Đồ Kiến Trúc & Luồng Vận Hành](#1-sơ-đồ-kiến-trúc--luồng-vận-hành)
+1. [Sơ Đồ Kiến Trúc và Luồng Vận Hành](#1-sơ-đồ-kiến-trúc-và-luồng-vận-hành)
 2. [Cấu Trúc Thư Mục Dự Án](#2-cấu-trúc-thư-mục-dự-án)
-3. [Hướng Dẫn Cài Đặt & Khởi Chạy Nhanh](#3-hướng-dẫn-cài-đặt--khởi-chạy-nhanh)
-4. [Ma Trận Phân Quyền Hệ Thống (RBAC)](#4-ma-trận-phân-quyền-hệ-thống-rbac)
-5. [Toàn Bộ Danh Sách 80 Tài Khoản Mẫu](#5-toàn-bộ-danh-sách-80-tài-khoản-mẫu)
-6. [Chi Tiết 33 Bảng Cơ Sở Dữ Liệu SQL Server](#6-chi-tiết-33-bảng-cơ-sở-dữ-liệu-sql-server)
+3. [Hướng Dẫn Cài Đặt và Khởi Chạy Local (Windows)](#3-hướng-dẫn-cài-đặt-và-khởi-chạy-local-windows)
+4. [Ma Trận Phân Quyền và Quản Trị Tài Khoản](#4-ma-trận-phân-quyền-và-quản-trị-tài-khoản)
+5. [Danh Sách Đầy Đủ 82 Tài Khoản Hiện Có](#5-danh-sách-đầy-đủ-82-tài-khoản-hiện-có)
+6. [Chi Tiết 34 Bảng Cơ Sở Dữ Liệu SQL Server](#6-chi-tiết-34-bảng-cơ-sở-dữ-liệu-sql-server)
 7. [Các Phân Hệ Chức Năng Nòng Cốt](#7-các-phân-hệ-chức-năng-nòng-cốt)
-8. [Hệ Thống REST API & Mobile API](#8-hệ-thống-rest-api--mobile-api)
-9. [Cơ Chế Nghiệp Vụ Nâng Cao & Thuật Toán](#9-cơ-chế-nghiệp-vụ-nâng-cao--thuật-toán)
-10. [Kiểm Thử & Đảm Bảo Chất Lượng](#10-kiểm-thử--đảm-bảo-chất-lượng)
+8. [Kiểm Thử và Đảm Bảo Chất Lượng](#8-kiểm-thử-và-đảm-bảo-chất-lượng)
 
 ---
 
-## 1. SƠ ĐỒ KIẾN TRÚC & LUỒNG VẬN HÀNH
+## 1. SƠ ĐỒ KIẾN TRÚC VÀ LUỒNG VẬN HÀNH
 
-### Kiến Trúc Hệ Thống (MVC & Layered Security)
+### Kiến Trúc Hệ Thống (MVC và Bảo Mật Phân Tầng)
 ```mermaid
 flowchart TD
-    Client["Client (Trình duyệt Web Desktop/Mobile & Mobile App)"] --> AppGateway["Flask Application Gateway (app.py)"]
-    
-    subgraph SecurityLayer["Tầng Bảo Mật & Kiểm Soát Truy Cập (core/security.py)"]
+    Client["Client (Trình duyệt Web Desktop/Mobile và Mobile App)"] --> AppGateway["Flask Application Gateway (app.py)"]
+
+    subgraph SecurityLayer["Tầng Bảo Mật và Kiểm Soát Truy Cập (core/security.py)"]
         RBAC["Kiểm soát quyền truy cập 6 vai trò (RBAC Decorators)"]
-        Sanitize["Lọc dữ liệu đầu vào & Chống tấn công XSS / CSRF"]
-        MaintEngine["Động cơ Bảo trì Độc lập (Bệnh nhân / Nhân viên)"]
+        Sanitize["Làm sạch HTML đầu vào và Chống XSS / CSRF / Rate Limit"]
+        MaintEngine["Động cơ Bảo trì Độc lập (Bệnh nhân / Nhân viên / Từng trang)"]
     end
-    
+
     AppGateway --> SecurityLayer
 
     subgraph ControllerLayer["Tầng Điều Khiển Nghiệp Vụ (controllers/)"]
-        AuthController["auth_controller.py (Đăng nhập Username/SĐT, Đổi mật khẩu)"]
-        HomeController["home_controller.py (Trang chủ, Bảng giá, Chuyên khoa, Bác sĩ)"]
-        PatientController["patient_controller.py (Đặt lịch ma trận, Bệnh án, Viện phí)"]
-        AdminController["admin_controller.py (EMR, Tiếp đón, Kho dược, Viện phí, Báo cáo)"]
-        ApiController["controllers/api/ (REST API nội bộ theo phân hệ)"]
-        MobileController["mobile_patient_controller.py & mobile_auth_controller.py"]
+        AuthController["auth_controller.py (Đăng nhập, Đăng ký, Quên mật khẩu OTP)"]
+        HomeController["home_controller.py (Trang chủ, Bảng giá, Chuyên khoa, Bác sĩ, Kiosk)"]
+        PatientController["patient_controller.py (Đặt lịch ma trận, Bệnh án, Kết quả CLS, Viện phí)"]
+        AdminController["admin_controller.py (EMR, Tiếp đón, Kho dược, Viện phí, Báo cáo, Sao lưu)"]
+        ApiController["controllers/api/ (REST API nội bộ theo 9 phân hệ)"]
+        PaymentController["payment_controller.py (VietQR và Webhook SePay/Casso)"]
+        MobileController["mobile_auth_controller.py và mobile_patient_controller.py"]
     end
-    
+
     SecurityLayer --> ControllerLayer
 
     subgraph ModelLayer["Tầng Mô Hình Dữ Liệu Thực Thể (models/)"]
-        UserModel["UserModel & PatientModel"]
+        UserModel["UserModel và PatientModel"]
         AppointmentModel["AppointmentModel (Ma trận ca trực hai chiều)"]
         MedicalRecordModel["MedicalRecordModel (EMR lâm sàng 4 bước)"]
-        MedicineModel["MedicineModel (Kho dược & Tương tác thuốc)"]
-        BillingModel["BillingModel (Hóa đơn & Khấu trừ BHYT)"]
-        ClinicModel["ClinicModel & BackupModel"]
+        PharmacyModel["PharmacyModel (Duyệt đơn, cấp phát và tồn kho)"]
+        BillingModel["BillingModel (Hóa đơn và Khấu trừ BHYT)"]
+        ClinicModel["ClinicModel, ScheduleModel và BackupModel"]
     end
-    
+
     ControllerLayer --> ModelLayer
 
     subgraph DatabaseLayer["Hệ Quản Trị CSDL Microsoft SQL Server"]
-        SQL[(Database: quan_ly_phong_kham<br>33 Bảng Thực Thể Chuẩn T-SQL)]
+        SQL[(Database: quan_ly_phong_kham<br>34 Bảng Thực Thể Chuẩn T-SQL)]
     end
-    
-    ModelLayer -->|pyodbc Connection Pooling / Parameterized SQL| DatabaseLayer
+
+    ModelLayer -->|pyodbc + Parameterized SQL| DatabaseLayer
 ```
 
-### Luồng Vận Hành Y Tế Khép Kín (End-to-End Workflow)
+### Luồng Vận Hành Y Tế Khép Kín
 ```mermaid
 sequenceDiagram
     autonumber
     actor BN as Bệnh Nhân
-    actor LT as Lễ Tân / Tiếp Đón
+    actor LT as Lễ Tân / Thu Ngân
     actor BS as Bác Sĩ Chuyên Khoa
     actor KTV as Kỹ Thuật Viên CLS
-    actor TN as Thu Ngân Viện Phí
     actor DS as Dược Sĩ Quầy Thuốc
 
-    BN->>LT: 1. Đặt lịch online (hoặc đăng ký trực tiếp tại sảnh)
-    LT->>LT: 2. Xác nhận tiếp đón, cập nhật chỉ số sinh tồn & cấp STT
-    LT->>BS: 3. Điều phối hồ sơ vào hàng đợi buồng khám
-    BS->>BS: 4. Khám lâm sàng EMR & Chẩn đoán mã bệnh ICD-10
+    BN->>LT: 1. Đặt lịch trực tuyến (hoặc tiếp đón trực tiếp tại quầy)
+    LT->>LT: 2. Tiếp nhận, ghi sinh hiệu, cấp STT và gọi khám
+    LT->>BS: 3. Chuyển hồ sơ vào hàng đợi buồng khám trên Kiosk/EMR
+    BS->>BS: 4. Khám lâm sàng và chẩn đoán ICD-10
     BS->>KTV: 5. Chỉ định Cận lâm sàng (Xét nghiệm, Siêu âm, X-Quang)
-    KTV->>KTV: 6. Thực hiện kỹ thuật, nhập chỉ số đo & đính kèm hình ảnh y tế
-    KTV-->>BS: 7. Trả kết quả CLS tức thời về màn hình khám của Bác sĩ
-    BS->>BS: 8. Kê đơn thuốc điện tử (kiểm tra dị ứng & tương tác) -> Kết thúc khám
-    BS->>TN: 9. Tự động sinh Hóa đơn Viện phí tổng hợp (Khám + CLS + Thuốc)
-    BN->>TN: 10. Thanh toán viện phí (Tự động trừ Quỹ BHYT nếu bệnh nhân có thẻ)
-    TN->>DS: 11. Hóa đơn hoàn tất thanh toán -> Chuyển đơn sang quầy dược
-    DS->>DS: 12. Kiểm tra đơn, tự động xuất trừ kho & Cấp phát thuốc cho Bệnh nhân
-    BN-->>BN: 13. Nhận thuốc, xem kết quả trên cổng bệnh nhân & gửi đánh giá
+    KTV->>KTV: 6. Nhập kết quả, tải ảnh chụp y tế
+    KTV-->>BS: 7. Gửi kết quả CLS về EMR để Bác sĩ duyệt
+    BS->>BS: 8. Kê đơn thuốc (kiểm tra dị ứng), hẹn tái khám và hoàn tất khám
+    BN->>DS: 9. Chọn Mua tại bệnh viện (hoặc Tự mua ngoài)
+    DS->>DS: 10. Duyệt đơn thuốc và xuất PDF đơn thuốc / phiếu chỉ định
+    BN->>LT: 11. Thanh toán Tiền mặt hoặc VietQR (tự động trừ BHYT theo dịch vụ)
+    DS->>DS: 12. Xuất kho cấp phát thuốc và trừ tồn kho thực tế
 ```
 
 ---
@@ -102,145 +99,158 @@ sequenceDiagram
 
 ```text
 KLCN_QuanLyPhongKhamDaKhoa/
-├── app.py                         # Điểm khởi chạy ứng dụng Flask, cấu hình Blueprints và Middleware
-├── config.py                      # Cấu hình kết nối SQL Server, SMTP, VietQR, Auto-backup, Tọa độ bản đồ
-├── .env.example                   # Mẫu biến môi trường cho triển khai và cấu hình cục bộ
-├── requirements.txt               # Danh mục thư viện Python phụ thuộc (flask, pyodbc, pillow, reportlab, qrcode)
-├── README.md                      # Tài liệu kỹ thuật tổng quan và hướng dẫn dự án
-├── HUONGDAN.md                    # Cẩm nang hướng dẫn chi tiết cài đặt, cấu hình và kiểm thử
-├── run_mobile_auth_test_server.py # Server phụ trợ kiểm thử Mobile API độc lập
+├── app.py                         # Điểm khởi chạy ứng dụng Flask local, Blueprints và Scheduler nền
+├── config.py                      # Cấu hình kết nối SQL Server, SMTP, VietQR, Auto-backup và Google Maps
+├── sync_db.py                     # Công cụ tự động phát hiện SQL Server và đồng bộ CSDL an toàn
+├── .env.example                   # Mẫu cấu hình biến môi trường chạy local trên Windows
+├── requirements.txt               # Thư viện Python (flask, pyodbc, pillow, reportlab, qrcode)
+├── README.md                      # Tài liệu tổng quan và danh sách tài khoản hệ thống
+├── HUONGDAN.md                    # Hướng dẫn cài đặt và vận hành chi tiết
+├── HUONG_DAN_DONG_BO_VIETQR.md    # Hướng dẫn cấu hình VietQR và Webhook thanh toán
+├── run_mobile_auth_test_server.py # Server phụ trợ kiểm thử Mobile API
 │
-├── controllers/                   # Tầng điều khiển nghiệp vụ (Thin Controllers)
-│   ├── api/                       #   - REST API nội bộ chia theo 9 phân hệ (appointments, emr, lab, pharmacy, billing...)
-│   ├── admin_controller.py        #   - Nghiệp vụ quản trị: EMR, tiếp đón, kho dược, viện phí, nhân sự
-│   ├── api_controller.py          #   - Facade tương thích ngược re-export api_bp từ controllers/api/
-│   ├── auth_controller.py         #   - Xác thực: Đăng nhập (Username/SĐT/Mã), đăng ký, đổi mật khẩu, Rate Limit
-│   ├── home_controller.py         #   - Cổng công cộng: Trang chủ, bảng giá, chuyên khoa, bác sĩ, Kiosk công khai, bảo trì
-│   ├── mobile_auth_controller.py  #   - REST API xác thực cho ứng dụng di động
-│   ├── mobile_patient_controller.py # - REST API nghiệp vụ bệnh nhân cho ứng dụng di động
-│   └── patient_controller.py      #   - Cổng bệnh nhân: Đặt lịch ma trận, bệnh án, kết quả CLS, viện phí
+├── controllers/                   # Tầng điều khiển (Thin Controllers)
+│   ├── api/                       # REST API nội bộ chia theo 9 phân hệ (admin_system, appointments, billing, catalog, emr, lab, patients, pharmacy, staff_schedule)
+│   ├── admin_controller.py        # Nghiệp vụ quản trị, EMR, tiếp đón, dược, viện phí, báo cáo, sao lưu
+│   ├── api_controller.py          # Facade tương thích ngược cho api_bp
+│   ├── auth_controller.py         # Đăng nhập, đăng ký, đổi mật khẩu, quên mật khẩu OTP
+│   ├── home_controller.py         # Trang chủ, bảng giá, chuyên khoa, bác sĩ, Kiosk sảnh chờ
+│   ├── mobile_auth_controller.py  # API xác thực Bearer Token cho ứng dụng di động
+│   ├── mobile_patient_controller.py # API bệnh nhân cho ứng dụng di động
+│   ├── patient_controller.py      # Cổng bệnh nhân trực tuyến
+│   └── payment_controller.py      # Thanh toán VietQR và Webhook
 │
-├── models/                        # Tầng mô hình dữ liệu & nghiệp vụ CSDL (Models)
-│   ├── appointment_model.py       #   - Ma trận lịch hẹn 2 chiều, phân ca trực, xếp hàng khám bệnh
-│   ├── article_model.py           #   - Tin tức y tế, cẩm nang sức khỏe cộng đồng
-│   ├── backup_model.py            #   - Động cơ sao lưu CSDL (.bak) & khôi phục tự động
-│   ├── banner_model.py            #   - Quản lý banner truyền thông trang chủ
-│   ├── billing_model.py           #   - Viện phí, chi tiết hóa đơn, thuật toán khấu trừ BHYT
-│   ├── clinic_model.py            #   - Chuyên khoa, phòng khám, dịch vụ kỹ thuật, thống kê dashboard
-│   ├── feedback_model.py          #   - Đánh giá của người bệnh, hòm thư góp ý
-│   ├── medical_record_model.py    #   - Bệnh án điện tử EMR, sinh hiệu, chỉ định CLS, đơn thuốc
-│   ├── medicine_model.py          #   - Kho dược phẩm, cảnh báo dị ứng & tương tác thuốc
-│   ├── notification_model.py      #   - Thông báo đa kênh thời gian thực
-│   ├── patient_model.py           #   - Hồ sơ bệnh nhân, quản lý thẻ BHYT, mã định danh BN
-│   ├── system_setting_model.py    #   - Cấu hình hệ thống, cờ bật/tắt bảo trì độc lập
-│   └── user_model.py              #   - Tài khoản người dùng, phân quyền RBAC, hồ sơ cán bộ nhân viên
+├── models/                        # Tầng mô hình dữ liệu và nghiệp vụ SQL Server
+│   ├── appointment_model.py       # Lịch hẹn, tiếp đón, hàng chờ và gợi ý giờ khám
+│   ├── article_model.py           # Bài viết y tế và làm sạch HTML
+│   ├── backup_model.py            # Sao lưu và phục hồi CSDL (.bak và gói .zip)
+│   ├── banner_model.py            # Banner trang chủ
+│   ├── billing_model.py           # Hóa đơn, chi tiết hóa đơn và đối soát doanh thu
+│   ├── clinic_model.py            # Chuyên khoa, phòng khám, dịch vụ và thống kê báo cáo
+│   ├── feedback_model.py          # Phản hồi, đánh giá sao và hòm thư góp ý
+│   ├── medical_record_model.py    # Hồ sơ khám EMR, cận lâm sàng và kê đơn
+│   ├── notification_model.py      # Thông báo in-app và SSE
+│   ├── patient_model.py           # Hồ sơ bệnh nhân, sinh hiệu, dị ứng và tiền sử bệnh
+│   ├── pharmacy_model.py          # Kho dược phẩm, duyệt đơn, xuất kho và nhập kho
+│   ├── schedule_model.py          # Lịch làm việc, ca trực và giờ công nhân sự
+│   ├── system_setting_model.py    # Cấu hình hệ thống và chế độ bảo trì độc lập
+│   └── user_model.py              # Tài khoản, phân quyền RBAC, đổi và đặt lại mật khẩu
 │
-├── core/                          # Thư viện lõi, tiện ích bảo mật và dịch vụ hệ thống
-│   ├── billing_policy.py          #   - Chính sách và quy tắc giảm trừ chi phí bảo hiểm
-│   ├── catalog.py                 #   - Bộ nạp danh mục y tế dùng chung
-│   ├── clinical_data.py           #   - Chuẩn hóa hiển thị dữ liệu lâm sàng
-│   ├── database.py                #   - Kết nối Microsoft SQL Server (Connection Pooling, logging an toàn)
-│   ├── medical_media.py           #   - Xử lý lưu trữ và phân phối hình ảnh cận lâm sàng an toàn
-│   ├── mssql_test_database.py     #   - Môi trường kiểm thử độc lập cho SQL Server
-│   ├── notification_service.py    #   - Dịch vụ đẩy thông báo thời gian thực
-│   └── security.py                #   - RBAC decorators, băm mật khẩu, chống CSRF, chống XSS
+├── core/                          # Thư viện lõi và bảo mật
+│   ├── audit.py                   # Nhật ký kiểm toán (audit_log)
+│   ├── billing_policy.py          # Quy tắc tính tiền và khấu trừ BHYT theo tỷ lệ dịch vụ
+│   ├── catalog.py                 # Danh mục y tế chuẩn hóa
+│   ├── clinical_data.py           # Chuẩn hóa hiển thị dữ liệu lâm sàng
+│   ├── csrf.py                    # Bảo vệ CSRF cho form và API web
+│   ├── csv_service.py             # Xuất và nhập dữ liệu CSV
+│   ├── database.py                # Kết nối SQL Server (tự nhận diện instance/ODBC Driver 17 và 18)
+│   ├── emr_workflow.py            # Kiểm tra luồng EMR và đơn thuốc
+│   ├── exam_services.py           # Ánh xạ dịch vụ khám theo chuyên khoa
+│   ├── formatters.py              # Bộ lọc định dạng tiền tệ và ngày giờ Jinja2
+│   ├── html_sanitizer.py          # Bộ lọc chống XSS cho nội dung bài viết
+│   ├── image_service.py           # Xử lý ảnh tải lên
+│   ├── medical_media.py           # Lưu trữ và phân phối ảnh cận lâm sàng
+│   ├── mobile_auth.py             # Xác thực và thu hồi token Mobile
+│   ├── mssql_test_database.py     # Kết nối kiểm thử SQL Server độc lập
+│   ├── notification_service.py    # Nhắc lịch nền và gửi email SMTP
+│   ├── password_reset.py          # Tạo và xác thực OTP quên mật khẩu
+│   ├── payment.py                 # Tạo VietQR EMVCo và xác thực chữ ký Webhook
+│   ├── pdf_service.py             # Xuất PDF phiếu chỉ định và đơn thuốc bằng ReportLab
+│   ├── pharmacy_safety.py         # Kiểm tra tồn kho, dị ứng chéo và trạng thái đơn thuốc
+│   ├── rate_limit.py              # Giới hạn đăng nhập sai và chống brute-force
+│   ├── scheduling.py              # Khóa giao dịch sp_getapplock và kiểm tra ca trực
+│   ├── security.py                # Băm mật khẩu scrypt, RBAC và kiểm tra phạm vi dữ liệu
+│   ├── specialty_catalog.py       # Đồng bộ dịch vụ chuyên ngành
+│   └── validators.py              # Kiểm tra hợp lệ dữ liệu đầu vào
 │
-├── database/                      # Cơ sở dữ liệu Microsoft SQL Server
-│   ├── cosodulieu.sql             #   - Script T-SQL trọn gói: Schema 28 bảng và toàn bộ dữ liệu mẫu
-│   ├── legacy_bridge.py           #   - Module tương thích ngược
-│   └── migrations/                #   - Các bản script nâng cấp CSDL theo thời gian
+├── database/                      # Script T-SQL khởi tạo và nâng cấp an toàn
+│   ├── cosodulieu.sql             # Toàn bộ schema và dữ liệu gốc SQL Server
+│   ├── legacy_bridge.py           # Cầu nối tương thích khởi tạo CSDL
+│   └── migrations/                # Các bản migration tăng dần an toàn
 │
-├── docs/                          # Tài liệu chuyên sâu
-│   ├── huong_dan_chay.md          #   - Hướng dẫn cài đặt và thiết lập SQL Server
-│   ├── kiem_thu_thu_cong_toan_dien.md # - Cẩm nang kiểm thử thủ công 10 chức năng
-│   └── QUY_TRINH_NGHIEP_VU_HE_THONG.md # - Tài liệu quy trình nghiệp vụ y tế
-│
-├── templates/                     # Giao diện người dùng (Jinja2 HTML Templates)
-│   ├── layouts/base.html          #   - Khung giao diện chuẩn, Tailwind CSS, Toast, Modal animation
-│   ├── admin/                     #   - Giao diện Bác sĩ, Lễ tân, Dược sĩ, KTV, Thu ngân, Quản trị viên
-│   ├── auth/                      #   - Giao diện đăng nhập, đăng ký, đổi mật khẩu cưỡng bức
-│   ├── patient/                   #   - Giao diện Cổng bệnh nhân trực tuyến
-│   ├── home.html                  #   - Trang chủ chính thức của phòng khám
-│   ├── pricing.html               #   - Bảng giá dịch vụ 4 cột chuẩn BHYT
-│   ├── departments.html           #   - Danh bạ chuyên khoa & phòng khám
-│   ├── doctors.html               #   - Danh bạ đội ngũ bác sĩ chuyên môn
-│   ├── maintenance_patient.html   #   - Giao diện thông báo bảo trì cho Bệnh nhân
-│   └── maintenance_staff.html     #   - Giao diện thông báo bảo trì cho Nhân viên
-│
-├── static/                        # Tài nguyên tĩnh (CSS, JS, Fonts, Images)
-├── backups/                       # Thư mục lưu trữ các bản sao lưu CSDL (.bak)
-└── tests/                         # Bộ kiểm thử tự động (Unit Tests & Integration Tests)
-    └── test_mobile_patient_api.py #   - 33 bài kiểm thử tự động bảo đảm an toàn hồi quy
+├── docs/                          # Tài liệu kỹ thuật và hướng dẫn kiểm thử
+├── templates/                     # Giao diện HTML Jinja2 (Public, Patient, Admin, Auth, Errors, Maintenance)
+├── static/                        # Tài nguyên tĩnh (CSS, JS, Ảnh)
+├── backups/                       # Lưu trữ file sao lưu .bak và .zip cục bộ
+└── tests/                         # Bộ kiểm thử tự động (9 file test, 102 test cases)
 ```
 
 ---
 
-## 3. HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY NHANH
+## 3. HƯỚNG DẪN CÀI ĐẶT VÀ KHỞI CHẠY LOCAL (WINDOWS)
 
-Chi tiết từng bước cấu hình vui lòng xem tại file [`HUONGDAN.md`](HUONGDAN.md). Dưới đây là tóm tắt nhanh:
-
-### Bước 1: Cài đặt thư viện phụ thuộc và cấu hình biến môi trường
+### Bước 1: Cài đặt thư viện Python
 ```powershell
 pip install -r requirements.txt
 ```
-Bao gồm `flask`, `pyodbc`, `pillow`, `reportlab` (xuất PDF đơn thuốc và phiếu chỉ định) và `qrcode` (tạo mã VietQR ngoại tuyến). Tham khảo tệp `.env.example` để thiết lập biến môi trường (`SQL_SERVER_NAME`, `SQL_ODBC_DRIVER`, `BANK_*`, `SMTP_*`, `FLASK_DEBUG`).
+Yêu cầu máy Windows đã cài:
+- Python 3.9 đến 3.12
+- Microsoft SQL Server (Bản Express hoặc Developer) và **ODBC Driver 17** hoặc **18 for SQL Server**
 
-### Bước 2: Đồng bộ Cơ sở dữ liệu tự động (1-Click)
-Chạy lệnh đồng bộ tự động để hệ thống tự động phát hiện instance SQL Server, kiểm tra driver ODBC và nạp đầy đủ toàn bộ 28 bảng dữ liệu chuẩn y khoa:
+### Bước 2: Cấu hình biến môi trường (tùy chọn)
+Sao chép `.env.example` thành `.env` nếu bạn muốn tùy chỉnh `SECRET_KEY`, VietQR hoặc SMTP gửi email OTP:
+```powershell
+copy .env.example .env
+```
+Mặc định trên Windows sử dụng `Windows Authentication` (`SQL_TRUSTED_CONNECTION=yes`) và `sync_db.py` tự động dò instance SQL Server (`localhost` hoặc `.\SQLEXPRESS`) cùng ODBC Driver phù hợp.
+
+### Bước 3: Đồng bộ Cơ sở dữ liệu
 ```powershell
 python sync_db.py
 ```
-* **Chế độ mặc định (Safe Sync)**: Tự động bảo toàn 100% dữ liệu bạn đã tạo trước đó trên máy, chỉ tạo mới bảng và bổ sung cột còn thiếu (không xóa bảng, không mất dữ liệu cũ).
-* **Sao chép dữ liệu giữa 2 máy**: Bỏ file `.bak` vào thư mục `backups/` và chạy `python sync_db.py --restore`.
-* **Làm mới dữ liệu từ đầu (Reset)**: Chạy `python sync_db.py --fresh` (chỉ dùng khi muốn xóa sạch để quay về dữ liệu mẫu xuất xưởng).
-*(Lưu ý: Không nên chạy thẳng `database/cosodulieu.sql` trên SSMS nếu muốn giữ lại dữ liệu tự tạo, vì file SQL đó có lệnh DROP TABLE sẽ xóa sạch dữ liệu cũ).*
-
-### Bước 3: Cấu hình kết nối CSDL trong `config.py`
-Đảm bảo thông số `SQLSERVER_CONFIG` trong `config.py` khớp với máy của bạn (mặc định sử dụng Windows Authentication `trusted_connection: 'yes'`).
+- **Mặc định (`python sync_db.py`)**: Giữ nguyên dữ liệu hiện có, chỉ bổ sung bảng/cột mới từ `database/migrations/`.
+- **Phục hồi từ bản `.bak` (`python sync_db.py --restore`)**: Khôi phục từ file `.bak` mới nhất trong thư mục `backups/`.
+- **Khởi tạo lại từ đầu (`python sync_db.py --fresh`)**: Tạo lại toàn bộ CSDL từ `database/cosodulieu.sql` (chỉ dùng khi muốn reset về dữ liệu gốc).
 
 ### Bước 4: Khởi chạy ứng dụng
 ```powershell
 python app.py
 ```
-Mở trình duyệt truy cập: 👉 **`http://localhost:5000`**
+Mở trình duyệt truy cập địa chỉ: **`http://127.0.0.1:5000`**
 
 ---
 
-## 4. MA TRẬN PHÂN QUYỀN HỆ THỐNG (RBAC)
+## 4. MA TRẬN PHÂN QUYỀN VÀ QUẢN TRỊ TÀI KHOẢN
 
-Hệ thống thiết lập 6 vai trò người dùng chuẩn mực y tế, kiểm soát độc lập bằng decorator `@roles_required`:
+### 4.1 Ma Trận Phân Quyền 6 Vai Trò (`RBAC`)
 
-| Phân Hệ & Hành Động Nghiệp Vụ | ADMIN | BACSI | LETAN | DUOCSI | KTV | BENHNHAN | GUEST |
+| Phân Hệ và Hành Động Nghiệp Vụ | ADMIN | BACSI | LETAN | DUOCSI | KTV | BENHNHAN | Khách chưa đăng nhập |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Xem Trang chủ, Bảng giá, Chuyên khoa, Bác sĩ** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Đặt lịch khám bệnh trực tuyến (Ma trận 2 chiều)**| — | — | — | — | — | ✓ | Chuyển Login |
-| **Xem Bệnh án cá nhân, Đơn thuốc, Kết quả CLS** | — | — | — | — | — | ✓ | — |
-| **Tiếp đón tại sảnh, Đo sinh hiệu ban đầu, Cấp STT**| ✓ | — | ✓ | — | — | — | — |
-| **Quản lý danh sách Lịch hẹn (Duyệt / Hủy / Đổi giờ)**| ✓ | ✓ | ✓ | — | — | — | — |
-| **Thực hiện Khám EMR 4 bước, Kê đơn thuốc điện tử**| ✓ | ✓ | — | — | — | — | — |
-| **Nhập chỉ số Xét nghiệm, Tải ảnh Chẩn đoán hình ảnh**| ✓ | — | — | — | ✓ | — | — |
-| **Duyệt đơn thuốc, Cấp phát thuốc & Trừ kho tự động**| ✓ | — | — | ✓ | — | — | — |
-| **Thu ngân, Quyết toán Viện phí, Trừ BHYT, In hóa đơn**| ✓ | — | ✓ | — | — | — | — |
-| **Phân ca trực hàng tuần, Điều phối buồng khám** | ✓ | — | — | — | — | — | — |
-| **Báo cáo thống kê tài chính, Lượt khám, Thuốc** | ✓ | — | — | — | — | — | — |
-| **Quản trị Tài khoản, Đổi vai trò, Reset mật khẩu** | ✓ | — | — | — | — | — | — |
-| **Sao lưu CSDL & Bật/Tắt chế độ Bảo trì hệ thống** | ✓ | — | — | — | — | — | — |
+| **Xem Trang chủ, Bảng giá, Chuyên khoa, Bác sĩ, Kiosk** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Đặt lịch khám trực tuyến (Ma trận 2 chiều)** | ✓ | — | — | — | — | ✓ | Chuyển Login |
+| **Xem Bệnh án cá nhân, Đơn thuốc, Kết quả CLS, Viện phí** | ✓ | — | — | — | — | ✓ | — |
+| **Tiếp đón tại sảnh, Đo sinh hiệu, Cấp STT, Gọi khám** | ✓ | — | ✓ | — | — | — | — |
+| **Quản lý Lịch hẹn (Duyệt / Hủy / Đổi giờ)** | ✓ | ✓ | ✓ | — | — | — | — |
+| **Khám bệnh EMR 4 bước, Chỉ định CLS, Kê đơn, Duyệt CLS** | ✓ | ✓ | — | — | — | — | — |
+| **Thực hiện CLS, Nhập kết quả và Tải ảnh y tế** | ✓ | — | — | — | ✓ | — | — |
+| **Quản lý kho dược, Duyệt đơn, Xuất kho và Từ chối đơn** | ✓ | — | — | ✓ | — | — | — |
+| **Thu ngân, Quyết toán Viện phí, Chiết khấu BHYT, In hóa đơn** | ✓ | — | ✓ | — | — | — | — |
+| **Xem chi tiết đội ngũ nhân sự và Đặt lại mật khẩu tài khoản** | ✓ | — | Theo phạm vi (không đụng ADMIN) | — | — | — | — |
+| **Báo cáo thống kê, Danh mục, Bài viết, Banner, Sao lưu và Bảo trì** | ✓ | Bài viết | Phản hồi | — | — | — | — |
+
+### 4.2 Vị Trí Quản Lý Tài Khoản và Đặt Lại Mật Khẩu Cho Admin
+1. **Đội ngũ Nhân viên (`/admin/doctors`)**:
+   - Xem toàn bộ danh sách Bác sĩ, Tiếp tân, Dược sĩ, KTV và Quản trị viên.
+   - Nút **Chi tiết**: Mở hồ sơ chi tiết cho từng nhân sự (Bác sĩ mở trang hồ sơ chuyên môn, Tiếp tân/Dược sĩ/KTV/Admin mở modal thông tin tài khoản và liên hệ đầy đủ).
+   - Nút **Đặt lại MK**: Cho phép Admin đặt về mật khẩu mặc định `123` (bắt buộc đổi khi đăng nhập) hoặc nhập trực tiếp mật khẩu mới từ 6 ký tự trở lên cho bất kỳ tài khoản nhân sự nào.
+2. **Nhân sự và Lịch trực (`/admin/staff?tab=staff`)**:
+   - Đầy đủ chức năng xem chi tiết, thêm/sửa/xóa nhân sự, khóa/mở khóa tài khoản và **Cấp lại mật khẩu mới** (hỗ trợ cả đặt nhanh về `123` lẫn đặt mật khẩu tùy chọn).
+   - Lưu ý: Đường dẫn `/admin/accounts` tự động chuyển hướng hợp nhất về `/admin/staff?tab=staff`.
+3. **Quản lý Bệnh nhân (`/admin/patients`)**:
+   - Cho phép Admin và Lễ tân cấp lại mật khẩu mặc định `123` trực tiếp cho từng tài khoản bệnh nhân.
 
 ---
 
-## 5. TOÀN BỘ DANH SÁCH 80 TÀI KHOẢN MẪU
+## 5. DANH SÁCH ĐẦY ĐỦ 82 TÀI KHOẢN HIỆN CÓ
 
-Hệ thống hỗ trợ đăng nhập linh hoạt bằng:
-- **Tên đăng nhập (Username)**
-- **Số điện thoại (SĐT)**
-- **Mã Bệnh nhân (`BN...`) / Mã Nhân viên (`NV...`)**
+Hệ thống hỗ trợ đăng nhập bằng **Tên đăng nhập (Username)**, **Số điện thoại (SĐT)** hoặc **Mã định danh (`BN...` / `NV...`)**.
 
-### 5.1 Quản Trị Viên (`ADMIN`) - 1 Tài khoản (Mật khẩu: `123456` hoặc `admin123`)
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên | Chức danh |
+### 5.1 Quản Trị Viên (`ADMIN`) — 1 Tài khoản (Mật khẩu: `123456`)
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên | Chức vụ |
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | `admin` | `0999999999` | Quản Trị Viên Hệ Thống | Giám đốc Điều hành và Quản trị Hệ thống |
 
-### 5.2 Nhân Viên Lễ Tân và Thu Ngân (`LETAN`) - 5 Tài khoản (Mật khẩu: `123`)
+### 5.2 Nhân Viên Lễ Tân và Thu Ngân (`LETAN`) — 5 Tài khoản (Mật khẩu: `123`)
 | STT | Tên đăng nhập | Số điện thoại | Họ và tên | Vị trí phân công |
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | `letan_1` | `0908111221` | Nguyễn Thị Lan | Lễ tân trưởng - Quầy tiếp đón Tầng 1 |
@@ -249,73 +259,72 @@ Hệ thống hỗ trợ đăng nhập linh hoạt bằng:
 | 4 | `letan_4` | `0908111224` | Phạm Ngọc Bích | Chăm sóc khách hàng và Hướng dẫn khám |
 | 5 | `letan_5` | `0908111225` | Đỗ Thu Hà | Lễ tân ca trực và Điều phối bệnh nhân cấp cứu |
 
-### 5.3 Bác Sĩ Chuyên Khoa (`BACSI`) - 35 Tài khoản (Mật khẩu: `123`)
-Gồm 35 bác sĩ chia đều cho 7 chuyên khoa lâm sàng (mỗi khoa 5 bác sĩ trực ca):
+### 5.3 Bác Sĩ Chuyên Khoa (`BACSI`) — 35 Tài khoản (Mật khẩu: `123`)
 
 #### Khoa Nội Tổng Quát
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám trực |
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám chính |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | `bs_noi_1` | `0912111001` | BS. Trần Minh Quân | P.101 Nội Tổng Quát |
-| 2 | `bs_noi_2` | `0912111002` | BS. Phạm Anh Tuấn | P.102 Nội Tim Mạch |
-| 3 | `bs_noi_3` | `0912111003` | BS. Nguyễn Thu Trang | P.103 Nội Tiêu Hóa |
-| 4 | `bs_noi_4` | `0912111004` | BS. Vũ Quốc Hưng | P.104 Nội Hô Hấp |
-| 5 | `bs_noi_5` | `0912111005` | BS. Lê Hoài An | P.105 Nội Tiết |
+| 1 | `bs_noi_1` | `0912111001` | BS. Trần Minh Quân | Phòng Khám Nội 1 |
+| 2 | `bs_noi_2` | `0912111002` | BS. Phạm Anh Tuấn | Phòng Khám Nội 2 |
+| 3 | `bs_noi_3` | `0912111003` | BS. Nguyễn Thu Trang | Phòng Khám Nội 3 |
+| 4 | `bs_noi_4` | `0912111004` | BS. Vũ Quốc Hưng | Phòng Khám Nội 4 |
+| 5 | `bs_noi_5` | `0912111005` | BS. Lê Hoài An | Phòng Khám Nội 5 |
 
 #### Khoa Ngoại Tổng Quát
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám trực |
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám chính |
 | :---: | :--- | :--- | :--- | :--- |
-| 6 | `bs_ngoai_1` | `0912222001` | BS. Nguyễn Hoàng Nam | P.201 Ngoại Tổng Quát |
-| 7 | `bs_ngoai_2` | `0912222002` | BS. Phan Thanh Phong | P.202 Ngoại Xương Khớp |
-| 8 | `bs_ngoai_3` | `0912222003` | BS. Đinh Văn Hùng | P.203 Ngoại Tiết Niệu |
-| 9 | `bs_ngoai_4` | `0912222004` | BS. Hoàng Đức Lâm | P.204 Ngoại Tiêu Hóa |
-| 10 | `bs_ngoai_5` | `0912222005` | BS. Trịnh Văn Long | P.205 Tiểu Phẫu và Vết Thương |
+| 6 | `bs_ngoai_1` | `0912222001` | BS. Nguyễn Hoàng Nam | Phòng Khám Ngoại và Tiểu Phẫu 1 |
+| 7 | `bs_ngoai_2` | `0912222002` | BS. Phan Thanh Phong | Phòng Khám Ngoại và Tiểu Phẫu 2 |
+| 8 | `bs_ngoai_3` | `0912222003` | BS. Đinh Văn Hùng | Phòng Khám Ngoại và Tiểu Phẫu 3 |
+| 9 | `bs_ngoai_4` | `0912222004` | BS. Hoàng Đức Lâm | Phòng Khám Ngoại và Tiểu Phẫu 4 |
+| 10 | `bs_ngoai_5` | `0912222005` | BS. Trịnh Văn Long | Phòng Khám Ngoại và Tiểu Phẫu 5 |
 
 #### Khoa Nhi
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám trực |
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám chính |
 | :---: | :--- | :--- | :--- | :--- |
-| 11 | `bs_nhi_1` | `0912333001` | BS. Lê Thị Mai | P.301 Khám Nhi Chung |
-| 12 | `bs_nhi_2` | `0912333002` | BS. Dương Diệu Linh | P.302 Nhi Hô Hấp |
-| 13 | `bs_nhi_3` | `0912333003` | BS. Ngô Đình Quân | P.303 Nhi Dinh Dưỡng |
-| 14 | `bs_nhi_4` | `0912333004` | BS. Phạm Thúy Hằng | P.304 Tiêm Chủng Trẻ Em |
-| 15 | `bs_nhi_5` | `0912333005` | BS. Đỗ Tuấn Nghĩa | P.305 Nhi Sơ Sinh |
+| 11 | `bs_nhi_1` | `0912333001` | BS. Lê Thị Mai | Phòng Khám Nhi Khoa 1 |
+| 12 | `bs_nhi_2` | `0912333002` | BS. Dương Diệu Linh | Phòng Khám Nhi Khoa 2 |
+| 13 | `bs_nhi_3` | `0912333003` | BS. Ngô Đình Quân | Phòng Khám Nhi Khoa 3 |
+| 14 | `bs_nhi_4` | `0912333004` | BS. Phạm Thúy Hằng | Phòng Khám Nhi Khoa 4 |
+| 15 | `bs_nhi_5` | `0912333005` | BS. Đỗ Tuấn Nghĩa | Phòng Khám Nhi Khoa 5 |
 
 #### Khoa Răng Hàm Mặt
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám trực |
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám chính |
 | :---: | :--- | :--- | :--- | :--- |
-| 16 | `bs_rhm_1` | `0912444001` | BS. Hoàng Đức Duy | P.401 Nha Khoa Tổng Quát |
-| 17 | `bs_rhm_2` | `0912444002` | BS. Đoàn Minh Khang | P.402 Phục Hình Răng Sứ |
-| 18 | `bs_rhm_3` | `0912444003` | BS. Vũ Hồng Loan | P.403 Chỉnh Nha và Niềng Răng |
-| 19 | `bs_rhm_4` | `0912444004` | BS. Mai Văn Trọng | P.404 Tiểu Phẫu Răng Khôn |
-| 20 | `bs_rhm_5` | `0912444005` | BS. Nguyễn Bích Thủy | P.405 Cấy Ghép Implant |
+| 16 | `bs_rhm_1` | `0912444001` | BS. Hoàng Đức Duy | Phòng Khám Nha Khoa Kỹ Thuật Cao 1 |
+| 17 | `bs_rhm_2` | `0912444002` | BS. Đoàn Minh Khang | Phòng Khám Nha Khoa Kỹ Thuật Cao 2 |
+| 18 | `bs_rhm_3` | `0912444003` | BS. Vũ Hồng Loan | Phòng Khám Nha Khoa Kỹ Thuật Cao 3 |
+| 19 | `bs_rhm_4` | `0912444004` | BS. Mai Văn Trọng | Phòng Khám Nha Khoa Kỹ Thuật Cao 4 |
+| 20 | `bs_rhm_5` | `0912444005` | BS. Nguyễn Bích Thủy | Phòng Khám Nha Khoa Kỹ Thuật Cao 5 |
 
 #### Khoa Sản - Phụ Khoa
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám trực |
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám chính |
 | :---: | :--- | :--- | :--- | :--- |
-| 21 | `bs_san_1` | `0912555001` | BS. Đặng Thu Hương | P.501 Quản Lý Thai Kỳ |
-| 22 | `bs_san_2` | `0912555002` | BS. Trần Kiều Nga | P.502 Khám Phụ Khoa Định Kỳ |
-| 23 | `bs_san_3` | `0912555003` | BS. Nguyễn Thanh Huyền | P.503 Tầm Soát Ung Thư Phụ Khoa |
-| 24 | `bs_san_4` | `0912555004` | BS. Bùi Thị Minh Tâm | P.504 Tư Vấn Tiền Sản |
-| 25 | `bs_san_5` | `0912555005` | BS. Lê Tuyết Lan | P.505 Kế Hoạch Hóa Gia Đình |
+| 21 | `bs_san_1` | `0912555001` | BS. Đặng Thu Hương | Phòng Khám Sản Phụ Khoa 1 |
+| 22 | `bs_san_2` | `0912555002` | BS. Trần Kiều Nga | Phòng Khám Sản Phụ Khoa 2 |
+| 23 | `bs_san_3` | `0912555003` | BS. Nguyễn Thanh Huyền | Phòng Khám Sản Phụ Khoa 3 |
+| 24 | `bs_san_4` | `0912555004` | BS. Bùi Thị Minh Tâm | Phòng Khám Sản Phụ Khoa 4 |
+| 25 | `bs_san_5` | `0912555005` | BS. Lê Tuyết Lan | Phòng Khám Sản Phụ Khoa 5 |
 
 #### Khoa Tai Mũi Họng
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám trực |
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám chính |
 | :---: | :--- | :--- | :--- | :--- |
-| 26 | `bs_tmh_1` | `0912666001` | BS. Võ Thanh Bình | P.601 Nội Soi Tai Mũi Họng |
-| 27 | `bs_tmh_2` | `0912666002` | BS. Hoàng Quốc Tuấn | P.602 Bệnh Lý Mũi Xoang |
-| 28 | `bs_tmh_3` | `0912666003` | BS. Nguyễn Thị Thục Anh | P.603 Bệnh Lý Họng và Thanh Quản |
-| 29 | `bs_tmh_4` | `0912666004` | BS. Trương Hoài Nam | P.604 Thính Lực và Tiền Đình |
-| 30 | `bs_tmh_5` | `0912666005` | BS. Chu Đức Cảnh | P.605 Khám Tai Mũi Họng Nhi |
+| 26 | `bs_tmh_1` | `0912666001` | BS. Võ Thanh Bình | Phòng Khám Tai Mũi Họng và Nội Soi 1 |
+| 27 | `bs_tmh_2` | `0912666002` | BS. Hoàng Quốc Tuấn | Phòng Khám Tai Mũi Họng và Nội Soi 2 |
+| 28 | `bs_tmh_3` | `0912666003` | BS. Nguyễn Thị Thục Anh | Phòng Khám Tai Mũi Họng và Nội Soi 3 |
+| 29 | `bs_tmh_4` | `0912666004` | BS. Trương Hoài Nam | Phòng Khám Tai Mũi Họng và Nội Soi 4 |
+| 30 | `bs_tmh_5` | `0912666005` | BS. Chu Đức Cảnh | Phòng Khám Tai Mũi Họng và Nội Soi 5 |
 
 #### Khoa Mắt
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám trực |
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên bác sĩ | Phòng khám chính |
 | :---: | :--- | :--- | :--- | :--- |
-| 31 | `bs_mat_1` | `0912777001` | BS. Đỗ Viết Thắng | P.701 Đo Khúc Xạ và Đáy Mắt |
-| 32 | `bs_mat_2` | `0912777002` | BS. Lê Khánh Linh | P.702 Khám Mắt Tổng Quát |
-| 33 | `bs_mat_3` | `0912777003` | BS. Nguyễn Hữu Đạt | P.703 Bệnh Lý Giác Mạc và Thể Thủy Tinh |
-| 34 | `bs_mat_4` | `0912777004` | BS. Phạm Hồng Nhung | P.704 Nhược Thị và Tật Khúc Xạ Học Đường |
-| 35 | `bs_mat_5` | `0912777005` | BS. Vũ Văn Hải | P.705 Glaucoma và Bệnh Nhãn Áp |
+| 31 | `bs_mat_1` | `0912777001` | BS. Đỗ Viết Thắng | Phòng Khám Mắt và Khúc Xạ 1 |
+| 32 | `bs_mat_2` | `0912777002` | BS. Lê Khánh Linh | Phòng Khám Mắt và Khúc Xạ 2 |
+| 33 | `bs_mat_3` | `0912777003` | BS. Nguyễn Hữu Đạt | Phòng Khám Mắt và Khúc Xạ 3 |
+| 34 | `bs_mat_4` | `0912777004` | BS. Phạm Hồng Nhung | Phòng Khám Mắt và Khúc Xạ 4 |
+| 35 | `bs_mat_5` | `0912777005` | BS. Vũ Văn Hải | Phòng Khám Mắt và Khúc Xạ 5 |
 
-### 5.4 Dược Sĩ Quản Lý Kho Dược (`DUOCSI`) - 5 Tài khoản (Mật khẩu: `123`)
+### 5.4 Dược Sĩ Quản Lý Kho Dược (`DUOCSI`) — 5 Tài khoản (Mật khẩu: `123`)
 | STT | Tên đăng nhập | Số điện thoại | Họ và tên | Chức năng phụ trách |
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | `duocsi_1` | `0908222331` | Dược sĩ Phạm Hoàng Minh | Dược sĩ trưởng - Trưởng kho Dược chính |
@@ -324,179 +333,117 @@ Gồm 35 bác sĩ chia đều cho 7 chuyên khoa lâm sàng (mỗi khoa 5 bác s
 | 4 | `duocsi_4` | `0908222334` | Dược sĩ Hoàng Thanh Trúc | Dược sĩ tư vấn sử dụng thuốc và tương tác thuốc |
 | 5 | `duocsi_5` | `0908222335` | Dược sĩ Trần Văn Phúc | Dược sĩ phụ trách nhà thuốc bệnh viện |
 
-### 5.5 Kỹ Thuật Viên Cận Lâm Sàng (`KTV`) - 14 Tài khoản (Mật khẩu: `123`)
-| STT | Tên đăng nhập | Số điện thoại | Họ và tên | Bộ phận chuyên môn phụ trách |
+### 5.5 Kỹ Thuật Viên Cận Lâm Sàng (`KTV`) — 14 Tài khoản (Mật khẩu: `123`)
+| STT | Tên đăng nhập | Số điện thoại | Họ và tên | Khoa và Phòng làm việc |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | `ktv_1` | `0908333441` | KTV. Võ Anh Đức | KTV Trưởng Xét nghiệm Huyết học - Hóa sinh |
-| 2 | `ktv_2` | `0908333442` | KTV. Hoàng Văn Cường | KTV Chẩn đoán hình ảnh - Chụp X-Quang kỹ thuật số |
-| 3 | `ktv_3` | `0908333443` | KTV. Đặng Mỹ Linh | KTV Siêu âm tổng quát và Doppler mạch máu |
-| 4 | `ktv_4` | `0908333444` | KTV. Bùi Quốc Tuấn | KTV Thăm dò chức năng và Điện tâm đồ ECG |
-| 5 | `ktv_5` | `0908333445` | KTV. Lê Thùy Trang | KTV Xét nghiệm Vi sinh - Nước tiểu |
-| 6 | `ktv_6` | `0908333446` | KTV. Nguyễn Minh Khôi | KTV Thủ thuật Ngoại khoa, Bó bột và Chăm sóc vết mổ |
-| 7 | `ktv_7` | `0908333447` | KTV. Phan Thanh Trúc | KTV Siêu âm Cơ xương khớp và Mô mềm Ngoại khoa |
-| 8 | `ktv_8` | `0908333448` | KTV. Trần Bảo Vy | KTV Xét nghiệm Vi mẫu và Phun khí dung Nhi khoa |
-| 9 | `ktv_9` | `0908333449` | KTV. Trương Gia Huy | KTV Thăm dò chức năng và Test dị ứng Nhi khoa |
-| 10 | `ktv_10` | `0908333450` | KTV. Vũ Ngọc Diệp | KTV Chụp X-Quang Răng Panorama toàn cảnh và Cận chóp |
-| 11 | `ktv_11` | `0908333451` | KTV. Lý Hữu Nghĩa | KTV Cạo vôi siêu âm, Lấy dấu chỉnh nha và Scan hàm 3D |
-| 12 | `ktv_12` | `0908333452` | KTV. Huỳnh Mai Phương | KTV Monitoring Sản khoa và Lấy mẫu Pap Smear |
-| 13 | `ktv_13` | `0908333453` | KTV. Đỗ Quang Khải | KTV Đo Thính lực đơn âm và Nội soi Tai Mũi Họng |
-| 14 | `ktv_14` | `0908333454` | KTV. Mai Xuân Nhi | KTV Đo Khúc xạ tự động, Bản đồ Giác mạc và Nhãn áp |
+| 1 | `ktv_1` | `0908333441` | KTV. Võ Anh Đức | Khoa Cận Lâm Sàng và CĐHA — Phòng Xét Nghiệm Huyết Học - Hóa Sinh Tự Động |
+| 2 | `ktv_2` | `0908333442` | KTV. Hoàng Văn Cường | Khoa Cận Lâm Sàng và CĐHA — Phòng Chụp X-Quang Kỹ Thuật Số DR |
+| 3 | `ktv_3` | `0908333443` | KTV. Đặng Mỹ Linh | Khoa Cận Lâm Sàng và CĐHA — Phòng Siêu Âm Màu 4D và Doppler Tim Mạch |
+| 4 | `ktv_4` | `0908333444` | KTV. Bùi Quốc Tuấn | Khoa Cận Lâm Sàng và CĐHA — Phòng Thăm Dò Chức Năng và Điện Tim ECG |
+| 5 | `ktv_5` | `0908333445` | KTV. Lê Thùy Trang | Khoa Cận Lâm Sàng và CĐHA — Phòng Xét Nghiệm Vi Sinh - Nước Tiểu |
+| 6 | `ktv_6` | `0908333446` | KTV. Nguyễn Minh Khôi | Khoa Ngoại Tổng Quát — Phòng Khám Ngoại và Tiểu Phẫu 1.2 |
+| 7 | `ktv_7` | `0908333447` | KTV. Phan Thanh Trúc | Khoa Ngoại Tổng Quát — Phòng Khám Ngoại và Tiểu Phẫu 1.3 |
+| 8 | `ktv_8` | `0908333448` | KTV. Trần Bảo Vy | Khoa Nhi — Phòng Khám Nhi Khoa 1.1 |
+| 9 | `ktv_9` | `0908333449` | KTV. Trương Gia Huy | Khoa Nhi — Phòng Khám Nhi Khoa 1.2 |
+| 10 | `ktv_10` | `0908333450` | KTV. Vũ Ngọc Diệp | Khoa Răng Hàm Mặt — Phòng Khám Nha Khoa Kỹ Thuật Cao 1.1 |
+| 11 | `ktv_11` | `0908333451` | KTV. Lý Hữu Nghĩa | Khoa Răng Hàm Mặt — Phòng Khám Nha Khoa Kỹ Thuật Cao 1.2 |
+| 12 | `ktv_12` | `0908333452` | KTV. Huỳnh Mai Phương | Khoa Sản - Phụ Khoa — Phòng Khám Sản Phụ Khoa 1.2 |
+| 13 | `ktv_13` | `0908333453` | KTV. Đỗ Quang Khải | Khoa Tai Mũi Họng — Phòng Khám Tai Mũi Họng và Nội Soi 1.1 |
+| 14 | `ktv_14` | `0908333454` | KTV. Mai Xuân Nhi | Khoa Mắt — Phòng Khám Mắt và Khúc Xạ 1.1 |
 
-### 5.6 Khách Hàng / Bệnh Nhân (`BENHNHAN`) - 20 Tài khoản mẫu (Mật khẩu: `123` hoặc `123456`)
-| STT | Tên đăng nhập / Mã BN | Số điện thoại | Họ và tên | Tình trạng thẻ BHYT |
-| :---: | :--- | :--- | :--- | :--- |
-| 1 | `hoangbaonam` | `0901234561` | Hoàng Bảo Nam | **Đã có BHYT** (`0790900001`) |
-| 2 | `0926677889` | `0926677889` | Hoàng Mỹ Duyên | **Đã có BHYT** (`4790445566`) |
-| 3 | `0989900112` | `0989900112` | Mai Văn Khiêm | **Chưa có BHYT** (Khám thu 100% giá gốc) |
-| 4 | `0901234562` | `0901234562` | Trần Thị Thu Hà | **Đã có BHYT** (`0791950002`) |
-| 5 | `0901234563` | `0901234563` | Nguyễn Văn Hùng | **Đã có BHYT** (`0791860003`) |
-| 6 | `0901234564` | `0901234564` | Lê Minh Anh | **Đã có BHYT** (`0792010004`) |
-| 7 | `0901234565` | `0901234565` | Phạm Đức Trọng | **Đã có BHYT** (`0791780005`) |
-| 8 | `0901234566` | `0901234566` | Đỗ Thị Bích Ngân | **Đã có BHYT** (`0791930006`) |
-| 9 | `0901234567` | `0901234567` | Vũ Đình Khang | **Đã có BHYT** (`0791680007`) |
-| 10 | `0901234568` | `0901234568` | Bùi Tuyết Mai | **Đã có BHYT** (`0791880008`) |
-| 11 | `0901234569` | `0901234569` | Đặng Quốc Bảo | **Đã có BHYT** (`0792040009`) |
-| 12 | `0901234570` | `0901234570` | Phan Mỹ Duyên | **Đã có BHYT** (`0791970010`) |
-| 13 | `0981122334` | `0981122334` | Lê Hoàng Long | **Chưa có BHYT** |
-| 14 | `0972233445` | `0972233445` | Vũ Thị Bích Ngọc | **Đã có BHYT** (`4790112233`) |
-| 15 | `0963344556` | `0963344556` | Đặng Quốc Bảo | **Chưa có BHYT** |
-| 16 | `0944455667` | `0944455667` | Phạm Thanh Thảo | **Chưa có BHYT** |
-| 17 | `0935566778` | `0935566778` | Trịnh Đình Trọng | **Chưa có BHYT** |
-| 18 | `0917788990` | `0917788990` | Bùi Hải Đăng | **Chưa có BHYT** |
-| 19 | `0908899001` | `0908899001` | Nguyễn Khánh Vy | **Chưa có BHYT** |
-| 20 | `0970011223` | `0970011223` | Đỗ Thị Kim Chi | **Chưa có BHYT** |
+### 5.6 Khách Hàng và Bệnh Nhân (`BENHNHAN`) — 22 Tài khoản (cộng 1 hồ sơ vãng lai trong bảng `benh_nhan`)
+| STT | Tên đăng nhập | Mã BN | Số điện thoại | Họ và tên | Mật khẩu | Tình trạng BHYT |
+| :---: | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `hoangbaonam` | `BN0001` | `0901234561` | Hoàng Bảo Nam | `123` | Đã có (`0790900001`) |
+| 2 | `0901234562` | `BN0002` | `0901234562` | Trần Thị Thu Hà | `123` | Đã có (`0791950002`) |
+| 3 | `0901234563` | `BN0003` | `0901234563` | Nguyễn Văn Hùng | `123` | Đã có (`0791860003`) |
+| 4 | `0901234564` | `BN0004` | `0901234564` | Lê Minh Anh | `123` | Đã có (`0792010004`) |
+| 5 | `0901234565` | `BN0005` | `0901234565` | Phạm Đức Trọng | `123` | Đã có (`0791780005`) |
+| 6 | `0901234566` | `BN0006` | `0901234566` | Đỗ Thị Bích Ngân | `123` | Đã có (`0791930006`) |
+| 7 | `0901234567` | `BN0007` | `0901234567` | Vũ Đình Khang | `123` | Đã có (`0791680007`) |
+| 8 | `0901234568` | `BN0008` | `0901234568` | Bùi Tuyết Mai | `123` | Đã có (`0791880008`) |
+| 9 | `0901234569` | `BN0009` | `0901234569` | Đặng Quốc Bảo | `123` | Đã có (`0792040009`) |
+| 10 | `0901234570` | `BN0010` | `0901234570` | Phan Mỹ Duyên | `123` | Đã có (`0791970010`) |
+| 11 | `0981122334` | `BN2609024` | `0981122334` | Lê Hoàng Long | `123` | Chưa có BHYT |
+| 12 | `0972233445` | `BN2609025` | `0972233445` | Vũ Thị Bích Ngọc | `123` | Đã có (`4790112233`) |
+| 13 | `0963344556` | `BN2609026` | `0963344556` | Đặng Quốc Bảo | `123` | Chưa có BHYT |
+| 14 | `0944455667` | `BN2609027` | `0944455667` | Phạm Thanh Thảo | `123` | Chưa có BHYT |
+| 15 | `0935566778` | `BN2609028` | `0935566778` | Trịnh Đình Trọng | `123` | Chưa có BHYT |
+| 16 | `0926677889` | `BN2609029` | `0926677889` | Hoàng Mỹ Duyên | `123` | Đã có (`4790445566`) |
+| 17 | `0917788990` | `BN2609030` | `0917788990` | Bùi Hải Đăng | `123` | Chưa có BHYT |
+| 18 | `0908899001` | `BN2609031` | `0908899001` | Nguyễn Khánh Vy | `123` | Chưa có BHYT |
+| 19 | `0989900112` | `BN2609032` | `0989900112` | Mai Văn Khiêm | `123` | Chưa có BHYT |
+| 20 | `0970011223` | `BN2609033` | `0970011223` | Đỗ Thị Kim Chi | `123` | Chưa có BHYT |
+| 21 | `0987652201` | `BN2609036` | `0987652201` | Nguyễn Minh Khôi | Đã đổi | Chưa có BHYT |
+| 22 | `0987654329` | `BN2609050` | `0987654329` | Nguyễn Minh Khoa | `FinalPass@2026` | Chưa có BHYT |
 
 ---
 
-## 6. CHI TIẾT 33 BẢNG CƠ SỞ DỮ LIỆU SQL SERVER
+## 6. CHI TIẾT 34 BẢNG CƠ SỞ DỮ LIỆU SQL SERVER
 
-Cơ sở dữ liệu Microsoft SQL Server `quan_ly_phong_kham` gồm **33 bảng** chuẩn hóa (bao gồm các bảng mở rộng chuẩn hóa dị ứng, tiền sử bệnh, OTP khôi phục mật khẩu, giao dịch thanh toán và nhật ký):
+Cơ sở dữ liệu `quan_ly_phong_kham` hiện gồm **34 bảng** chuẩn T-SQL:
 
-| Bảng CSDL | Số Bản Ghi | Mục Đích Nghiệp Vụ và Quan Hệ Chính |
-| :--- | :---: | :--- |
-| `lich_lam_viec` | **5,598** | Số hóa ca trực (Sáng/Chiều/Tối) của 35 bác sĩ. Khóa ngoại tới `bac_si`, `nhan_vien`, `phong_kham`. |
-| `thong_bao` | **1,327** | Thông báo tức thời thời gian thực (SSE + In-app). Khóa ngoại tới `tai_khoan`. |
-| `audit_log` | **511** | Nhật ký giám sát an ninh (Tài khoản, hành vi, IP, thời gian). |
-| `chi_tiet_hoa_don` | **238** | Bóc tách từng hạng mục chi phí: Tiền khám, Tiền CLS, Tiền thuốc. Khóa ngoại `hoa_don_id`. |
-| `lich_hen` | **164** | Phiếu hẹn khám trực tuyến và tại quầy. Khóa ngoại tới `benh_nhan`, `chuyen_khoa`, `bac_si`. |
-| `hoa_don` | **154** | Hóa đơn viện phí, lưu tổng giá gốc, tiền BHYT chi trả, tiền thực thu. Khóa ngoại `phieu_kham_id`. |
-| `phieu_kham` | **132** | Bệnh án điện tử EMR, triệu chứng, chẩn đoán ICD-10, hướng điều trị, ngày tái khám. |
-| `tai_khoan` | **80** | Tài khoản định danh đăng nhập toàn hệ thống, mã hóa mật khẩu, cờ đổi mật khẩu. |
-| `lich_su_nhac_nho` | **70** | Nhật ký thông báo nhắc nhở lịch hẹn và nhắc tái khám gửi cho người bệnh. |
-| `chi_tiet_don_thuoc`| **67** | Từng loại thuốc trong đơn, liều dùng (Sáng-Trưa-Chiều-Tối), số ngày. Khóa ngoại `don_thuoc_id`. |
-| `phan_hoi` | **67** | Đánh giá sao (1-5) và bình luận trải nghiệm của bệnh nhân sau khám. |
-| `dich_vu` | **66** | Biểu giá niêm yết 66 dịch vụ kỹ thuật, khám và xét nghiệm; tỷ lệ quỹ BHYT chi trả. |
-| `phong_kham` | **61** | Danh bạ 61 buồng khám vật lý phân bổ theo 8 chuyên khoa. |
-| `nhan_vien` | **60** | Hồ sơ 60 cán bộ nhân viên y tế, hành chính. Khóa ngoại `tai_khoan_id`, `chuyen_khoa_id`. |
-| `chi_tiet_chi_dinh`| **49** | Từng mục cận lâm sàng, kết quả đo lường, kết luận và file ảnh y tế đính kèm. |
-| `don_thuoc` | **42** | Đơn thuốc điện tử do bác sĩ kê đơn trong phiên khám. Khóa ngoại `phieu_kham_id`. |
-| `bac_si` | **35** | Học vị, chuyên môn, kinh nghiệm, giá khám của 35 bác sĩ. Khóa ngoại `nhan_vien_id`. |
-| `phieu_chi_dinh` | **34** | Phiếu tổng hợp các chỉ định CLS phát sinh từ phiên khám bệnh EMR. |
-| `lich_su_sao_luu` | **29** | Lịch sử các bản sao lưu CSDL SQL Server (.bak) kèm dung lượng và trạng thái. |
-| `chi_so_sinh_ton` | **22** | Mạch, nhiệt độ, huyết áp tâm thu/tâm trương, SpO2, cân nặng, chiều cao, chỉ số BMI. |
-| `benh_nhan` | **21** | Hồ sơ bệnh nhân: Mã BN, CCCD, mã thẻ BHYT, tiền sử bệnh, dị ứng. |
-| `thuoc` | **21** | Kho dược: Mã thuốc, biệt dược, hoạt chất, tồn kho, hạn dùng, chống chỉ định. |
-| `hom_thu_gop_y` | **12** | Ý kiến phản ánh của người dân gửi qua hòm thư điện tử. |
-| `cai_dat_he_thong` | **8** | Cấu hình bảo trì độc lập (`maintenance_patient`, `maintenance_staff`), tên cơ sở y tế. |
-| `chuyen_khoa` | **8** | 8 khoa chuyên môn (Nội, Ngoại, Nhi, Răng Hàm Mặt, Sản, Tai Mũi Họng, Mắt, Cận Lâm Sàng). |
-| `vai_tro` | **6** | 6 vai trò người dùng chuẩn: `ADMIN`, `BACSI`, `LETAN`, `DUOCSI`, `KTV`, `BENHNHAN`. |
-| `bai_viet` | **3** | Cẩm nang y khoa và tin tức phòng bệnh cộng đồng. |
-| `banner` | **3** | Banner slider truyền thông tại trang chủ. |
+| STT | Tên bảng | Số bản ghi | Vai trò chính |
+| :---: | :--- | :---: | :--- |
+| 1 | `audit_log` | 580 | Nhật ký kiểm toán thay đổi dữ liệu và đăng xuất Mobile |
+| 2 | `bac_si` | 35 | Học vị, kinh nghiệm, giá khám và phòng chính của bác sĩ |
+| 3 | `bai_viet` | 3 | Bài viết tin tức và cẩm nang y tế |
+| 4 | `banner` | 3 | Banner truyền thông trang chủ |
+| 5 | `benh_nhan` | 23 | Hồ sơ hành chính bệnh nhân, BHYT và CCCD |
+| 6 | `benh_nhan_di_ung` | 11 | Liên kết dị ứng chuẩn hóa của bệnh nhân |
+| 7 | `benh_nhan_tien_su` | 24 | Liên kết tiền sử bệnh nền của bệnh nhân |
+| 8 | `cai_dat_he_thong` | 8 | Cấu hình bảo trì độc lập và thiết lập hệ thống |
+| 9 | `chi_so_sinh_ton` | 26 | Mạch, nhiệt độ, huyết áp, SpO2, nhịp thở và BMI |
+| 10 | `chi_tiet_chi_dinh` | 52 | Kết quả định lượng, ảnh chụp và trạng thái duyệt CLS |
+| 11 | `chi_tiet_don_thuoc` | 76 | Thuốc kê trong đơn, số lượng, liều dùng và cách dùng |
+| 12 | `chi_tiet_hoa_don` | 249 | Chi tiết từng khoản thu (khám, CLS, thuốc) |
+| 13 | `chuyen_khoa` | 8 | 8 chuyên khoa phòng khám |
+| 14 | `danh_muc_di_ung` | 19 | Danh mục dị ứng chuẩn |
+| 15 | `danh_muc_tien_su` | 21 | Danh mục tiền sử bệnh chuẩn |
+| 16 | `dich_vu` | 66 | Danh mục 66 dịch vụ khám và CLS kèm tỷ lệ BHYT chi trả |
+| 17 | `don_thuoc` | 51 | Đơn thuốc điện tử, hình thức mua và trạng thái duyệt |
+| 18 | `hoa_don` | 169 | Hóa đơn khám/CLS (`HD*`) và hóa đơn thuốc (`HDT*`) |
+| 19 | `hom_thu_gop_y` | 13 | Ý kiến đóng góp qua hòm thư công khai |
+| 20 | `lich_hen` | 241 | Lịch hẹn đặt online, tại quầy và tái khám |
+| 21 | `lich_lam_viec` | 5,727 | Lịch trực 3 ca (Sáng/Chiều/Tối) của nhân sự |
+| 22 | `lich_su_nhac_nho` | 112 | Nhật ký nhắc lịch hẹn và tái khám |
+| 23 | `lich_su_sao_luu` | 31 | Lịch sử các bản sao lưu và phục hồi CSDL |
+| 24 | `nhan_vien` | 60 | Hồ sơ 60 nhân sự nội bộ toàn phòng khám |
+| 25 | `password_reset_otp` | 0 | Lưu mã OTP khôi phục mật khẩu |
+| 26 | `payment_events` | 0 | Chống trùng lặp giao dịch Webhook VietQR |
+| 27 | `phan_hoi` | 69 | Đánh giá sao (1-5) và phản hồi sau khám |
+| 28 | `phieu_chi_dinh` | 37 | Phiếu chỉ định cận lâm sàng |
+| 29 | `phieu_kham` | 141 | Bệnh án điện tử EMR |
+| 30 | `phong_kham` | 61 | Danh sách 61 buồng khám và phòng kỹ thuật |
+| 31 | `tai_khoan` | 82 | Tài khoản đăng nhập toàn hệ thống (mã hóa `scrypt`) |
+| 32 | `thong_bao` | 1,587 | Thông báo in-app theo thời gian thực |
+| 33 | `thuoc` | 21 | Danh mục kho thuốc và tồn kho |
+| 34 | `vai_tro` | 6 | 6 vai trò phân quyền RBAC |
 
 ---
 
 ## 7. CÁC PHÂN HỆ CHỨC NĂNG NÒNG CỐT
 
-### 7.1 Cổng Thông Tin Y Tế Công Khai (Public Portal)
-- **Trang chủ ([`templates/home.html`](templates/home.html))**: Hiển thị tổng quan về phòng khám, đội ngũ bác sĩ ngẫu nhiên từ CSDL thực tế, nhận xét tích cực từ bệnh nhân, quy trình khám bệnh trực quan và liên kết đặt lịch nhanh.
-- **Bảng giá viện phí 4 cột ([`templates/pricing.html`](templates/pricing.html))**: Phân loại theo 8 khoa; bảng giá gồm đúng 4 cột: `Tên Dịch Vụ` — `Giá Gốc` — `Giá Nếu Có BHYT (Kèm % và tiền trừ)` — `Đặt Khám`. Mỗi nút *Đặt Khám* tự động truyền tham số dịch vụ và khoa tương ứng.
-- **Chuyên khoa & Bác sĩ ([`templates/departments.html`](templates/departments.html), [`templates/doctors.html`](templates/doctors.html))**: Danh mục chuyên môn, phòng khám phụ trách, tình trạng làm việc trong ngày (Đang trực / Ngoài giờ) và liên kết đặt lịch cá nhân.
-
-### 7.2 Cổng Bệnh Nhân Trực Tuyến (Patient Portal)
-- **Đặt lịch ma trận hai chiều ([`templates/patient/booking.html`](templates/patient/booking.html))**:
-  - Tự động nhận diện Chuyên khoa, Dịch vụ kỹ thuật hoặc Bác sĩ được chỉ định từ đường dẫn chuyển tiếp.
-  - Ma trận ca trực động: Lọc các khung giờ ca sáng/chiều/tối, đánh dấu màu trực quan: Còn trống (trắng), Có người chờ duyệt (cam cảnh báo), Đã kín ca (xám khóa).
-  - Tự động điền giá khám niêm yết (giá gốc) và ghi chú hoàn trả BHYT.
-- **Quản lý lịch hẹn & Bệnh án ([`templates/patient/appointments.html`](templates/patient/appointments.html), [`templates/patient/records.html`](templates/patient/records.html))**: Theo dõi tiến trình phiếu hẹn, xem lịch sử khám bệnh, chẩn đoán, đơn thuốc điện tử kèm liều dùng.
-- **Kết quả Cận lâm sàng & Viện phí ([`templates/patient/lab_results.html`](templates/patient/lab_results.html), [`templates/patient/billing.html`](templates/patient/billing.html))**: Xem kết quả xét nghiệm định lượng và ảnh chụp X-quang/Siêu âm; kiểm tra hóa đơn viện phí (chỉ hiện dòng chiết khấu BHYT khi bệnh nhân đã đăng ký thẻ BHYT hợp lệ).
-
-### 7.3 Bàn Tiếp Đón & Điều Phối Lễ Tân (Reception)
-- **Tiếp đón tại sảnh ([`templates/admin/reception.html`](templates/admin/reception.html))**: Tiếp nhận bệnh nhân đặt hẹn trước hoặc đăng ký tại chỗ; đo và ghi nhận chỉ số sinh tồn ban đầu (Mạch, Huyết áp, SpO2, BMI); cấp số thứ tự khám tự động theo thuật toán buồng khám đang trống.
-
-### 7.4 Khám Bệnh Lâm Sàng & Bệnh Án Điện Tử (Clinical EMR 4 Bước)
-- **Bệnh án điện tử EMR ([`templates/admin/emr.html`](templates/admin/emr.html))**:
-  - *Bước 1 - Khám lâm sàng*: Triệu chứng, tiền sử, chẩn đoán phân biệt, tra cứu mã ICD-10.
-  - *Bước 2 - Chỉ định Cận lâm sàng*: Chọn xét nghiệm / CĐHA. Giao diện hiển thị duy nhất **giá gốc niêm yết** kèm một note nhỏ `Giảm nếu có BHYT`.
-  - *Bước 3 - Kê đơn thuốc*: Tìm kiếm kho dược, cảnh báo tương tác thuốc và liều dùng sáng/trưa/chiều/tối.
-  - *Bước 4 - Kết luận & Hoàn tất*: Ghi lời dặn, hẹn ngày tái khám. Khi hoàn thành, hệ thống tự động sinh hóa đơn viện phí tại bảng `hoa_don` và đẩy đơn thuốc sang Nhà thuốc ở trạng thái `Chờ phát`.
-
-### 7.5 Phòng Cận Lâm Sàng & Chẩn Đoán Hình Ảnh (Laboratory & Imaging)
-- **Xét nghiệm & CĐHA ([`templates/admin/lab.html`](templates/admin/lab.html))**: Kỹ thuật viên tiếp nhận chỉ định, nhập kết quả phân tích chỉ số, tải file hình ảnh siêu âm/phim X-quang và trả kết quả tức thì về màn hình EMR của bác sĩ.
-
-### 7.6 Nhà Thuốc & Quản Lý Kho Dược (Pharmacy & Inventory)
-- **Quầy thuốc bệnh viện ([`templates/admin/pharmacy.html`](templates/admin/pharmacy.html))**: Dược sĩ theo dõi đơn thuốc chờ phát; kiểm tra điều kiện xuất kho (bệnh nhân phải hoàn thành đóng viện phí); bấm xác nhận phát thuốc sẽ tự động trừ số lượng tồn kho vật lý trong bảng `thuoc`.
-
-### 7.7 Thu Ngân & Quyết Toán Viện Phí BHYT (Billing & Cashier)
-- **Quản lý viện phí ([`templates/admin/billing.html`](templates/admin/billing.html))**:
-  - Quyết toán hóa đơn 3 thành phần: Phí khám + Phí cận lâm sàng + Phí thuốc.
-  - **Logic BHYT chuẩn**: Bệnh nhân **đã điền thẻ BHYT hợp lệ** thì hiển thị rõ ràng dòng `Quỹ BHYT chi trả / hoàn trả: -[Số tiền] đ` và trừ trực tiếp vào số tiền người bệnh thực trả. Nếu **chưa có thẻ BHYT** thì ẩn hoàn toàn dòng BHYT, thu 100% giá gốc niêm yết.
-  - In hóa đơn thanh toán nhiệt khổ 80mm hoặc phiếu thu A5.
-
-### 7.8 Sao Lưu CSDL & Động Cơ Bảo Trì Độc Lập (Backups & Maintenance Engine)
-- **Trung tâm sao lưu & bảo trì ([`templates/admin/backups.html`](templates/admin/backups.html))**:
-  - Tạo bản sao lưu CSDL SQL Server (.bak) và khôi phục dữ liệu nhanh chóng.
-  - **Động cơ Bảo trì Độc lập**: Quản trị viên có công tắc bật/tắt riêng biệt cho **Bệnh nhân** (`maintenance_patient`) và **Nhân viên** (`maintenance_staff`). Khi kích hoạt, người dùng vẫn xem được trang chủ bình thường, nhưng khi truy cập các tính năng tài khoản sẽ được chuyển hướng sang trang thông báo bảo trì chuyên biệt.
+- **Cổng Công Khai và Kiosk (`/`, `/pricing`, `/departments`, `/doctors`, `/kiosk`)**: Hiển thị bảng giá 4 cột kèm tỷ lệ BHYT từng dịch vụ, danh mục chuyên khoa, đội ngũ bác sĩ và màn hình gọi số Kiosk trực tiếp tại sảnh.
+- **Cổng Bệnh Nhân (`/patient/*`)**: Đặt lịch ma trận ca trực 2 chiều, xem lịch sử khám EMR, kết quả CLS, chọn mua thuốc tại bệnh viện hoặc tự mua ngoài, thanh toán VietQR và gửi phản hồi.
+- **Tiếp Đón và Thu Ngân (`/admin/reception`, `/admin/appointments`, `/admin/billing`)**: Tiếp nhận đặt hẹn và đăng ký tại quầy, gọi số khám, thu tiền mặt hoặc VietQR, in phiếu thu và tự động khấu trừ BHYT theo từng dịch vụ.
+- **Khám Bệnh EMR và Cận Lâm Sàng (`/admin/emr`, `/admin/lab`)**: Khám 4 bước liên hoàn, kiểm tra dị ứng thuốc chéo, chỉ định CLS theo phòng KTV, duyệt kết quả, xuất PDF phiếu chỉ định và tự động tạo lịch tái khám.
+- **Nhà Thuốc và Kho Dược (`/admin/pharmacy`)**: Duyệt hoặc từ chối đơn mua tại bệnh viện, xuất kho trừ tồn tự động sau khi thu tiền, nhập kho trực tiếp/CSV và theo dõi lịch sử biến động tồn kho, xuất PDF đơn thuốc.
+- **Nhân Sự, Báo Cáo và Sao Lưu (`/admin/doctors`, `/admin/staff`, `/admin/reports`, `/admin/backups`)**: Quản lý hồ sơ chi tiết, phân phòng, đặt lại mật khẩu tài khoản, phân ca trực và giờ công, thống kê doanh thu và sao lưu/phục hồi dữ liệu cục bộ.
 
 ---
 
-## 8. HỆ THỐNG REST API & MOBILE API
+## 8. KIỂM THỬ VÀ ĐẢM BẢO CHẤT LƯỢNG
 
-Dự án cung cấp hệ thống 214 routes với bộ REST API đầy đủ phục vụ Web Client và ứng dụng Di động (`/api/v1/mobile/`):
+Chạy toàn bộ bộ kiểm thử tự động (**102 test cases** trên 9 file test: nghiệp vụ BHYT, thanh toán VietQR, Mobile Patient API, khôi phục mật khẩu OTP, bảo mật CSRF/XSS/Rate Limit, phân quyền RBAC và cấu hình sao lưu cục bộ):
 
-### Nhóm API Lịch Hẹn & Đặt Khám
-- `GET /api/appointment/booking-matrix`: Trả về ma trận ca trực theo ngày và khoa, slot giờ khả dụng và danh sách bác sĩ trực.
-- `POST /api/appointment/book`: Đặt phiếu hẹn khám bệnh với cơ chế chống trùng lịch.
-- `POST /api/appointment/cancel`: Bệnh nhân hoặc nhân viên hủy phiếu hẹn kèm lý do.
-- `POST /api/appointment/reschedule`: Đổi ngày và khung giờ khám mới.
-
-### Nhóm API Lâm Sàng & Viện Phí
-- `GET /api/patient/search?q=...`: Tìm kiếm bệnh nhân tức thời theo Tên, SĐT, Mã BN.
-- `GET /api/medicines/search?q=...`: Tìm kiếm kho thuốc có kiểm tra số lượng tồn.
-- `POST /api/emr/save-draft`: Lưu nháp bệnh án trong lúc khám phòng sự cố mạng.
-- `POST /api/billing/checkout`: Xác nhận thanh toán viện phí và cập nhật trạng thái hóa đơn.
-
-### Nhóm API Ứng Dụng Di Động Bệnh Nhân (`/api/v1/mobile/patient/`)
-- `GET /api/v1/mobile/patient/dashboard`: Dữ liệu tổng quan màn hình chính app di động.
-- `GET /api/v1/mobile/patient/records`: Danh sách bệnh án điện tử và lịch sử khám.
-- `GET /api/v1/mobile/patient/lab-results`: Tra cứu kết quả cận lâm sàng và ảnh chụp y tế.
-- `GET /api/v1/mobile/patient/notifications`: Danh sách thông báo đẩy và đánh dấu đã đọc.
-
----
-
-## 9. CƠ CHẾ NGHIỆP VỤ NÂNG CAO & THUẬT TOÁN
-
-1. **Thuật Toán Ma Trận Lọc Lịch Trực 2 Chiều**:
-   - Khi chọn chuyên khoa: Tải toàn bộ bác sĩ và ca trực trong ngày của khoa đó.
-   - Khi chọn khung giờ: Tự động lọc danh sách bác sĩ có ca trực trong khung giờ đó.
-   - Khi chọn bác sĩ: Tự động khóa các khung giờ mà bác sĩ không có ca trực hoặc đã kín lịch.
-2. **Quy Tắc Tính Giá Gốc & Khấu Trừ BHYT Chuẩn Y Tế**:
-   - Mọi dịch vụ khám bệnh và cận lâm sàng đều hiển thị giá gốc niêm yết (loại bỏ việc gạch ngang giảm giá ảo).
-   - Chỉ khi hồ sơ bệnh nhân có trường `bhyt` hợp lệ và dịch vụ thuộc danh mục BHYT chi trả, dòng khấu trừ BHYT mới xuất hiện trên hóa đơn và phiếu in.
-3. **Động Cơ Bảo Trì Độc Lập 2 Tệp Người Dùng**:
-   - Quản trị viên có thể bật bảo trì riêng cho cổng Bệnh nhân hoặc cổng Nhân viên mà không làm sập trang chủ website.
-
----
-
-## 10. KIỂM THỬ VÀ ĐẢM BẢO CHẤT LƯỢNG
-
-Chạy toàn bộ bộ kiểm thử tự động (79 bài kiểm thử bao gồm BHYT, thanh toán VietQR, Mobile API, bảo mật CSRF/Rate Limit, phân quyền và kiến trúc):
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
 ---
 
-## THÔNG TIN ĐỒ ÁN / KHÓA LUẬN
-- **Đề tài**: Xây dựng Hệ thống Quản lý Bệnh viện & Phòng khám Đa khoa (HIS & EMR)
-- **Nền tảng**: Python Flask & Microsoft SQL Server
+## THÔNG TIN ĐỒ ÁN VÀ KHÓA LUẬN
+- **Đề tài**: Xây dựng Hệ thống Quản lý Phòng khám Đa khoa H2T Healthcare
+- **Nền tảng**: Python Flask và Microsoft SQL Server (chạy cục bộ trên Windows)
 - **Bản quyền**: © 2026 H2T Healthcare Team. Toàn bộ mã nguồn và tài liệu thuộc đồ án Khóa Luận Tốt Nghiệp.

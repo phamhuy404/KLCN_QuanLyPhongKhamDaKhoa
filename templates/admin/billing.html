@@ -41,43 +41,43 @@
 
     <!-- 2. Thống kê tài chính trong ngày -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center text-xl shrink-0">
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center text-lg shrink-0">
                 <i class="fa-solid fa-wallet"></i>
             </div>
-            <div>
-                <span class="text-xs text-slate-400 font-medium">Doanh thu viện phí</span>
-                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-revenue">{{ "{:,.0f}".format(stats.tong_doanh_thu if stats else 0) }}</span> <span class="text-xs font-normal text-slate-400">đ</span></h4>
+            <div class="min-w-0">
+                <span class="text-[11px] leading-tight text-slate-400 font-medium block">Doanh thu viện phí</span>
+                <h4 class="text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap"><span id="admin-stat-revenue">{{ "{:,.0f}".format(stats.tong_doanh_thu if stats else 0) }}</span> <span class="text-xs font-normal text-slate-400">đ</span></h4>
             </div>
         </div>
 
-        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-xl shrink-0">
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg shrink-0">
                 <i class="fa-solid fa-id-card"></i>
             </div>
-            <div>
-                <span class="text-xs text-slate-400 font-medium">Giảm BHYT mô phỏng</span>
-                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-bhyt">{{ "{:,.0f}".format(stats.tong_bhyt if stats else 0) }}</span> <span class="text-xs font-normal text-teal-600 font-semibold">đ</span></h4>
+            <div class="min-w-0">
+                <span class="text-[11px] leading-tight text-slate-400 font-medium block">Quỹ BHYT chi trả</span>
+                <h4 class="text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap"><span id="admin-stat-bhyt">{{ "{:,.0f}".format(stats.tong_bhyt if stats else 0) }}</span> <span class="text-xs font-normal text-teal-600 font-semibold">đ</span></h4>
             </div>
         </div>
 
-        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0">
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
                 <i class="fa-solid fa-hand-holding-dollar"></i>
             </div>
-            <div>
-                <span class="text-xs text-slate-400 font-medium">Thực thu người bệnh</span>
-                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-net">{{ "{:,.0f}".format(stats.thuc_thu if stats else 0) }}</span> <span class="text-xs font-normal text-emerald-600 font-semibold">đ</span></h4>
+            <div class="min-w-0">
+                <span class="text-[11px] leading-tight text-slate-400 font-medium block">Thực thu người bệnh</span>
+                <h4 class="text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap"><span id="admin-stat-net">{{ "{:,.0f}".format(stats.thuc_thu if stats else 0) }}</span> <span class="text-xs font-normal text-emerald-600 font-semibold">đ</span></h4>
             </div>
         </div>
 
-        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shrink-0">
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
                 <i class="fa-solid fa-receipt"></i>
             </div>
-            <div>
-                <span class="text-xs text-slate-400 font-medium">Hóa đơn chờ thu</span>
-                <h4 class="text-xl font-bold text-slate-900 mt-0.5"><span id="admin-stat-pending">{{ stats.so_hoa_don_cho if stats else 0 }}</span> <span class="text-xs font-normal text-amber-600 font-semibold">chưa thu</span></h4>
+            <div class="min-w-0">
+                <span class="text-[11px] leading-tight text-slate-400 font-medium block">Hóa đơn chờ thu</span>
+                <h4 class="text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap"><span id="admin-stat-pending">{{ stats.so_hoa_don_cho if stats else 0 }}</span> <span class="text-xs font-normal text-amber-600 font-semibold">chưa thu</span></h4>
             </div>
         </div>
     </div>
@@ -128,7 +128,7 @@
                         <th class="py-3 px-4">Bệnh Nhân</th>
                         <th class="py-3 px-4">Khoản Mục Chi Phí (Khám + Cận lâm sàng + Thuốc)</th>
                         <th class="py-3 px-4 text-right">Tổng Chi Phí<br><span class="text-[10px] text-slate-400 font-normal">(Chưa trừ BHYT)</span></th>
-                        <th class="py-3 px-4 text-right">Giảm BHYT mô phỏng<br><span class="text-[10px] text-emerald-600 font-bold">(Được giảm trừ)</span></th>
+                        <th class="py-3 px-4 text-right">BHYT chi trả<br><span class="text-[10px] text-emerald-600 font-bold">(Được giảm trừ)</span></th>
                         <th class="py-3 px-4 text-right">Người Bệnh Trả<br><span class="text-[10px] text-slate-900 font-bold">(Thực thu)</span></th>
                         <th class="py-3 px-4">Hình Thức</th>
                         <th class="py-3 px-4 text-center">Trạng Thái</th>
@@ -184,7 +184,7 @@
                 </div>
                 <div class="flex justify-between items-center text-emerald-700" id="pay-bhyt-row">
                     <span class="font-semibold flex items-center gap-1.5">
-                        <i class="fa-solid fa-shield-heart text-emerald-600 text-xs"></i> 2. Giảm BHYT mô phỏng (một lần):
+                        <i class="fa-solid fa-shield-heart text-emerald-600 text-xs"></i> 2. Quỹ BHYT chi trả:
                     </span>
                     <span class="font-mono font-bold text-sm" id="pay-bhyt">—</span>
                 </div>
@@ -316,7 +316,7 @@
     </div>
 </div>
 
-<script type="application/json" id="billing-invoices-data" data-can-confirm-payment="{{ 'true' if session.get('user', {}).get('vai_tro') in ['ADMIN', 'LETAN'] else 'false' }}">
+<script type="application/json" id="billing-invoices-data" data-can-confirm-payment="{{ 'true' if session.get('user', {}).get('vai_tro') in ['ADMIN', 'LETAN'] else 'false' }}" data-vietqr-ready="{{ 'true' if vietqr_ready else 'false' }}">
     {{ invoices | tojson | safe }}
 </script>
 <script>
@@ -324,7 +324,9 @@
     // Toàn bộ dữ liệu, biến số tính toán và bóc tách đã được chuẩn hóa tại BackEnd
     var invoices = rawInvoices;
 
-    const canConfirmPayment = document.getElementById('billing-invoices-data').dataset.canConfirmPayment === 'true';
+    const billingDataEl = document.getElementById('billing-invoices-data');
+    const canConfirmPayment = billingDataEl.dataset.canConfirmPayment === 'true';
+    const vietqrReady = billingDataEl.dataset.vietqrReady === 'true';
     let activeInvoiceId = null;
     let currentAdminPayment = null;
     let adminPaymentPollTimer = null;
@@ -414,13 +416,16 @@
 
         if (qrPanel) qrPanel.classList.add('hidden');
         if (actionBox) actionBox.style.display = 'none';
-        if (confirmBtn) confirmBtn.hidden = true;
+        if (confirmBtn) {
+            confirmBtn.hidden = true;
+            confirmBtn.classList.add('hidden');
+        }
         if (errorEl) errorEl.classList.add('hidden');
         if (!banner) return;
 
         if (stateCode === 'PAID' || inv.status === 'paid' || inv.trang_thai === 'Đã thanh toán') {
             const method = inv.hinh_thuc_thanh_toan || inv.phuong_thuc || 'Tiền mặt';
-            const paidAt = inv.thoi_gian_thanh_toan || 'Vừa xong';
+            const paidAt = inv.thoi_gian_thanh_toan ? String(inv.thoi_gian_thanh_toan).slice(0, 19) : 'Vừa xong';
             const cashier = inv.nhan_vien_thu || '';
             banner.className = 'rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs space-y-2 text-emerald-900';
             banner.innerHTML = `
@@ -745,12 +750,25 @@
             }
         }
 
-        document.getElementById('confirm-manual-payment').hidden = !canConfirmPayment || inv.status !== 'pending';
+        const hideManualBtn = !canConfirmPayment || inv.status !== 'pending';
+        const confirmBtn = document.getElementById('confirm-manual-payment');
+        if (confirmBtn) {
+            confirmBtn.hidden = hideManualBtn;
+            confirmBtn.classList.toggle('hidden', hideManualBtn);
+        }
         const actionBox = document.getElementById('payment-action-box');
         if (actionBox) actionBox.style.display = (canConfirmPayment && inv.status === 'pending') ? 'block' : 'none';
         document.getElementById('payment-modal').classList.remove('hidden');
         if (inv.status === 'pending' && canConfirmPayment) {
-            startAdminVietQR(inv);
+            if (vietqrReady) {
+                startAdminVietQR(inv);
+            } else {
+                const qrInfoEl = document.getElementById('admin-vietqr-error');
+                if (qrInfoEl) {
+                    qrInfoEl.className = 'text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5';
+                    qrInfoEl.textContent = 'VietQR chuyển khoản chưa cấu hình trên máy chủ. Vui lòng thu tiền mặt tại quầy.';
+                }
+            }
         } else if (inv.status !== 'pending') {
             renderAdminModalStatusBanner(inv, inv.status === 'paid' ? 'PAID' : 'CANCELED');
         }

@@ -14,30 +14,60 @@ from reportlab.graphics.barcode import code128
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
-# Đăng ký phông chữ tiếng Việt Unicode từ Windows Fonts
+# Đăng ký phông chữ tiếng Việt Unicode đa nền tảng (Windows và Linux)
 _FONTS_REGISTERED = False
+
+
+def _candidate_font_triplets():
+    """Trả về danh sách bộ ba phông chữ (Regular, Bold, Italic) theo thứ tự ưu tiên."""
+    windir_fonts = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')
+    local_fonts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static', 'fonts')
+    return [
+        (
+            os.path.join(windir_fonts, 'arial.ttf'),
+            os.path.join(windir_fonts, 'arialbd.ttf'),
+            os.path.join(windir_fonts, 'ariali.ttf'),
+        ),
+        (
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf',
+        ),
+        (
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf',
+        ),
+        (
+            '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
+            '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf',
+            '/usr/share/fonts/truetype/liberation2/LiberationSans-Italic.ttf',
+        ),
+        (
+            os.path.join(local_fonts, 'DejaVuSans.ttf'),
+            os.path.join(local_fonts, 'DejaVuSans-Bold.ttf'),
+            os.path.join(local_fonts, 'DejaVuSans-Oblique.ttf'),
+        ),
+        (
+            os.path.join(local_fonts, 'arial.ttf'),
+            os.path.join(local_fonts, 'arialbd.ttf'),
+            os.path.join(local_fonts, 'ariali.ttf'),
+        ),
+    ]
+
 
 def ensure_unicode_fonts():
     global _FONTS_REGISTERED
     if _FONTS_REGISTERED:
         return
-    font_dir = os.environ.get('WINDIR', r'C:\Windows')
-    fonts_path = os.path.join(font_dir, 'Fonts')
-    arial_path = os.path.join(fonts_path, 'arial.ttf')
-    arial_bd_path = os.path.join(fonts_path, 'arialbd.ttf')
-    arial_i_path = os.path.join(fonts_path, 'ariali.ttf')
-
-    if os.path.exists(arial_path):
-        pdfmetrics.registerFont(TTFont('AppFont', arial_path))
-    if os.path.exists(arial_bd_path):
-        pdfmetrics.registerFont(TTFont('AppFont-Bold', arial_bd_path))
-    else:
-        pdfmetrics.registerFont(TTFont('AppFont-Bold', arial_path))
-    if os.path.exists(arial_i_path):
-        pdfmetrics.registerFont(TTFont('AppFont-Italic', arial_i_path))
-    else:
-        pdfmetrics.registerFont(TTFont('AppFont-Italic', arial_path))
-    _FONTS_REGISTERED = True
+    for regular_path, bold_path, italic_path in _candidate_font_triplets():
+        if os.path.exists(regular_path):
+            pdfmetrics.registerFont(TTFont('AppFont', regular_path))
+            pdfmetrics.registerFont(TTFont('AppFont-Bold', bold_path if os.path.exists(bold_path) else regular_path))
+            pdfmetrics.registerFont(TTFont('AppFont-Italic', italic_path if os.path.exists(italic_path) else regular_path))
+            _FONTS_REGISTERED = True
+            return
+    raise FileNotFoundError('Không tìm thấy tệp phông chữ Unicode (.ttf) hợp lệ cho hệ thống xuất PDF.')
 
 
 def make_qr_image(data_text, size=65):

@@ -148,7 +148,7 @@
         <!-- Nhóm máu -->
         <div class="bg-rose-50/60 border border-rose-100 rounded-2xl p-4 flex items-center gap-3.5">
             <div class="w-12 h-12 rounded-xl bg-rose-500 text-white flex items-center justify-center text-xl font-black shrink-0 shadow-md shadow-rose-500/20">
-                {{ patient.nhom_mau }}
+                {% if patient.nhom_mau and patient.nhom_mau|length <= 4 %}{{ patient.nhom_mau }}{% else %}<i class="fa-solid fa-droplet text-base"></i>{% endif %}
             </div>
             <div>
                 <span class="text-[11px] font-bold text-rose-500 uppercase tracking-wider block">Nhóm Máu Hệ ABO và Rh</span>
@@ -251,14 +251,16 @@
 
             <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <span class="text-[11px] text-slate-400 block font-medium">Chiều cao</span>
-                <span class="text-sm font-bold text-slate-900 block mt-1 font-mono">{{ patient.vitals.chieu_cao|clinical('Chưa đo') }}</span>
-                <span class="text-[10px] text-slate-400">cm</span>
+                {% set h_val = patient.vitals.chieu_cao|clinical('Chưa đo') %}
+                <span class="text-sm font-bold text-slate-900 block mt-1 font-mono">{{ h_val }}</span>
+                {% if h_val != 'Chưa đo' and 'cm' not in (h_val|string|lower) %}<span class="text-[10px] text-slate-400">cm</span>{% endif %}
             </div>
 
             <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <span class="text-[11px] text-slate-400 block font-medium">Cân nặng</span>
-                <span class="text-sm font-bold text-slate-900 block mt-1 font-mono">{{ patient.vitals.can_nang|clinical('Chưa đo') }}</span>
-                <span class="text-[10px] text-slate-400">kg</span>
+                {% set w_val = patient.vitals.can_nang|clinical('Chưa đo') %}
+                <span class="text-sm font-bold text-slate-900 block mt-1 font-mono">{{ w_val }}</span>
+                {% if w_val != 'Chưa đo' and 'kg' not in (w_val|string|lower) %}<span class="text-[10px] text-slate-400">kg</span>{% endif %}
             </div>
 
             <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
@@ -294,7 +296,7 @@
                             Phiếu khám: #{{ pk.ma_phieu }}
                         </span>
                         <span class="text-xs text-slate-500">
-                            <i class="fa-regular fa-calendar-check text-slate-400 mr-1"></i> Ngày khám: <strong class="text-slate-800">{{ pk.ngay_kham }}</strong>
+                            <i class="fa-regular fa-calendar-check text-slate-400 mr-1"></i> Ngày khám: <strong class="text-slate-800">{{ (pk.ngay_kham or pk.thoi_gian_kham or '')[:16] or 'Chưa ghi nhận' }}</strong>
                         </span>
                     </div>
 
@@ -314,22 +316,24 @@
                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
                             <i class="fa-solid fa-clipboard-question text-medical-600 mr-1"></i> Lý do vào khám
                         </span>
-                        <p class="text-xs font-semibold text-slate-800">{{ pk.ly_do_kham }}</p>
+                        <p class="text-xs font-semibold text-slate-800">{{ pk.ly_do_kham or 'Chưa ghi nhận' }}</p>
                     </div>
 
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
                             <i class="fa-solid fa-stethoscope text-medical-600 mr-1"></i> Thăm khám lâm sàng
                         </span>
-                        <p class="text-xs text-slate-700">{{ pk.trieu_chung }}</p>
+                        <p class="text-xs text-slate-700">{{ pk.trieu_chung or 'Chưa ghi nhận' }}</p>
                     </div>
 
                     <div class="bg-medical-50/70 p-4 rounded-xl border border-medical-100">
                         <span class="text-xs font-bold text-medical-700 uppercase tracking-wider block mb-1">
                             <i class="fa-solid fa-shield-virus text-medical-600 mr-1"></i> Chẩn đoán xác định (ICD-10)
                         </span>
-                        <p class="text-xs font-bold text-medical-900">{{ pk.chan_doan_icd }}</p>
+                        <p class="text-xs font-bold text-medical-900">{{ pk.chan_doan_icd or pk.chan_doan_so_bo or 'Chưa có chẩn đoán' }}</p>
+                        {% if pk.loi_dan %}
                         <p class="text-[11px] text-medical-700 mt-1">Lời dặn: {{ pk.loi_dan }}</p>
+                        {% endif %}
                     </div>
                 </div>
 

@@ -78,7 +78,7 @@
                 <div>
                     <div class="font-bold text-xs">Cần đăng ký ca trực khám bệnh</div>
                     <div class="text-[11px] opacity-90">
-                        Bạn có lịch khám cho bệnh nhân vào ngày <strong>{{ u_app.ngay_hen_fmt }}</strong> nhưng chưa đăng ký ca làm vào giờ đó, vui lòng đăng ký (Lịch hẹn <strong>#{{ u_app.ma_lich_hen }}</strong> lúc {{ u_app.gio_hen_fmt }} - {{ u_app.ten_ca }}, Bệnh nhân: {{ u_app.ten_ben_nhan }}).
+                        Bạn có lịch khám cho bệnh nhân vào ngày <strong>{{ u_app.ngay_hen_fmt }}</strong> nhưng chưa đăng ký ca làm vào giờ đó, vui lòng đăng ký (Lịch hẹn <strong>#{{ u_app.ma_lich_hen }}</strong> lúc {{ u_app.gio_hen_fmt }} - {{ u_app.ten_ca }}, Bệnh nhân: {{ u_app.ten_benh_nhan }}).
                     </div>
                 </div>
             </div>
@@ -287,7 +287,7 @@
                         <tr>
                             <th class="px-5 py-3">Nhân sự</th>
                             <th class="px-5 py-3">Chức vụ và Vai trò</th>
-                            <th class="px-5 py-3">Chuyên khoa & Phòng phân công</th>
+                            <th class="px-5 py-3">Chuyên khoa và Phòng phân công</th>
                             <th class="px-5 py-3">Liên hệ</th>
                             {% if user_role in ['ADMIN', 'LETAN'] %}
                             <th class="px-5 py-3">Trạng thái tài khoản</th>
@@ -702,7 +702,7 @@
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
                 <div class="text-xs">
-                    <span class="font-bold">Lưu ý:</span> Bạn có lịch khám cho bệnh nhân vào ngày <strong>{{ u_app.ngay_hen_fmt }}</strong> nhưng chưa đăng ký ca làm vào giờ đó, vui lòng đăng ký (Lịch hẹn <strong>#{{ u_app.ma_lich_hen }}</strong> lúc {{ u_app.gio_hen_fmt }} - {{ u_app.ten_ca }}, Bệnh nhân: {{ u_app.ten_ben_nhan }}).
+                    <span class="font-bold">Lưu ý:</span> Bạn có lịch khám cho bệnh nhân vào ngày <strong>{{ u_app.ngay_hen_fmt }}</strong> nhưng chưa đăng ký ca làm vào giờ đó, vui lòng đăng ký (Lịch hẹn <strong>#{{ u_app.ma_lich_hen }}</strong> lúc {{ u_app.gio_hen_fmt }} - {{ u_app.ten_ca }}, Bệnh nhân: {{ u_app.ten_benh_nhan }}).
                 </div>
             </div>
             {% endfor %}
@@ -1669,17 +1669,23 @@
                 Thiết lập mật khẩu mới cho tài khoản: <strong id="reset_account_username" class="font-mono font-bold"></strong> (<span id="reset_account_fullname"></span>).
                 <div class="text-[10px] text-amber-600 mt-1">Lưu ý: Để đảm bảo an toàn thông tin, hệ thống mã hóa 1 chiều và không hiển thị lại mật khẩu cũ.</div>
             </div>
-            <div>
-                <label class="block font-semibold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
-                <input type="password" id="reset_new_password" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nhập mật khẩu mới...">
-            </div>
-            <div>
-                <label class="block font-semibold text-slate-700 mb-1">Xác nhận mật khẩu mới *</label>
-                <input type="password" id="reset_confirm_password" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nhập lại mật khẩu mới...">
+            <button type="button" onclick="resetPasswordToDefault123()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-800 hover:text-amber-900 border border-slate-200 hover:border-amber-300 font-bold flex items-center justify-center gap-2 cursor-pointer transition-all">
+                <i class="fa-solid fa-rotate-left text-amber-600"></i>
+                <span>Đặt về mặc định (123)</span>
+            </button>
+            <div class="pt-2 border-t border-slate-100 space-y-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+                    <input type="password" id="reset_new_password" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nhập mật khẩu mới...">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Xác nhận mật khẩu mới *</label>
+                    <input type="password" id="reset_confirm_password" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nhập lại mật khẩu mới...">
+                </div>
             </div>
             <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
                 <button type="button" onclick="closeResetPasswordModal()" class="px-4 py-2 border border-slate-300 rounded-xl hover:bg-slate-50 transition">Hủy</button>
-                <button type="submit" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold shadow-sm transition">Xác nhận cấp mật khẩu</button>
+                <button type="submit" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold shadow-sm transition">Cập nhật mật khẩu mới</button>
             </div>
         </form>
     </div>
@@ -3459,6 +3465,28 @@ function openResetPasswordModal(accId, username, fullname) {
 
 function closeResetPasswordModal() {
     document.getElementById('resetPasswordModal').classList.add('hidden');
+}
+
+async function resetPasswordToDefault123() {
+    const id = parseInt(document.getElementById('reset_account_id').value);
+    if (!id) return;
+    if (!window.confirm('Đặt lại mật khẩu tài khoản này về mặc định (123)?')) return;
+    try {
+        const res = await fetch('/api/account/reset-password', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ id: id, new_password: '' })
+        });
+        const data = await res.json();
+        if (data.success) {
+            alert(data.message || 'Đã đặt lại mật khẩu mặc định (123) thành công!');
+            closeResetPasswordModal();
+        } else {
+            alert('Lỗi: ' + data.message);
+        }
+    } catch (err) {
+        alert('Lỗi kết nối máy chủ: ' + err.message);
+    }
 }
 
 async function handleResetPasswordSubmit(e) {

@@ -229,7 +229,7 @@
                                 </div>
                             </td>
                             <td class="py-3 px-4">
-                                <span class="font-semibold text-slate-800 block">{% set doc_nm = exam.ten_bac_si or 'Chưa phân công' %}{% if exam.hoc_vi and exam.hoc_vi not in doc_nm %}{{ exam.hoc_vi }} {% elif 'BS' not in doc_nm %}BS. {% endif %}{{ doc_nm }}</span>
+                                <span class="font-semibold text-slate-800 block">{% set doc_nm = exam.ten_bac_si or 'Chưa phân công' %}{% set doc_clean = doc_nm[4:] if doc_nm.startswith('BS. ') else (doc_nm[3:] if doc_nm.startswith('BS ') else doc_nm) %}{% if exam.hoc_vi and exam.hoc_vi not in doc_nm %}{{ exam.hoc_vi }} {{ doc_clean }}{% elif doc_nm == 'Chưa phân công' or doc_nm.startswith(('BS.', 'BS ', 'ThS.', 'TS.', 'PGS.', 'GS.')) %}{{ doc_nm }}{% else %}BS. {{ doc_nm }}{% endif %}</span>
                                 <span class="text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded font-medium mt-0.5 inline-block">
                                     {{ exam.ten_khoa or 'Khoa Khám Bệnh' }}
                                 </span>
@@ -344,7 +344,7 @@
                         {% for dp in report_stats.doctor_performances[:10] %}
                         <tr class="hover:bg-slate-50">
                             <td class="py-3 px-4 font-bold text-slate-900">
-                                {% set dp_nm = dp.ho_ten or '' %}{% if dp.hoc_vi and dp.hoc_vi not in dp_nm %}{{ dp.hoc_vi }} {% elif 'BS' not in dp_nm %}BS. {% endif %}{{ dp_nm }}
+                                {% set dp_nm = dp.ho_ten or '' %}{% set dp_clean = dp_nm[4:] if dp_nm.startswith('BS. ') else (dp_nm[3:] if dp_nm.startswith('BS ') else dp_nm) %}{% if dp.hoc_vi and dp.hoc_vi not in dp_nm %}{{ dp.hoc_vi }} {{ dp_clean }}{% elif dp_nm.startswith(('BS.', 'BS ', 'ThS.', 'TS.', 'PGS.', 'GS.')) %}{{ dp_nm }}{% else %}BS. {{ dp_nm }}{% endif %}
                             </td>
                             <td class="py-3 px-4 text-slate-600">
                                 {{ dp.ten_khoa or 'Nội khoa' }} - {{ dp.ten_phong or 'Phòng khám chung' }}
@@ -490,8 +490,11 @@ function openExamDetailModal(exam) {
     document.getElementById('em-code').innerText = exam.ma_phieu || '---';
     document.getElementById('em-time').innerText = exam.thoi_gian_kham || '---';
     const docNameRaw = exam.ten_bac_si || 'Chưa phân công';
-    const docPrefix = (exam.hoc_vi && !docNameRaw.includes(exam.hoc_vi)) ? (exam.hoc_vi + ' ') : (!docNameRaw.includes('BS') ? 'BS. ' : '');
-    document.getElementById('em-doctor').innerText = docPrefix + docNameRaw;
+    const docClean = docNameRaw.replace(/^BS\.?\s*/i, '');
+    const docDisplay = (exam.hoc_vi && !docNameRaw.includes(exam.hoc_vi))
+        ? `${exam.hoc_vi} ${docClean}`
+        : ((docNameRaw === 'Chưa phân công' || /^(BS|ThS|TS|PGS|GS)\b/i.test(docNameRaw)) ? docNameRaw : `BS. ${docNameRaw}`);
+    document.getElementById('em-doctor').innerText = docDisplay;
     document.getElementById('em-dept').innerText = exam.ten_khoa || 'Khoa Khám Bệnh';
     document.getElementById('em-patient').innerText = exam.ten_benh_nhan || '---';
     document.getElementById('em-patient-meta').innerText = `Mã BN: ${exam.ma_benh_nhan || '---'} • SĐT: ${exam.sdt_benh_nhan || '---'}`;

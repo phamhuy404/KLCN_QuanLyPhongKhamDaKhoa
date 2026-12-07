@@ -103,14 +103,19 @@ def update_config_file_if_needed(conn_params):
         if current_srv != conn_params['server'] or current_drv != conn_params['driver']:
             print(f"[*] Cap nhat config.py tuong thich: server='{conn_params['server']}', driver='{conn_params['driver']}'")
             server_default = repr(conn_params['server'])
+            driver_default = repr(conn_params['driver'])
             text = re.sub(
                 r"'server':\s*os\.environ\.get\([^)]+\)",
                 lambda _: f"'server': os.environ.get('SQL_SERVER_NAME', {server_default})",
                 text,
             )
             text = re.sub(
-                r"'driver':\s*['\"][^'\"]+['\"]",
-                lambda _: f"'driver': '{conn_params['driver']}'",
+                r"'driver':\s*(?:os\.environ\.get\([^)]+\)|['\"][^'\"]+['\"])",
+                lambda m: (
+                    f"'driver': os.environ.get('SQL_ODBC_DRIVER', {driver_default})"
+                    if 'os.environ.get' in m.group(0)
+                    else f"'driver': {driver_default}"
+                ),
                 text,
             )
             with open(cfg_file, 'w', encoding='utf-8') as f:

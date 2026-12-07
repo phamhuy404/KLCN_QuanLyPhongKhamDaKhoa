@@ -183,13 +183,15 @@ class UnifiedConnection:
 
     """Kết nối cơ sở dữ liệu Microsoft SQL Server với cơ chế chịu lỗi tự động."""
 
-    def __init__(self, raw_conn, server=None):
+    def __init__(self, raw_conn, server=None, driver=None):
 
         self._conn = raw_conn
 
         self._engine = 'sqlserver'
 
         self.server = server
+
+        self.driver = driver
 
         self._closed = False
 
@@ -354,7 +356,7 @@ def get_db():
                     if _preferred_sql_server != srv:
                         _preferred_sql_server = srv
                         _write_cached_server(srv)
-                    return UnifiedConnection(raw_conn, server=srv)
+                    return UnifiedConnection(raw_conn, server=srv, driver=drv)
                 except Exception as e:
                     last_err = e
                     continue
@@ -554,7 +556,13 @@ def ensure_schema_updates(conn):
             "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('don_thuoc') AND name = 'thoi_gian_huy') ALTER TABLE don_thuoc ADD thoi_gian_huy DATETIME NULL;",
             "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('don_thuoc') AND name = 'nguoi_duyet') ALTER TABLE don_thuoc ADD nguoi_duyet NVARCHAR(100) NULL;",
             "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('don_thuoc') AND name = 'ngay_duyet') ALTER TABLE don_thuoc ADD ngay_duyet DATETIME NULL;",
-            "IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('don_thuoc') AND name = 'trang_thai' AND max_length > 0 AND max_length < 300) ALTER TABLE don_thuoc ALTER COLUMN trang_thai NVARCHAR(150) NOT NULL;",
+            """
+            IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('don_thuoc') AND name = 'trang_thai' AND max_length > 0 AND max_length < 300)
+            BEGIN
+                UPDATE don_thuoc SET trang_thai = N'Đã cấp thuốc' WHERE trang_thai IS NULL;
+                ALTER TABLE don_thuoc ALTER COLUMN trang_thai NVARCHAR(150) NOT NULL;
+            END
+            """,
             "IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('hoa_don') AND name = 'trang_thai_nhan_thuoc') ALTER TABLE hoa_don ADD trang_thai_nhan_thuoc NVARCHAR(50) NULL;",
 
             """

@@ -43,6 +43,20 @@ class UserModel:
             conn.close()
 
     @staticmethod
+    def record_last_login(account_id):
+        """Cập nhật thời gian đăng nhập cuối của tài khoản."""
+        conn = get_db()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                'UPDATE tai_khoan SET lan_dang_nhap_cuoi = ? WHERE id = ?',
+                (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), account_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    @staticmethod
 
     def authenticate(username, password, clean_phone=None):
 

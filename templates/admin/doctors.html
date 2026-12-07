@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-{% block title %}H2T Healthcare - Đội Ngũ Nhân Viên & Y Bác Sĩ{% endblock %}
+{% block title %}H2T Healthcare - Đội Ngũ Nhân Viên và Y Bác Sĩ{% endblock %}
 {% block sidebar %}
 
     {% include "admin/components/sidebar.html" %}
@@ -24,7 +24,7 @@
                 <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-base">
                     <i class="fa-solid fa-users-gear"></i>
                 </span>
-                Quản lý và Danh sách Đội ngũ Nhân viên & Y Bác Sĩ
+                Quản lý và Danh sách Đội ngũ Nhân viên và Y Bác Sĩ
             </h2>
             <p class="text-xs text-slate-500 mt-1">
                 Hồ sơ toàn bộ nhân sự: Bác sĩ chuyên khoa, Nhân viên tiếp tân / Lễ tân, Kỹ thuật viên xét nghiệm, Dược sĩ và Ban quản trị.
@@ -102,7 +102,7 @@
                 </div>
                 <!-- Lọc Vai trò -->
                 <select id="staff-filter-role" onchange="applyStaffFilters()" class="text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none bg-slate-50 focus:bg-white font-medium text-slate-700">
-                    <option value="">Tất cả vị trí & vai trò</option>
+                    <option value="">Tất cả vị trí và vai trò</option>
                     <option value="BACSI">🩺 Bác sĩ chuyên khoa</option>
                     {% if curr_user.get('vai_tro') != 'BACSI' %}
                     <option value="LETAN">🎧 Nhân viên Tiếp tân / Lễ tân</option>
@@ -113,7 +113,7 @@
                 </select>
                 <!-- Lọc Chuyên khoa / Bộ phận -->
                 <select id="staff-filter-dept" onchange="applyStaffFilters()" class="text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none bg-slate-50 focus:bg-white font-medium text-slate-700">
-                    <option value="">Tất cả chuyên khoa & bộ phận</option>
+                    <option value="">Tất cả chuyên khoa và bộ phận</option>
                     {% for ck in departments %}
                     <option value="{{ ck.ten_khoa }}">{{ ck.ten_khoa }}</option>
                     {% endfor %}
@@ -152,11 +152,11 @@
 
                     <tr>
 
-                        <th class="py-3.5 px-4">Nhân Sự & Học Vị</th>
+                        <th class="py-3.5 px-4">Nhân Sự và Học Vị</th>
 
-                        <th class="py-3.5 px-4">Vị Trí & Vai Trò</th>
+                        <th class="py-3.5 px-4">Vị Trí và Vai Trò</th>
 
-                        <th class="py-3.5 px-4">Chuyên Khoa & Phòng Làm Việc</th>
+                        <th class="py-3.5 px-4">Chuyên Khoa và Phòng Làm Việc</th>
 
                         <th class="py-3.5 px-4 text-center">Trạng Thái (Làm Việc / TK)</th>
 
@@ -222,7 +222,7 @@
 
                                         <span class="font-bold text-slate-900 text-sm">
 
-                                            {{ ('NV. ' if not is_doc and not st.ho_ten.startswith('NV') and not is_admin else '') }}{{ st.ho_ten }}
+                                            {{ ('NV. ' if not is_doc and not is_admin and not st.ho_ten.startswith(('NV', 'KTV', 'Dược sĩ', 'Lễ tân', 'BS')) else '') }}{{ st.ho_ten }}
 
                                         </span>
 
@@ -288,7 +288,7 @@
 
                             <span class="font-bold text-slate-800 text-[11px] block">
 
-                                {{ st.ten_khoa or ('Quầy tiếp đón & Thu ngân' if is_letan else ('Ban Quản trị' if is_admin else 'Khoa Đa Khoa')) }}
+                                {{ st.ten_khoa or ('Quầy tiếp đón và Thu ngân' if is_letan else ('Ban Quản trị' if is_admin else 'Khoa Đa Khoa')) }}
 
                             </span>
 
@@ -386,8 +386,6 @@
 
                                 {% endif %}
 
-                                </span>
-
                                 {% endif %}
 
                             </div>
@@ -426,15 +424,26 @@
 
                                 </span>
 
-                                {% elif curr_user.get('vai_tro') in ['ADMIN', 'LETAN'] %}
+                                {% elif curr_user.get('vai_tro') in ['ADMIN', 'LETAN'] or curr_user.get('id') == st.tai_khoan_id %}
 
-            <a href="{{ url_for('admin_staff') }}" 
+                                <button type="button" onclick="openStaffDetailModal({{ st.id }})"
+                                        class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-[11px] inline-flex items-center gap-1 transition-all cursor-pointer">
+                                    <i class="fa-solid fa-id-badge"></i> Chi tiết
+                                </button>
 
-                                   class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] inline-flex items-center gap-1 transition-all">
+                                {% endif %}
 
-                                    <i class="fa-solid fa-user-gear"></i> Quản lý
+                                {% if st.tai_khoan_id and (curr_user.get('vai_tro') == 'ADMIN' or (curr_user.get('vai_tro') == 'LETAN' and st.ma_vai_tro != 'ADMIN')) %}
 
-                                </a>
+                                <button type="button"
+                                        data-account-id="{{ st.tai_khoan_id }}"
+                                        data-username="{{ st.username or '' }}"
+                                        data-fullname="{{ st.ho_ten or '' }}"
+                                        onclick="openDoctorResetPasswordModal(this.dataset.accountId, this.dataset.username, this.dataset.fullname)"
+                                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold text-[11px] inline-flex items-center gap-1 transition-all cursor-pointer"
+                                        title="Đặt lại mật khẩu tài khoản">
+                                    <i class="fa-solid fa-key text-[10px]"></i> Đặt lại MK
+                                </button>
 
                                 {% endif %}
 
@@ -680,10 +689,203 @@ document.getElementById('createDoctorForm')?.addEventListener('submit', async fu
             </div>
         </div>
     </div>
+    <div id="staffDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
+            <div class="p-5 bg-gradient-to-r from-slate-800 to-medical-700 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div id="sd-avatar" class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center font-bold text-sm">NV</div>
+                    <div>
+                        <h3 class="font-bold text-base" id="sd-name">Thông tin nhân sự</h3>
+                        <p class="text-[11px] text-slate-200" id="sd-position">—</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeStaffDetailModal()" class="text-white/80 hover:text-white p-1 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="sd-role-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">—</span>
+                    <span id="sd-account-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">—</span>
+                    <span id="sd-work-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">—</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                    <div>
+                        <span class="text-slate-400 block text-[10px] uppercase">Mã nhân viên</span>
+                        <span class="font-mono font-bold text-slate-800" id="sd-code">—</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block text-[10px] uppercase">Tên đăng nhập</span>
+                        <span class="font-mono font-bold text-slate-800" id="sd-username">—</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block text-[10px] uppercase">Bộ phận / Chuyên khoa</span>
+                        <span class="font-semibold text-slate-800" id="sd-dept">—</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block text-[10px] uppercase">Phòng làm việc</span>
+                        <span class="font-semibold text-slate-800" id="sd-room">—</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block text-[10px] uppercase">Số điện thoại</span>
+                        <span class="font-mono font-semibold text-slate-800" id="sd-phone">—</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block text-[10px] uppercase">Email</span>
+                        <span class="font-medium text-slate-800 break-all" id="sd-email">—</span>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" id="sd-reset-btn" onclick="openResetFromDetailModal()" class="hidden px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-key"></i> Đặt lại mật khẩu
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <a href="{{ url_for('admin_staff', tab='staff') }}" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-calendar-days"></i> Quản lý lịch trực
+                        </a>
+                        <button type="button" onclick="closeStaffDetailModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold cursor-pointer">Đóng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="doctorResetPasswordModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden text-xs">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm">
+                    <i class="fa-solid fa-key text-amber-500"></i> Đặt lại mật khẩu tài khoản
+                </h3>
+                <button type="button" onclick="closeDoctorResetPasswordModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+            <form onsubmit="submitDoctorResetPassword(event)" class="p-5 space-y-4">
+                <input type="hidden" id="drp_account_id">
+                <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 space-y-1">
+                    <div>Tài khoản: <strong id="drp_username" class="font-mono"></strong> (<span id="drp_fullname"></span>)</div>
+                    <p class="text-[11px] text-amber-700">Bạn có thể đặt nhanh về mật khẩu mặc định <code>123</code> (bắt buộc đổi khi đăng nhập) hoặc nhập mật khẩu mới.</p>
+                </div>
+                <button type="button" onclick="resetDoctorPasswordDefault123()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-800 hover:text-amber-900 border border-slate-200 hover:border-amber-300 font-bold flex items-center justify-center gap-2 cursor-pointer transition-all">
+                    <i class="fa-solid fa-rotate-left text-amber-600"></i>
+                    <span>Đặt về mặc định (123)</span>
+                </button>
+                <div class="space-y-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+                        <input type="password" id="drp_new_password" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" placeholder="Nhập mật khẩu mới...">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Xác nhận mật khẩu mới</label>
+                        <input type="password" id="drp_confirm_password" required minlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" placeholder="Nhập lại mật khẩu mới...">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeDoctorResetPasswordModal()" class="px-4 py-2 border border-slate-300 rounded-xl hover:bg-slate-50 font-semibold cursor-pointer">Hủy</button>
+                    <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-sm cursor-pointer">Cập nhật mật khẩu mới</button>
+                </div>
+            </form>
+        </div>
+    </div>
 <script type="application/json" id="admin-rooms-data">{{ rooms|tojson|safe }}</script>
+<script type="application/json" id="admin-doctors-staff-data">{{ staff_list|tojson|safe }}</script>
 <script>
 // Danh sách phòng toàn viện
 window.allRoomsData = JSON.parse(document.getElementById('admin-rooms-data').textContent || '[]');
+window.doctorsStaffData = JSON.parse(document.getElementById('admin-doctors-staff-data').textContent || '[]');
+window.doctorsViewerRole = "{{ curr_user.get('vai_tro', '') }}";
+let activeDetailStaff = null;
+
+function openStaffDetailModal(staffId) {
+    const st = (window.doctorsStaffData || []).find(item => Number(item.id) === Number(staffId));
+    if (!st) return;
+    activeDetailStaff = st;
+    document.getElementById('sd-avatar').innerText = (st.ho_ten || 'NV').substring(0, 2).toUpperCase();
+    document.getElementById('sd-name').innerText = st.ho_ten || 'N/A';
+    document.getElementById('sd-position').innerText = st.chuc_vu || st.ten_vai_tro || 'Nhân sự y tế';
+    document.getElementById('sd-role-badge').innerText = st.ten_vai_tro || st.ma_vai_tro || 'Nhân sự';
+    const isActive = (st.account_active == 1 || st.account_active == '1' || st.trang_thai == 1);
+    document.getElementById('sd-account-badge').innerText = isActive ? 'Tài khoản hoạt động' : 'Tài khoản đã khóa';
+    document.getElementById('sd-work-badge').innerText = st.trang_thai_lam_viec || 'Đang làm việc';
+    document.getElementById('sd-code').innerText = st.ma_nhan_vien || 'N/A';
+    document.getElementById('sd-username').innerText = st.username || '---';
+    const isLetan = st.ma_vai_tro === 'LETAN';
+    const isAdminRow = st.ma_vai_tro === 'ADMIN';
+    document.getElementById('sd-dept').innerText = st.ten_khoa || (isLetan ? 'Quầy tiếp đón và Thu ngân' : (isAdminRow ? 'Ban Quản trị' : 'Hành chính / Khoa phòng'));
+    document.getElementById('sd-room').innerText = st.ten_phong || 'Chưa phân phòng';
+    document.getElementById('sd-phone').innerText = st.sdt || 'Chưa cập nhật';
+    document.getElementById('sd-email').innerText = st.email || 'Chưa cập nhật';
+
+    const resetBtn = document.getElementById('sd-reset-btn');
+    const canReset = Boolean(st.tai_khoan_id) && (window.doctorsViewerRole === 'ADMIN' || (window.doctorsViewerRole === 'LETAN' && !isAdminRow));
+    if (resetBtn) resetBtn.classList.toggle('hidden', !canReset);
+    document.getElementById('staffDetailModal').classList.remove('hidden');
+}
+
+function closeStaffDetailModal() {
+    document.getElementById('staffDetailModal').classList.add('hidden');
+}
+
+function openResetFromDetailModal() {
+    if (!activeDetailStaff || !activeDetailStaff.tai_khoan_id) return;
+    const st = activeDetailStaff;
+    closeStaffDetailModal();
+    openDoctorResetPasswordModal(st.tai_khoan_id, st.username, st.ho_ten);
+}
+
+function openDoctorResetPasswordModal(accountId, username, fullname) {
+    document.getElementById('drp_account_id').value = accountId;
+    document.getElementById('drp_username').innerText = username || 'N/A';
+    document.getElementById('drp_fullname').innerText = fullname || '';
+    document.getElementById('drp_new_password').value = '';
+    document.getElementById('drp_confirm_password').value = '';
+    document.getElementById('doctorResetPasswordModal').classList.remove('hidden');
+}
+
+function closeDoctorResetPasswordModal() {
+    document.getElementById('doctorResetPasswordModal').classList.add('hidden');
+}
+
+async function callResetPasswordEndpoint(accountId, newPassword) {
+    const res = await fetch('/api/account/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account_id: parseInt(accountId, 10), new_password: newPassword })
+    });
+    const data = await res.json();
+    if (data.success) {
+        alert(data.message || 'Cập nhật mật khẩu thành công!');
+        closeDoctorResetPasswordModal();
+    } else {
+        alert('Lỗi: ' + (data.message || 'Không thể đặt lại mật khẩu'));
+    }
+}
+
+async function resetDoctorPasswordDefault123() {
+    const accountId = document.getElementById('drp_account_id').value;
+    if (!accountId) return;
+    if (!window.confirm('Đặt lại mật khẩu tài khoản này về mặc định (123)?')) return;
+    try {
+        await callResetPasswordEndpoint(accountId, '');
+    } catch (err) {
+        alert('Lỗi kết nối máy chủ: ' + err.message);
+    }
+}
+
+async function submitDoctorResetPassword(e) {
+    e.preventDefault();
+    const accountId = document.getElementById('drp_account_id').value;
+    const newPass = document.getElementById('drp_new_password').value;
+    const confirmPass = document.getElementById('drp_confirm_password').value;
+    if (newPass !== confirmPass) {
+        alert('Mật khẩu mới và xác nhận mật khẩu không khớp!');
+        return;
+    }
+    try {
+        await callResetPasswordEndpoint(accountId, newPass);
+    } catch (err) {
+        alert('Lỗi kết nối máy chủ: ' + err.message);
+    }
+}
 let currentAssignDoctorId = null;
 function openAssignRoomModal(doctorId, doctorName, deptId, deptName, currentRoomId) {
     currentAssignDoctorId = doctorId;

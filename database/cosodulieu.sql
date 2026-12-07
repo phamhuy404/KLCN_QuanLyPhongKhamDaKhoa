@@ -770,7 +770,7 @@ CREATE TABLE don_thuoc (
 
     loi_dan NVARCHAR(MAX),
 
-    trang_thai NVARCHAR(150) DEFAULT N'Đã cấp thuốc',
+    trang_thai NVARCHAR(150) NOT NULL DEFAULT N'Đã cấp thuốc',
 
     hinh_thuc_mua NVARCHAR(50) DEFAULT N'Chưa chọn',
 

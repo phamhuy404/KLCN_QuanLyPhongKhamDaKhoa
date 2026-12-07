@@ -146,7 +146,8 @@
                     <option value="">Tất cả Bác sĩ phụ trách</option>
                     <option value="__unassigned__">⚠️ Chưa phân công bác sĩ</option>
                     {% for d in doctors %}
-                    <option value="{{ d.ho_ten }}">{{ d.hoc_vi or 'BS' }}. {{ d.ho_ten }} ({{ d.ten_khoa or 'Khoa' }})</option>
+                    {% set doc_clean = d.ho_ten[4:] if d.ho_ten.startswith('BS. ') else (d.ho_ten[3:] if d.ho_ten.startswith('BS ') else d.ho_ten) %}
+                    <option value="{{ d.ho_ten }}">{{ (d.hoc_vi + '. ' + doc_clean) if (d.hoc_vi and d.hoc_vi not in d.ho_ten) else (d.ho_ten if d.ho_ten.startswith(('BS.', 'BS ', 'ThS.', 'TS.', 'PGS.', 'GS.')) else ('BS. ' + d.ho_ten)) }} ({{ d.ten_khoa or 'Khoa' }})</option>
                     {% endfor %}
                 </select>
             </div>
@@ -262,7 +263,8 @@
                     <select id="app-doctor" onchange="refreshAdminTimeSlots()" class="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-medical-500">
                         <option value="">-- Để phòng khám tự phân công --</option>
                         {% for d in doctors %}
-                        <option value="{{ d.id }}">{{ d.hoc_vi or 'BS' }}. {{ d.ho_ten }} ({{ d.ten_khoa or 'Chuyên khoa' }})</option>
+                        {% set doc_clean = d.ho_ten[4:] if d.ho_ten.startswith('BS. ') else (d.ho_ten[3:] if d.ho_ten.startswith('BS ') else d.ho_ten) %}
+                        <option value="{{ d.id }}">{{ (d.hoc_vi + '. ' + doc_clean) if (d.hoc_vi and d.hoc_vi not in d.ho_ten) else (d.ho_ten if d.ho_ten.startswith(('BS.', 'BS ', 'ThS.', 'TS.', 'PGS.', 'GS.')) else ('BS. ' + d.ho_ten)) }} ({{ d.ten_khoa or 'Chuyên khoa' }})</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -900,7 +902,12 @@
                                 <input type="radio" name="selected_doctor" value="${d.id}" onchange="selectedDoctorIdForAssign = ${d.id}" ${isFull ? 'disabled' : ''} class="text-medical-600 focus:ring-medical-500">
                                 <div>
                                     <h5 class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                                        <span>${d.hoc_vi ? d.hoc_vi + '. ' : ''}${d.ho_ten}</span>
+                                        <span>${(() => {
+                                            const raw = (d.ho_ten || '').trim();
+                                            const clean = raw.replace(/^BS\.?\s*/i, '');
+                                            if (d.hoc_vi && !raw.includes(d.hoc_vi)) return d.hoc_vi + '. ' + clean;
+                                            return /^(BS|ThS|TS|PGS|GS)\b/i.test(raw) ? raw : ('BS. ' + raw);
+                                        })()}</span>
                                         ${!hasShift ? '<span class="text-[9px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-200">Ngoài giờ</span>' : ''}
                                     </h5>
                                     <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">

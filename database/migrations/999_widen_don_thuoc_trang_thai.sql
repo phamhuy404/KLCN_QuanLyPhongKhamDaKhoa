@@ -8,6 +8,7 @@ IF EXISTS (
       AND max_length < 300
 )
 BEGIN
+    UPDATE don_thuoc SET trang_thai = N'Đã cấp thuốc' WHERE trang_thai IS NULL;
     ALTER TABLE don_thuoc ALTER COLUMN trang_thai NVARCHAR(150) NOT NULL;
 END
 GO

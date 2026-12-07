@@ -281,8 +281,8 @@
                 <table class="w-full text-left text-xs whitespace-nowrap">
                     <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-100">
                         <tr>
-                            <th class="py-3 px-4">Thời Gian & Ngày</th>
-                            <th class="py-3 px-4">Mã & Tên Dược Phẩm</th>
+                            <th class="py-3 px-4">Thời Gian và Ngày</th>
+                            <th class="py-3 px-4">Mã và Tên Dược Phẩm</th>
                             <th class="py-3 px-4 text-center">Phân Loại</th>
                             <th class="py-3 px-4 text-center">Biến Động</th>
                             <th class="py-3 px-4 text-center">Tồn Kho (Trước &rarr; Sau)</th>
@@ -587,7 +587,9 @@ async function showStockHistory(id) {
         .then(data => {
             if (data.success) {
                 alert(data.message || `Đã duyệt đơn thuốc #${maDon}, vui lòng thanh toán hóa đơn và nhận thuốc tại quầy!`);
-                location.reload();
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', 'dispensing');
+                window.location.href = url.toString();
             } else {
                 alert('Lỗi duyệt đơn thuốc: ' + (data.message || 'Không thể cập nhật'));
             }
@@ -609,7 +611,9 @@ async function showStockHistory(id) {
         .then(data => {
             if (data.success) {
                 alert(data.message || `Đã từ chối duyệt đơn thuốc #${maDon}`);
-                location.reload();
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', 'dispensing');
+                window.location.href = url.toString();
             } else {
                 alert('Lỗi từ chối: ' + (data.message || 'Không thể cập nhật'));
             }
@@ -788,13 +792,10 @@ async function showStockHistory(id) {
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                const d = dispensingOrders.find(x => x.ma_don === maDon);
-                if (d) {
-                    d.status = 'completed';
-                    d.trang_thai = 'Đã nhận thuốc';
-                    renderDispensing();
-                }
                 alert(data.message || `Đã hoàn tất xuất kho cho đơn #${maDon}!`);
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', 'dispensing');
+                window.location.href = url.toString();
             } else {
                 alert('Lỗi xuất thuốc: ' + (data.message || 'Không thể cập nhật'));
             }
@@ -865,6 +866,10 @@ async function showStockHistory(id) {
     document.addEventListener('DOMContentLoaded', () => {
         renderMedicines(medicines);
         renderDispensing();
+        const reqTab = new URLSearchParams(window.location.search).get('tab');
+        if (reqTab && ['inventory', 'dispensing', 'stock_history'].includes(reqTab)) {
+            switchPharmacyTab(reqTab);
+        }
     });
 
     function openPrescriptionModal(maDon, presId) {
@@ -902,7 +907,7 @@ async function showStockHistory(id) {
                     docEl.innerText = p.ten_bac_si || (local ? local.bac_si : '—');
                     patEl.innerText = p.ten_benh_nhan || (local ? local.benh_nhan : '—');
                     patMetaEl.innerText = `Mã BN: ${p.ma_benh_nhan || (local ? local.ma_bn : '')} • SĐT: ${p.sdt_benh_nhan || '---'}`;
-                    timeEl.innerText = p.thoi_gian_ke || (local ? local.gio : '---');
+                    timeEl.innerText = p.thoi_gian_ke ? String(p.thoi_gian_ke).slice(0, 19) : (local ? local.gio : '---');
                     adviceEl.innerText = p.loi_dan || 'Uống thuốc đúng theo hướng dẫn của bác sĩ.';
 
                     const items = p.items || [];
@@ -916,8 +921,8 @@ async function showStockHistory(id) {
                                     <td class="py-2.5 px-3 text-center font-bold font-mono text-teal-700">${it.so_luong}</td>
                                     <td class="py-2.5 px-3 text-slate-600">${it.don_vi_tinh || 'Viên'}</td>
                                     <td class="py-2.5 px-3">
-                                        <div class="font-medium text-slate-800">${it.lieu_dung || 'Theo chỉ định'}</div>
-                                        ${it.cach_dung ? `<div class="text-[10px] text-slate-400 italic">${it.cach_dung}</div>` : ''}
+                                        <div class="font-medium text-slate-800">${it.lieu_dung || it.cach_dung || 'Theo chỉ định'}</div>
+                                        ${it.cach_dung && it.cach_dung !== it.lieu_dung ? `<div class="text-[10px] text-slate-400 italic">${it.cach_dung}</div>` : ''}
                                     </td>
                                 </tr>
                             `;

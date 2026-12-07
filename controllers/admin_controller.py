@@ -140,7 +140,7 @@ def dashboard():
 
     has_next_week_shift = ScheduleModel.has_user_shift_in_range(curr_user, str(w1_start), str(w1_end))
 
-    no_next_week_schedule = (not has_next_week_shift) if role != 'BENHNHAN' else False
+    no_next_week_schedule = (not has_next_week_shift) if role not in ('BENHNHAN', 'ADMIN') else False
 
     return render_template(
 
@@ -578,7 +578,8 @@ def billing():
 
     patients_list = visible_patients()
 
-    return render_template('admin/billing.html', active_page='admin_billing', invoices=invoices, stats=stats, patients=patients_list)
+    from core.payment import bank_ready
+    return render_template('admin/billing.html', active_page='admin_billing', invoices=invoices, stats=stats, patients=patients_list, vietqr_ready=bank_ready())
 
 
 
@@ -774,7 +775,7 @@ def staff():
 
     has_next_week_shift = ScheduleModel.has_user_shift_in_range(curr_user, str(w1_start), str(w1_end))
 
-    no_next_week_schedule = (not has_next_week_shift) if user_role != 'BENHNHAN' else False
+    no_next_week_schedule = (not has_next_week_shift) if user_role not in ('BENHNHAN', 'ADMIN') else False
 
     # Kiểm tra bác sĩ có lịch hẹn khám cho bệnh nhân nhưng chưa đăng ký ca trực tương ứng
 

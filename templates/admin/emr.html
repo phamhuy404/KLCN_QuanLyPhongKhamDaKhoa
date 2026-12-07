@@ -394,66 +394,23 @@
 
 
 
-            <!-- 2. CẢNH BÁO TIỀN SỬ DỊ ỨNG (BÔI ĐỎ NỔI BẬT ĐẶC BIỆT) -->
-
-
-
-            <div id="allergy-warning-box" class="p-4 bg-rose-50 border-2 border-rose-500 rounded-2xl shadow-sm text-rose-900 space-y-2">
-
-
-
+            <!-- 2. CẢNH BÁO TIỀN SỬ DỊ ỨNG -->
+            {% set first_allergy = patients[0].di_ung if (patients and patients[0].di_ung) else '' %}
+            {% set has_first_allergy = first_allergy and first_allergy not in ['Không có', 'Không', 'Không ghi nhận dị ứng thuốc', 'Không ghi nhận dị ứng', 'Chưa ghi nhận dị ứng', 'Chưa có dữ liệu về dị ứng'] %}
+            <div id="allergy-warning-box" class="p-4 {% if has_first_allergy %}bg-rose-50 border-2 border-rose-500 text-rose-900{% else %}bg-emerald-50/60 border border-emerald-200 text-emerald-900{% endif %} rounded-2xl shadow-sm space-y-2">
                 <div class="flex items-center justify-between">
-
-
-
-                    <span class="font-black text-xs text-rose-700 flex items-center gap-1.5 uppercase tracking-wide">
-
-
-
-                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base animate-pulse"></i>
-
-
-
+                    <span id="allergy-title" class="font-black text-xs {% if has_first_allergy %}text-rose-700{% else %}text-emerald-700{% endif %} flex items-center gap-1.5 uppercase tracking-wide">
+                        <i id="allergy-title-icon" class="fa-solid {% if has_first_allergy %}fa-triangle-exclamation text-rose-600 animate-pulse{% else %}fa-shield-check text-emerald-600{% endif %} text-base"></i>
                         TIỀN SỬ DỊ ỨNG THUỐC
-
-
-
                     </span>
-
-
-
-                    <span class="text-[10px] bg-rose-200 text-rose-900 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Cảnh giác cao</span>
-
-
-
+                    <span id="allergy-badge" class="text-[10px] {% if has_first_allergy %}bg-rose-200 text-rose-900{% else %}bg-emerald-100 text-emerald-800{% endif %} px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">{% if has_first_allergy %}Cảnh giác cao{% else %}An toàn{% endif %}</span>
                 </div>
-
-
-
-                <div id="current-patient-allergy" class="text-sm font-black text-rose-800 bg-white/90 p-2.5 rounded-xl border border-rose-200">
-
-
-
-                    {{ patients[0].di_ung if patients and patients[0].di_ung else 'Chưa có dữ liệu về dị ứng' }}
-
-
-
+                <div id="current-patient-allergy" class="text-sm font-black {% if has_first_allergy %}text-rose-800 border-rose-200{% else %}text-emerald-800 border-emerald-200{% endif %} bg-white/90 p-2.5 rounded-xl border">
+                    {{ first_allergy if first_allergy else 'Chưa có dữ liệu về dị ứng' }}
                 </div>
-
-
-
-                <div class="text-[10px] text-rose-700 leading-tight">
-
-
-
+                <div id="allergy-warning-note" class="{% if not has_first_allergy %}hidden {% endif %}text-[10px] text-rose-700 leading-tight">
                     ⚠️ Chú ý: Bệnh nhân có thể sốc phản vệ khi tiếp xúc với Penicillin, Beta-lactam hoặc dị nguyên liên quan!
-
-
-
                 </div>
-
-
-
             </div>
 
 
@@ -5004,46 +4961,40 @@
 
 
 
-        const hasAllergy = allergyVal && allergyVal !== 'Không có' && allergyVal !== 'Không ghi nhận dị ứng thuốc' && allergyVal !== 'Không ghi nhận dị ứng' && allergyVal !== 'Chưa ghi nhận dị ứng';
+        const allergyTitle = document.getElementById('allergy-title');
+        const allergyIcon = document.getElementById('allergy-title-icon');
+        const allergyBadge = document.getElementById('allergy-badge');
+        const allergyNote = document.getElementById('allergy-warning-note');
+        const hasAllergy = allergyVal && !['Không có', 'Không', 'Không ghi nhận dị ứng thuốc', 'Không ghi nhận dị ứng', 'Chưa ghi nhận dị ứng', 'Chưa có dữ liệu về dị ứng'].includes(allergyVal.trim());
 
-
-
-        
-
-
-
-        if (allergyEl) allergyEl.innerText = allergyVal || 'Chưa có dữ liệu về dị ứng';
-
-
-
+        if (allergyEl) {
+            allergyEl.innerText = allergyVal || 'Chưa có dữ liệu về dị ứng';
+            allergyEl.className = hasAllergy
+                ? 'text-sm font-black text-rose-800 bg-white/90 p-2.5 rounded-xl border border-rose-200'
+                : 'text-sm font-black text-emerald-800 bg-white/90 p-2.5 rounded-xl border border-emerald-200';
+        }
         if (historyEl) historyEl.innerText = p.tien_su_benh || 'Không có bệnh lý nền mạn tính';
-
-
-
+        if (allergyTitle) {
+            allergyTitle.className = hasAllergy
+                ? 'font-black text-xs text-rose-700 flex items-center gap-1.5 uppercase tracking-wide'
+                : 'font-black text-xs text-emerald-700 flex items-center gap-1.5 uppercase tracking-wide';
+        }
+        if (allergyIcon) {
+            allergyIcon.className = hasAllergy
+                ? 'fa-solid fa-triangle-exclamation text-rose-600 text-base animate-pulse'
+                : 'fa-solid fa-shield-check text-emerald-600 text-base';
+        }
+        if (allergyBadge) {
+            allergyBadge.innerText = hasAllergy ? 'Cảnh giác cao' : 'An toàn';
+            allergyBadge.className = hasAllergy
+                ? 'text-[10px] bg-rose-200 text-rose-900 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider'
+                : 'text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider';
+        }
+        if (allergyNote) allergyNote.classList.toggle('hidden', !hasAllergy);
         if (allergyBox) {
-
-
-
-            if (hasAllergy) {
-
-
-
-                allergyBox.className = "p-4 bg-rose-50 border-2 border-rose-500 rounded-2xl shadow-sm text-rose-900 space-y-2 animate-pulse";
-
-
-
-            } else {
-
-
-
-                allergyBox.className = "p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl shadow-xs text-emerald-900 space-y-2";
-
-
-
-            }
-
-
-
+            allergyBox.className = hasAllergy
+                ? 'p-4 bg-rose-50 border-2 border-rose-500 rounded-2xl shadow-sm text-rose-900 space-y-2 animate-pulse'
+                : 'p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl shadow-xs text-emerald-900 space-y-2';
         }
 
 
@@ -8097,7 +8048,10 @@ Xác nhận lưu chỉ định?`;
 
 
 
-            if (usage) existing.cach_dung = usage;
+            if (usage) {
+                existing.cach_dung = usage;
+                existing.lieu_dung = usage;
+            }
 
 
 
@@ -8136,6 +8090,8 @@ Xác nhận lưu chỉ định?`;
                 don_gia: price,
 
 
+
+                lieu_dung: usage || 'Uống 1 viên/lần, ngày 2 lần sau ăn',
 
                 cach_dung: usage || 'Uống 1 viên/lần, ngày 2 lần sau ăn',
 
@@ -9052,6 +9008,13 @@ Xác nhận lưu chỉ định?`;
 
 
 
+    function reloadEmrPreservingSelection() {
+        const url = new URL(window.location.href);
+        if (currentSelectedPatientId) url.searchParams.set('patient_id', String(currentSelectedPatientId));
+        if (currentActiveEncounterId) url.searchParams.set('record_id', String(currentActiveEncounterId));
+        window.location.href = url.toString();
+    }
+
     function openEmrLabEntryModal(chiTietId, tenDichVu, ketQua, donVi, chiSoBt) {
         document.getElementById('emr-lab-entry-id').value = chiTietId || '';
         document.getElementById('emr-lab-entry-name').innerText = tenDichVu || 'Xét nghiệm CLS';
@@ -9100,7 +9063,7 @@ Xác nhận lưu chỉ định?`;
                 }
             }
             closeEmrLabEntryModal();
-            window.location.reload();
+            reloadEmrPreservingSelection();
         } catch (e) {
             alert('Lỗi kết nối máy chủ: ' + e.message);
         } finally {
@@ -9149,10 +9112,7 @@ Xác nhận lưu chỉ định?`;
 
 
                 alert(d.message || 'Đã ký duyệt kết quả thành công!');
-
-
-
-                window.location.reload();
+                reloadEmrPreservingSelection();
 
 
 

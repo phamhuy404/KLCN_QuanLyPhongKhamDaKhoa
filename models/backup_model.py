@@ -100,11 +100,13 @@ class BackupModel:
 
     def _connect_master():
 
-        """Use the SQL Server instance already selected by the application."""
+        """Use the SQL Server instance and driver already selected by the application."""
 
         cfg = config.SQLSERVER_CONFIG
 
         server = cfg['server']
+
+        driver = cfg['driver']
 
         try:
 
@@ -113,6 +115,12 @@ class BackupModel:
             try:
 
                 server = getattr(db_conn, 'server', None) or server
+
+                detected_driver = getattr(db_conn, 'driver', None)
+
+                if isinstance(detected_driver, str) and detected_driver.strip():
+
+                    driver = detected_driver
 
             finally:
 
@@ -124,19 +132,41 @@ class BackupModel:
 
             pass
 
+        candidate_drivers = []
 
+        for drv in (driver, '{ODBC Driver 18 for SQL Server}', '{ODBC Driver 17 for SQL Server}'):
+
+            if isinstance(drv, str) and drv.strip() and drv not in candidate_drivers:
+
+                candidate_drivers.append(drv)
 
         trust_cert = str(cfg.get('TrustServerCertificate', '')).strip().lower()
-        extra_cert = "TrustServerCertificate=yes;" if (trust_cert in ('yes', 'true', '1') or '18' in str(cfg.get('driver', ''))) else ""
-        if cfg.get('trusted_connection', 'yes').lower() == 'yes':
 
-            conn_str = f"DRIVER={cfg['driver']};SERVER={server};DATABASE=master;Trusted_Connection=yes;{extra_cert}"
+        trusted = cfg.get('trusted_connection', 'yes').lower() == 'yes'
 
-        else:
+        last_err = None
 
-            conn_str = f"DRIVER={cfg['driver']};SERVER={server};DATABASE=master;UID={cfg['uid']};PWD={cfg['pwd']};{extra_cert}"
+        for drv in candidate_drivers:
 
-        return pyodbc.connect(conn_str, autocommit=True, timeout=5)
+            extra_cert = "TrustServerCertificate=yes;" if (trust_cert in ('yes', 'true', '1') or '18' in str(drv)) else ""
+
+            if trusted:
+
+                conn_str = f"DRIVER={drv};SERVER={server};DATABASE=master;Trusted_Connection=yes;{extra_cert}"
+
+            else:
+
+                conn_str = f"DRIVER={drv};SERVER={server};DATABASE=master;UID={cfg['uid']};PWD={cfg['pwd']};{extra_cert}"
+
+            try:
+
+                return pyodbc.connect(conn_str, autocommit=True, timeout=5)
+
+            except Exception as exc:
+
+                last_err = exc
+
+        raise last_err
 
 
 
