@@ -723,7 +723,7 @@ class PharmacyModel:
                 if bn_row and bn_row.get('tai_khoan_id'):
                     cursor.execute('''
                         INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
-                        VALUES (?, ?, ?, N'Nhận thuốc', '/patient/invoices', 0, ?)
+                        VALUES (?, ?, ?, N'Nhận thuốc', '/patient/billing', 0, ?)
                     ''', (
                         bn_row['tai_khoan_id'],
                         f"Đơn thuốc {dt['ma_don_thuoc']}: Đã duyệt",

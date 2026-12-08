@@ -3180,7 +3180,7 @@ class AppointmentModel:
 
                         doc_tk['tai_khoan_id'],
 
-                        f"Lịch khám mới được phân công & duyệt: {assign_info['ma_lich_hen']}",
+                        f"Lịch khám mới được phân công và duyệt: {assign_info['ma_lich_hen']}",
 
                         f"Bạn vừa được phân công và duyệt tiếp nhận bệnh nhân {assign_info['ten_bn']} vào ngày {assign_info['ngay_hen']} lúc {str(assign_info['gio_hen'])[:5]}{phong_str}.",
 
@@ -6195,41 +6195,33 @@ class AppointmentModel:
 
                 if bn_row and bn_row.get('tai_khoan_id'):
 
+                    if new_status == 'Đã tiếp nhận':
 
+                        tieu_de = f"Tiếp nhận thành công lịch khám: {appt['ma_lich_hen']}"
 
+                        noi_dung = (
 
+                            f"Kính gửi {bn_row['ho_ten']}, lịch hẹn khám bệnh mã {appt['ma_lich_hen']} của bạn "
 
-                    tieu_de = f"Tiếp nhận thành công lịch khám: {appt['ma_lich_hen']}"
+                            f"vào ngày {appt['ngay_hen']} lúc {str(appt['gio_hen'])[:5]} tại {khoa_name} ({bs_name}) "
 
+                            f"đã được nhân viên Lễ tân tiếp nhận thành công. Xin vui lòng di chuyển tới phòng khám theo hướng dẫn."
 
+                        )
 
+                    else:
 
+                        tieu_de = f"Xác nhận lịch khám thành công: {appt['ma_lich_hen']}"
 
-                    noi_dung = (
+                        noi_dung = (
 
+                            f"Kính gửi {bn_row['ho_ten']}, lịch hẹn khám bệnh mã {appt['ma_lich_hen']} của bạn "
 
+                            f"vào ngày {appt['ngay_hen']} lúc {str(appt['gio_hen'])[:5]} tại {khoa_name} ({bs_name}) "
 
+                            f"đã được phòng khám xác nhận thành công. Xin vui lòng có mặt trước giờ khám 15 phút tại Quầy tiếp đón."
 
-
-                        f"Kính gửi {bn_row['ho_ten']}, lịch hẹn khám bệnh mã {appt['ma_lich_hen']} của bạn "
-
-
-
-
-
-                        f"vào ngày {appt['ngay_hen']} lúc {str(appt['gio_hen'])[:5]} tại {khoa_name} ({bs_name}) "
-
-
-
-
-
-                        f"đã được nhân viên Lễ tân tiếp nhận thành công. Xin vui lòng có mặt trước giờ khám 15 phút tại Quầy tiếp đón."
-
-
-
-
-
-                    )
+                        )
 
 
 

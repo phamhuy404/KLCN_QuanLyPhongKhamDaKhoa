@@ -653,6 +653,85 @@ class AuditFixesTests(unittest.TestCase):
         self.assertIn("N'Chờ tiếp nhận'", fb_model)
         self.assertIn("N'Phản hồi'", fb_model)
 
+    def test_notification_filters_use_unicode_prefix_and_valid_links(self):
+        from models.notification_model import NotificationModel
+
+        executed_sql = []
+
+        class Cursor:
+            def execute(self, sql, params=()):
+                executed_sql.append(sql)
+                return self
+            def fetchall(self):
+                return []
+
+        class Conn:
+            def cursor(self):
+                return Cursor()
+            def close(self):
+                pass
+
+        with patch('models.notification_model.get_db', return_value=Conn()):
+            for tab in ('appointment', 'shift', 'exam', 'pharmacy_billing'):
+                NotificationModel.get_user_notifications(52, limit=20, loai=tab)
+
+        self.assertEqual(len(executed_sql), 4)
+        appt_sql, shift_sql, exam_sql, pb_sql = executed_sql
+        self.assertIn("N'%tái khám%'", appt_sql)
+        self.assertIn("NOT LIKE N'%trực%'", appt_sql)
+        self.assertIn("N'%trực%'", shift_sql)
+        self.assertIn("loai_thong_bao = N'Khám bệnh'", exam_sql)
+        self.assertNotIn("'%khám%'", exam_sql)
+        self.assertIn("N'%thanh toán%'", pb_sql)
+
+        for model_path in (
+            pathlib.Path('models/billing_model.py'),
+            pathlib.Path('models/medical_record_model.py'),
+            pathlib.Path('models/pharmacy_model.py'),
+        ):
+            self.assertNotIn('/patient/invoices', model_path.read_text(encoding='utf-8'), str(model_path))
+
+    def test_emr_step_skip_and_finish_buttons(self):
+        emr_text = pathlib.Path('templates/admin/emr.html').read_text(encoding='utf-8')
+        self.assertIn("if (finishBtn) finishBtn.classList.toggle('hidden', !postCls);", emr_text)
+        self.assertNotIn('Bạn chưa chọn kỹ thuật cận lâm sàng và chưa kê đơn thuốc nào', emr_text)
+        self.assertNotIn('onclick="advanceEmrStep(2, 3)"', emr_text)
+        self.assertIn('id="btn-transfer-cls-session"', emr_text)
+
+    def test_notification_poll_force_hydrates_dropdown(self):
+        from models.notification_model import NotificationModel
+
+        class Cursor:
+            def __init__(self):
+                self.mode = None
+            def execute(self, sql, params=()):
+                self.mode = 'count' if 'MAX(id)' in sql else 'list'
+                return self
+            def fetchone(self):
+                return {'unread_cnt': 12, 'max_id': 3813}
+            def fetchall(self):
+                return [{'id': 3813, 'tieu_de': 'Lịch hẹn mới', 'noi_dung': 'Chi tiết', 'loai_thong_bao': 'Lịch hẹn', 'lien_ket': '/patient/appointments', 'da_doc': 0, 'thoi_gian_tao': '2026-12-08 10:00:00'}]
+
+        class Conn:
+            def cursor(self):
+                return Cursor()
+            def close(self):
+                pass
+
+        with patch('models.notification_model.get_db', return_value=Conn()):
+            res_skip = NotificationModel.get_poll_updates(52, last_id=3813, is_init=False, last_unread=-1, force=False)
+            res_force = NotificationModel.get_poll_updates(52, last_id=3813, is_init=False, last_unread=-1, force=True)
+
+        self.assertTrue(res_skip['no_change'])
+        self.assertIsNone(res_skip['recent_list'])
+        self.assertFalse(res_force['no_change'])
+        self.assertEqual(len(res_force['recent_list']), 1)
+
+        for hdr_path in ('templates/patient/components/header.html', 'templates/admin/components/header.html'):
+            hdr = pathlib.Path(hdr_path).read_text(encoding='utf-8')
+            self.assertIn('force=1', hdr, hdr_path)
+            self.assertIn('DropdownHydrated', hdr, hdr_path)
+
 
 if __name__ == '__main__':
     unittest.main()

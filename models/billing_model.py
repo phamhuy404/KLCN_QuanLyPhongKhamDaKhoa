@@ -300,7 +300,7 @@ class BillingModel:
                     so_tien = int(hd_row.get('thanh_tien') or 0)
                     cursor.execute('''
                         INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
-                        VALUES (?, ?, ?, 'Thanh toán thành công', '/patient/invoices', 0, ?)
+                        VALUES (?, ?, ?, N'Thanh toán thành công', '/patient/billing', 0, ?)
                     ''', (
                         bn_row['tai_khoan_id'],
                         f"Thanh toán thành công: {hd_row['ma_hoa_don']}",

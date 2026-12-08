@@ -312,7 +312,15 @@
 
         const menu = document.getElementById('notification-dropdown');
 
-        if (menu) menu.classList.toggle('hidden');
+        if (!menu) return;
+
+        menu.classList.toggle('hidden');
+
+        if (!menu.classList.contains('hidden') && !adminDropdownHydrated) {
+
+            pollNotificationsRealtime(true);
+
+        }
 
     }
 
@@ -461,6 +469,7 @@
     let lastNotificationId = parseInt(sessionStorage.getItem(adminStorageKey) || '0');
     let isInitialLoad = !sessionStorage.getItem(adminStorageKey);
     let adminLastUnreadCount = -1;
+    let adminDropdownHydrated = false;
 
     // Kênh đồng bộ liên tab thời gian thực
     const adminNotifChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('h2t_realtime_channel') : null;
@@ -483,15 +492,17 @@
     async function pollNotificationsRealtime(force = false) {
         if (!currentAdminUserId) return;
         try {
+            const needHydrate = force || !adminDropdownHydrated;
             const isInitParam = isInitialLoad ? '&init=1' : '';
-            const unreadParam = (adminLastUnreadCount >= 0 && !force) ? `&last_unread=${adminLastUnreadCount}` : '';
-            const res = await fetch(`/api/notifications/poll?last_id=${lastNotificationId}${isInitParam}${unreadParam}`);
+            const forceParam = (!isInitialLoad && needHydrate) ? '&force=1' : '';
+            const unreadParam = (adminLastUnreadCount >= 0 && !needHydrate) ? `&last_unread=${adminLastUnreadCount}` : '';
+            const res = await fetch(`/api/notifications/poll?last_id=${lastNotificationId}${isInitParam}${forceParam}${unreadParam}`);
             if (!res.ok) return;
             const data = await res.json();
             if (!data.success) return;
 
             // Nếu dữ liệu không thay đổi -> giữ nguyên DOM để tăng tốc độ lướt web
-            if (data.no_change && !isInitialLoad && !force) {
+            if (data.no_change && !isInitialLoad && !needHydrate) {
                 return;
             }
 
@@ -522,7 +533,10 @@
             // 2. Render danh sách thông báo vào menu Dropdown
 
             adminLastUnreadCount = data.unread_count;
-            if (data.recent_list) renderNotificationDropdownList(data.recent_list);
+            if (Array.isArray(data.recent_list)) {
+                renderNotificationDropdownList(data.recent_list);
+                adminDropdownHydrated = true;
+            }
 
 
 
@@ -756,7 +770,7 @@
 
             });
 
-            pollNotificationsRealtime();
+            pollNotificationsRealtime(true);
 
             if (link && link.trim()) {
 
@@ -792,7 +806,7 @@
 
             if (data.success) {
 
-                pollNotificationsRealtime();
+                pollNotificationsRealtime(true);
 
                 const unreadBadges = document.querySelectorAll('#admin-unread-badge');
 

@@ -183,7 +183,7 @@ class NotificationService:
                 if appt.get('tai_khoan_id'):
                     cursor.execute('''
                         INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
-                        VALUES (?, ?, ?, N'Nhắc lịch khám', '/patient/booking', 0, ?)
+                        VALUES (?, ?, ?, N'Nhắc lịch khám', '/patient/appointments', 0, ?)
                     ''', (appt['tai_khoan_id'], title, content, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
                     conn.commit()
                     stats['in_app_sent'] += 1

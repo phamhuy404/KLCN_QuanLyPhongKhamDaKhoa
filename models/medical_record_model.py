@@ -928,7 +928,7 @@ class MedicalRecordModel:
 
                         INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
 
-                        VALUES (?, ?, ?, N'Kết quả xét nghiệm', '/patient/dashboard', 0, ?)
+                        VALUES (?, ?, ?, N'Kết quả xét nghiệm', '/patient/lab-results', 0, ?)
 
                     ''', (
 
@@ -1284,6 +1284,9 @@ class MedicalRecordModel:
 
         bn = cursor.fetchone()
 
+        doc_name = str(doc_info.get('ho_ten') or '').strip()
+        doc_label = doc_name if doc_name.startswith(('BS.', 'BS ', 'Bác sĩ', 'ThS.', 'TS.', 'PGS.', 'GS.')) else f"Bác sĩ {doc_name}"
+
         if bn and bn.get('tai_khoan_id'):
 
             cursor.execute('''
@@ -1298,7 +1301,7 @@ class MedicalRecordModel:
 
                 f"Lịch hẹn mới đã được duyệt sẵn: {ma_lich_hen}",
 
-                f"Bác sĩ {doc_info['ho_ten']} đã hẹn lịch khám mới #{ma_lich_hen} cho bạn vào ngày {norm_date} lúc {norm_time} tại {doc_info['ten_khoa']}. Lịch đã được duyệt sẵn.",
+                f"{doc_label} đã hẹn lịch khám mới #{ma_lich_hen} cho bạn vào ngày {norm_date} lúc {norm_time} tại {doc_info['ten_khoa']}. Lịch đã được duyệt sẵn.",
 
                 now_str
 
@@ -2151,7 +2154,7 @@ class MedicalRecordModel:
 
                     INSERT INTO thong_bao (tai_khoan_id, tieu_de, noi_dung, loai_thong_bao, lien_ket, da_doc, thoi_gian_tao)
 
-                    VALUES (?, ?, ?, N'Thanh toán', '/patient/invoices', 0, ?)
+                    VALUES (?, ?, ?, N'Thanh toán', '/patient/billing', 0, ?)
 
                 ''', (
 

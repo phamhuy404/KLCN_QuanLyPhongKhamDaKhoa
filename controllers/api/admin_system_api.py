@@ -192,7 +192,9 @@ def poll_notifications():
 
     is_init = request.args.get('init', 0, type=int) == 1
 
-    data = NotificationModel.get_poll_updates(tai_khoan_id, last_id=last_id, is_init=is_init, last_unread=last_unread)
+    force = request.args.get('force', 0, type=int) == 1
+
+    data = NotificationModel.get_poll_updates(tai_khoan_id, last_id=last_id, is_init=is_init, last_unread=last_unread, force=force)
 
     return jsonify({'success': True, **data})
 

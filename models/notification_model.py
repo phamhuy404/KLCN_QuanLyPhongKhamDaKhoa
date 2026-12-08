@@ -25,13 +25,18 @@ class NotificationModel:
 
         if loai and loai != 'all':
             if loai == 'appointment':
-                sql += " AND (loai_thong_bao LIKE '%lịch%' OR loai_thong_bao LIKE '%hẹn%' OR loai_thong_bao LIKE '%tiếp nhận%')"
+                sql += (
+                    " AND (loai_thong_bao LIKE N'%lịch%' OR loai_thong_bao LIKE N'%hẹn%'"
+                    " OR loai_thong_bao LIKE N'%tiếp nhận%' OR loai_thong_bao LIKE N'%tái khám%'"
+                    " OR loai_thong_bao LIKE N'%phân công%' OR loai_thong_bao IN (N'GoiKham', N'NhacLichKham'))"
+                    " AND loai_thong_bao NOT LIKE N'%trực%'"
+                )
             elif loai == 'shift':
-                sql += " AND (loai_thong_bao LIKE '%trực%' OR loai_thong_bao LIKE '%ca làm%' OR loai_thong_bao LIKE '%phê duyệt%')"
+                sql += " AND (loai_thong_bao LIKE N'%trực%' OR loai_thong_bao LIKE N'%ca làm%' OR loai_thong_bao LIKE N'%phê duyệt%')"
             elif loai == 'exam':
-                sql += " AND (loai_thong_bao LIKE '%khám%' OR loai_thong_bao LIKE '%cận lâm sàng%' OR loai_thong_bao LIKE '%xét nghiệm%')"
+                sql += " AND (loai_thong_bao = N'Khám bệnh' OR loai_thong_bao LIKE N'%cận lâm sàng%' OR loai_thong_bao LIKE N'%xét nghiệm%' OR loai_thong_bao LIKE N'%kết quả%')"
             elif loai == 'pharmacy_billing':
-                sql += " AND (loai_thong_bao LIKE '%thuốc%' OR loai_thong_bao LIKE '%dược%' OR loai_thong_bao LIKE '%thanh toán%' OR loai_thong_bao LIKE '%hóa đơn%')"
+                sql += " AND (loai_thong_bao LIKE N'%thuốc%' OR loai_thong_bao LIKE N'%dược%' OR loai_thong_bao LIKE N'%thanh toán%' OR loai_thong_bao LIKE N'%hóa đơn%')"
             else:
                 sql += ' AND loai_thong_bao = ?'
                 params.append(loai)
@@ -282,7 +287,7 @@ class NotificationModel:
             return False, str(e)
 
     @staticmethod
-    def get_poll_updates(tai_khoan_id, last_id=0, is_init=False, last_unread=-1):
+    def get_poll_updates(tai_khoan_id, last_id=0, is_init=False, last_unread=-1, force=False):
         """Lấy thông báo mới và danh sách gần nhất phục vụ polling realtime có cơ chế chống spam toast và tối ưu truy vấn."""
         if not tai_khoan_id:
             return {'unread_count': 0, 'new_notifications': [], 'recent_list': [], 'latest_id': 0, 'no_change': True}
@@ -301,8 +306,8 @@ class NotificationModel:
             unread_cnt = int(row['unread_cnt'] or 0)
             latest_id = int(row['max_id'] or 0)
 
-            # Nếu không phải phiên khởi tạo, ID không đổi và số lượng chưa đọc không đổi -> trả về no_change để không cần nạp lại danh sách
-            if not is_init and last_id and int(last_id) >= latest_id and (last_unread == -1 or unread_cnt == last_unread):
+            # Nếu không phải phiên khởi tạo hay ép tải lại, ID không đổi và số lượng chưa đọc không đổi -> trả về no_change
+            if not is_init and not force and last_id and int(last_id) >= latest_id and (last_unread == -1 or unread_cnt == last_unread):
                 conn.close()
                 return {
                     'unread_count': unread_cnt,

@@ -256,7 +256,15 @@
 
         const menu = document.getElementById('patient-notification-dropdown');
 
-        if (menu) menu.classList.toggle('hidden');
+        if (!menu) return;
+
+        menu.classList.toggle('hidden');
+
+        if (!menu.classList.contains('hidden') && !patientDropdownHydrated) {
+
+            pollPatientNotificationsRealtime(true);
+
+        }
 
     }
 
@@ -473,6 +481,7 @@
     let patientLastNotifId = parseInt(sessionStorage.getItem(patientStorageKey) || '0');
     let isFirstPatientPoll = !sessionStorage.getItem(patientStorageKey);
     let patientLastUnreadCount = -1;
+    let patientDropdownHydrated = false;
 
     // Kênh đồng bộ liên tab thời gian thực cho bệnh nhân
     const patientNotifChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('h2t_realtime_channel') : null;
@@ -495,15 +504,17 @@
     async function pollPatientNotificationsRealtime(force = false) {
         if (!currentPatientUserId) return;
         try {
+            const needHydrate = force || !patientDropdownHydrated;
             const isInitParam = isFirstPatientPoll ? '&init=1' : '';
-            const unreadParam = (patientLastUnreadCount >= 0 && !force) ? `&last_unread=${patientLastUnreadCount}` : '';
-            const res = await fetch(`/api/notifications/poll?last_id=${patientLastNotifId}${isInitParam}${unreadParam}`);
+            const forceParam = (!isFirstPatientPoll && needHydrate) ? '&force=1' : '';
+            const unreadParam = (patientLastUnreadCount >= 0 && !needHydrate) ? `&last_unread=${patientLastUnreadCount}` : '';
+            const res = await fetch(`/api/notifications/poll?last_id=${patientLastNotifId}${isInitParam}${forceParam}${unreadParam}`);
             if (!res.ok) return;
             const data = await res.json();
             if (!data.success) return;
 
             // Nếu dữ liệu không thay đổi -> giữ nguyên DOM để tăng tốc độ lướt web
-            if (data.no_change && !isFirstPatientPoll && !force) {
+            if (data.no_change && !isFirstPatientPoll && !needHydrate) {
                 return;
             }
 
@@ -534,7 +545,10 @@
             // 2. Render danh sách thông báo Dropdown
 
             patientLastUnreadCount = data.unread_count;
-            if (data.recent_list) renderPatientNotificationDropdownList(data.recent_list);
+            if (Array.isArray(data.recent_list)) {
+                renderPatientNotificationDropdownList(data.recent_list);
+                patientDropdownHydrated = true;
+            }
 
 
 
@@ -768,7 +782,7 @@
 
             });
 
-            pollPatientNotificationsRealtime();
+            pollPatientNotificationsRealtime(true);
 
             if (link && link.trim()) {
 
@@ -804,7 +818,7 @@
 
             if (data.success) {
 
-                pollPatientNotificationsRealtime();
+                pollPatientNotificationsRealtime(true);
 
             }
 
