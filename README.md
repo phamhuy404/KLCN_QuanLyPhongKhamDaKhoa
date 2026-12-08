@@ -6,7 +6,7 @@
 [![Database Support](https://img.shields.io/badge/Database-Microsoft%20SQL%20Server%20(100%25%20T--SQL)-red.svg)]()
 [![Frontend](https://img.shields.io/badge/Frontend-TailwindCSS%20%7C%20HTML5-teal.svg)]()
 [![Security](https://img.shields.io/badge/Security-RBAC%20%7C%20CSRF%20%7C%20Audit%20Log-purple.svg)]()
-[![Unit Tests](https://img.shields.io/badge/Tests-102%20Passed%20(100%25)-success.svg)]()
+[![Unit Tests](https://img.shields.io/badge/Tests-93%20Passed%20(100%25)-success.svg)]()
 
 Hệ thống ứng dụng Web quản lý phòng khám đa khoa theo mô hình kiến trúc MVC (Model - View - Controller), vận hành cục bộ (local Windows) trên nền tảng **Microsoft SQL Server**. Hệ thống số hóa trọn vẹn quy trình y tế khép kín: từ cổng thông tin công khai, đặt lịch khám ma trận hai chiều, bàn tiếp đón cấp số thứ tự và Kiosk sảnh chờ, bệnh án điện tử EMR 4 bước, điều phối cận lâm sàng và hình ảnh y tế, nhà thuốc và tồn kho dược phẩm, quyết toán viện phí có khấu trừ BHYT theo tỷ lệ dịch vụ và VietQR, sao lưu và phục hồi CSDL (`.bak`/`.zip`), bảo trì độc lập theo phân hệ, đến bộ REST API cho ứng dụng di động.
 
@@ -105,9 +105,6 @@ KLCN_QuanLyPhongKhamDaKhoa/
 ├── .env.example                   # Mẫu cấu hình biến môi trường chạy local trên Windows
 ├── requirements.txt               # Thư viện Python (flask, pyodbc, pillow, reportlab, qrcode)
 ├── README.md                      # Tài liệu tổng quan và danh sách tài khoản hệ thống
-├── HUONGDAN.md                    # Hướng dẫn cài đặt và vận hành chi tiết
-├── HUONG_DAN_DONG_BO_VIETQR.md    # Hướng dẫn cấu hình VietQR và Webhook thanh toán
-├── run_mobile_auth_test_server.py # Server phụ trợ kiểm thử Mobile API
 │
 ├── controllers/                   # Tầng điều khiển (Thin Controllers)
 │   ├── api/                       # REST API nội bộ chia theo 9 phân hệ (admin_system, appointments, billing, catalog, emr, lab, patients, pharmacy, staff_schedule)
@@ -151,7 +148,6 @@ KLCN_QuanLyPhongKhamDaKhoa/
 │   ├── image_service.py           # Xử lý ảnh tải lên
 │   ├── medical_media.py           # Lưu trữ và phân phối ảnh cận lâm sàng
 │   ├── mobile_auth.py             # Xác thực và thu hồi token Mobile
-│   ├── mssql_test_database.py     # Kết nối kiểm thử SQL Server độc lập
 │   ├── notification_service.py    # Nhắc lịch nền và gửi email SMTP
 │   ├── password_reset.py          # Tạo và xác thực OTP quên mật khẩu
 │   ├── payment.py                 # Tạo VietQR EMVCo và xác thực chữ ký Webhook
@@ -168,11 +164,15 @@ KLCN_QuanLyPhongKhamDaKhoa/
 │   ├── legacy_bridge.py           # Cầu nối tương thích khởi tạo CSDL
 │   └── migrations/                # Các bản migration tăng dần an toàn
 │
-├── docs/                          # Tài liệu kỹ thuật và hướng dẫn kiểm thử
+├── docs/                          # Bộ tài liệu trọng tâm của hệ thống
+│   ├── HUONG_DAN_CHAY_DEMO.md     # Hướng dẫn cài đặt, phục hồi sao lưu và chạy demo
+│   ├── HUONG_DAN_VIETQR.md        # Hướng dẫn cấu hình VietQR, mã BIN và Webhook
+│   ├── QUY_TRINH_NGHIEP_VU_HE_THONG.md # Đặc tả 10 quy trình nghiệp vụ y tế khép kín
+│   └── bao_cao_kiem_thu_toan_dien.md   # Danh mục tính năng và báo cáo kiểm thử E2E
 ├── templates/                     # Giao diện HTML Jinja2 (Public, Patient, Admin, Auth, Errors, Maintenance)
 ├── static/                        # Tài nguyên tĩnh (CSS, JS, Ảnh)
 ├── backups/                       # Lưu trữ file sao lưu .bak và .zip cục bộ
-└── tests/                         # Bộ kiểm thử tự động (9 file test, 102 test cases)
+└── tests/                         # Bộ kiểm thử tự động cô lập (7 file test, 93 test cases)
 ```
 
 ---
@@ -385,39 +385,39 @@ Cơ sở dữ liệu `quan_ly_phong_kham` hiện gồm **34 bảng** chuẩn T-S
 
 | STT | Tên bảng | Số bản ghi | Vai trò chính |
 | :---: | :--- | :---: | :--- |
-| 1 | `audit_log` | 580 | Nhật ký kiểm toán thay đổi dữ liệu và đăng xuất Mobile |
+| 1 | `audit_log` | 646 | Nhật ký kiểm toán thay đổi dữ liệu và đăng xuất Mobile |
 | 2 | `bac_si` | 35 | Học vị, kinh nghiệm, giá khám và phòng chính của bác sĩ |
-| 3 | `bai_viet` | 3 | Bài viết tin tức và cẩm nang y tế |
-| 4 | `banner` | 3 | Banner truyền thông trang chủ |
+| 3 | `bai_viet` | 38 | Bài viết tin tức và cẩm nang y tế |
+| 4 | `banner` | 20 | Banner truyền thông trang chủ |
 | 5 | `benh_nhan` | 23 | Hồ sơ hành chính bệnh nhân, BHYT và CCCD |
 | 6 | `benh_nhan_di_ung` | 11 | Liên kết dị ứng chuẩn hóa của bệnh nhân |
 | 7 | `benh_nhan_tien_su` | 24 | Liên kết tiền sử bệnh nền của bệnh nhân |
 | 8 | `cai_dat_he_thong` | 8 | Cấu hình bảo trì độc lập và thiết lập hệ thống |
-| 9 | `chi_so_sinh_ton` | 26 | Mạch, nhiệt độ, huyết áp, SpO2, nhịp thở và BMI |
-| 10 | `chi_tiet_chi_dinh` | 52 | Kết quả định lượng, ảnh chụp và trạng thái duyệt CLS |
-| 11 | `chi_tiet_don_thuoc` | 76 | Thuốc kê trong đơn, số lượng, liều dùng và cách dùng |
-| 12 | `chi_tiet_hoa_don` | 249 | Chi tiết từng khoản thu (khám, CLS, thuốc) |
+| 9 | `chi_so_sinh_ton` | 34 | Mạch, nhiệt độ, huyết áp, SpO2, nhịp thở và BMI |
+| 10 | `chi_tiet_chi_dinh` | 57 | Kết quả định lượng, ảnh chụp và trạng thái duyệt CLS |
+| 11 | `chi_tiet_don_thuoc` | 92 | Thuốc kê trong đơn, số lượng, liều dùng và cách dùng |
+| 12 | `chi_tiet_hoa_don` | 273 | Chi tiết từng khoản thu (khám, CLS, thuốc) |
 | 13 | `chuyen_khoa` | 8 | 8 chuyên khoa phòng khám |
 | 14 | `danh_muc_di_ung` | 19 | Danh mục dị ứng chuẩn |
 | 15 | `danh_muc_tien_su` | 21 | Danh mục tiền sử bệnh chuẩn |
 | 16 | `dich_vu` | 66 | Danh mục 66 dịch vụ khám và CLS kèm tỷ lệ BHYT chi trả |
-| 17 | `don_thuoc` | 51 | Đơn thuốc điện tử, hình thức mua và trạng thái duyệt |
-| 18 | `hoa_don` | 169 | Hóa đơn khám/CLS (`HD*`) và hóa đơn thuốc (`HDT*`) |
+| 17 | `don_thuoc` | 60 | Đơn thuốc điện tử, hình thức mua và trạng thái duyệt |
+| 18 | `hoa_don` | 184 | Hóa đơn khám/CLS (`HD*`) và hóa đơn thuốc (`HDT*`) |
 | 19 | `hom_thu_gop_y` | 13 | Ý kiến đóng góp qua hòm thư công khai |
-| 20 | `lich_hen` | 241 | Lịch hẹn đặt online, tại quầy và tái khám |
-| 21 | `lich_lam_viec` | 5,727 | Lịch trực 3 ca (Sáng/Chiều/Tối) của nhân sự |
-| 22 | `lich_su_nhac_nho` | 112 | Nhật ký nhắc lịch hẹn và tái khám |
-| 23 | `lich_su_sao_luu` | 31 | Lịch sử các bản sao lưu và phục hồi CSDL |
+| 20 | `lich_hen` | 311 | Lịch hẹn đặt online, tại quầy và tái khám |
+| 21 | `lich_lam_viec` | 6,062 | Lịch trực 3 ca (Sáng/Chiều/Tối) của nhân sự |
+| 22 | `lich_su_nhac_nho` | 126 | Nhật ký nhắc lịch hẹn và tái khám |
+| 23 | `lich_su_sao_luu` | 32 | Lịch sử các bản sao lưu và phục hồi CSDL |
 | 24 | `nhan_vien` | 60 | Hồ sơ 60 nhân sự nội bộ toàn phòng khám |
 | 25 | `password_reset_otp` | 0 | Lưu mã OTP khôi phục mật khẩu |
-| 26 | `payment_events` | 0 | Chống trùng lặp giao dịch Webhook VietQR |
+| 26 | `payment_events` | 1 | Chống trùng lặp giao dịch Webhook VietQR |
 | 27 | `phan_hoi` | 69 | Đánh giá sao (1-5) và phản hồi sau khám |
-| 28 | `phieu_chi_dinh` | 37 | Phiếu chỉ định cận lâm sàng |
-| 29 | `phieu_kham` | 141 | Bệnh án điện tử EMR |
+| 28 | `phieu_chi_dinh` | 42 | Phiếu chỉ định cận lâm sàng |
+| 29 | `phieu_kham` | 150 | Bệnh án điện tử EMR |
 | 30 | `phong_kham` | 61 | Danh sách 61 buồng khám và phòng kỹ thuật |
 | 31 | `tai_khoan` | 82 | Tài khoản đăng nhập toàn hệ thống (mã hóa `scrypt`) |
-| 32 | `thong_bao` | 1,587 | Thông báo in-app theo thời gian thực |
-| 33 | `thuoc` | 21 | Danh mục kho thuốc và tồn kho |
+| 32 | `thong_bao` | 1,656 | Thông báo in-app theo thời gian thực |
+| 33 | `thuoc` | 170 | Danh mục kho thuốc và tồn kho |
 | 34 | `vai_tro` | 6 | 6 vai trò phân quyền RBAC |
 
 ---
@@ -430,16 +430,26 @@ Cơ sở dữ liệu `quan_ly_phong_kham` hiện gồm **34 bảng** chuẩn T-S
 - **Khám Bệnh EMR và Cận Lâm Sàng (`/admin/emr`, `/admin/lab`)**: Khám 4 bước liên hoàn, kiểm tra dị ứng thuốc chéo, chỉ định CLS theo phòng KTV, duyệt kết quả, xuất PDF phiếu chỉ định và tự động tạo lịch tái khám.
 - **Nhà Thuốc và Kho Dược (`/admin/pharmacy`)**: Duyệt hoặc từ chối đơn mua tại bệnh viện, xuất kho trừ tồn tự động sau khi thu tiền, nhập kho trực tiếp/CSV và theo dõi lịch sử biến động tồn kho, xuất PDF đơn thuốc.
 - **Nhân Sự, Báo Cáo và Sao Lưu (`/admin/doctors`, `/admin/staff`, `/admin/reports`, `/admin/backups`)**: Quản lý hồ sơ chi tiết, phân phòng, đặt lại mật khẩu tài khoản, phân ca trực và giờ công, thống kê doanh thu và sao lưu/phục hồi dữ liệu cục bộ.
+- **Tối Ưu Ảnh WebP, Bảo Mật Media và Chuẩn Hóa Dữ Liệu (`core/image_service.py`, `core/medical_media.py`, `core/csv_service.py`, `core/catalog.py`)**: Tự động nén ảnh sang WebP (`quality=82–85`), bảo vệ ảnh CLS và bệnh án trong `private_uploads/` theo quyền truy cập, hỗ trợ nhập xuất CSV cho 8 phân hệ và chuẩn hóa danh mục nhóm máu, biến thể máu, dị ứng, tiền sử bệnh, triệu chứng và gợi ý mã bệnh ICD-10.
 
 ---
 
 ## 8. KIỂM THỬ VÀ ĐẢM BẢO CHẤT LƯỢNG
 
-Chạy toàn bộ bộ kiểm thử tự động (**102 test cases** trên 9 file test: nghiệp vụ BHYT, thanh toán VietQR, Mobile Patient API, khôi phục mật khẩu OTP, bảo mật CSRF/XSS/Rate Limit, phân quyền RBAC và cấu hình sao lưu cục bộ):
+Chạy toàn bộ bộ kiểm thử tự động (**93 test cases** trên 7 file test cô lập: nghiệp vụ BHYT, thanh toán VietQR, Mobile Patient API, khôi phục mật khẩu OTP, bảo mật CSRF/XSS/Rate Limit, phân quyền RBAC và cấu hình sao lưu cục bộ):
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+### Tài Liệu Quan Trọng Trong `docs/`
+
+| Tài liệu | Nội dung chính |
+| :--- | :--- |
+| [HUONG_DAN_CHAY_DEMO.md](docs/HUONG_DAN_CHAY_DEMO.md) | Hướng dẫn dựng môi trường, phục hồi CSDL mẫu và chạy demo nhanh |
+| [HUONG_DAN_VIETQR.md](docs/HUONG_DAN_VIETQR.md) | Cấu hình tài khoản nhận tiền VietQR, bảng mã BIN, Webhook và kiểm thử localhost |
+| [QUY_TRINH_NGHIEP_VU_HE_THONG.md](docs/QUY_TRINH_NGHIEP_VU_HE_THONG.md) | Đặc tả 10 quy trình nghiệp vụ y tế khép kín từ tiếp đón đến thu ngân và dược |
+| [bao_cao_kiem_thu_toan_dien.md](docs/bao_cao_kiem_thu_toan_dien.md) | Tổng hợp toàn bộ tính năng hệ thống và kết quả kiểm thử trình duyệt E2E |
 
 ---
 

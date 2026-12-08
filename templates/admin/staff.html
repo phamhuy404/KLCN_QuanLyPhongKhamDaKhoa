@@ -2588,21 +2588,21 @@ async function renderTimetableGrid(weekType) {
     const currUser = window.currentUser || {};
 
     let html = `
-    <table class="schedule-grid-table w-full text-xs min-w-[850px]">
+    <table class="schedule-grid-table table-fixed w-full text-xs">
         <thead>
             <tr class="bg-sky-600 text-white font-bold text-center">
-                <th class="w-36 py-3 px-2 border-r border-sky-500 uppercase tracking-wider text-[11px]">
+                <th class="w-[92px] py-3 px-1.5 border-r border-sky-500 uppercase tracking-wider text-[11px]">
                     Ca làm việc
                 </th>`;
 
     days.forEach(d => {
         const todayBadge = d.is_today ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] bg-amber-300 text-slate-900 font-bold uppercase shadow-xs">Hôm nay</span>` : '';
         html += `
-                <th class="py-2.5 px-2 border-r border-sky-500 last:border-r-0 text-center">
+                <th class="py-2 px-1 border-r border-sky-500 last:border-r-0 text-center">
                     <div class="text-xs uppercase font-extrabold">${d.day_name}</div>
                     <div class="text-[11px] font-normal text-sky-100">${d.display_date} ${todayBadge}</div>
                     <button type="button" onclick="viewDayDetailsInTable('${d.date_str}')" class="mt-1 text-[10px] text-sky-100 hover:text-white bg-sky-700/60 hover:bg-sky-800 px-1.5 py-0.5 rounded transition inline-flex items-center gap-1 shadow-2xs" title="Xem danh sách chi tiết các ca của ngày này">
-                        <i class="fa-solid fa-list-ul text-[9px]"></i> Chi tiết ngày
+                        <i class="fa-solid fa-list-ul text-[9px]"></i> Chi tiết
                     </button>
                 </th>`;
     });
@@ -2621,12 +2621,12 @@ async function renderTimetableGrid(weekType) {
 
         html += `
             <tr class="hover:bg-slate-50/30 transition">
-                <td class="schedule-col-shift py-4 px-3 w-36 border-r border-amber-200/90 dark:border-slate-700 bg-amber-50/90 dark:bg-slate-800 text-center">
-                    <div class="font-extrabold text-amber-900 dark:text-amber-300 text-sm tracking-wide flex items-center justify-center gap-1.5">
+                <td class="schedule-col-shift py-3 px-1.5 w-[92px] border-r border-amber-200/90 dark:border-slate-700 bg-amber-50/90 dark:bg-slate-800 text-center">
+                    <div class="font-extrabold text-amber-900 dark:text-amber-300 text-xs tracking-wide flex items-center justify-center gap-1">
                         <i class="${shiftIcon} ${shiftIconColor} dark:text-amber-400"></i>
                         <span>${shiftName}</span>
                     </div>
-                    <div class="text-[11px] text-amber-900 dark:text-amber-200 font-bold mt-1.5 bg-amber-200/60 dark:bg-slate-700/90 px-2.5 py-0.5 rounded-md inline-block shadow-xs border border-amber-300/60 dark:border-slate-600">
+                    <div class="text-[10px] leading-tight text-amber-900 dark:text-amber-200 font-bold mt-1.5 bg-amber-200/60 dark:bg-slate-700/90 px-1.5 py-0.5 rounded-md inline-block shadow-xs border border-amber-300/60 dark:border-slate-600">
                         ${shiftHours}
                     </div>
                 </td>`;
@@ -2640,7 +2640,7 @@ async function renderTimetableGrid(weekType) {
             );
 
             // Chiều cao ô td cố định h-[235px] đảm bảo tất cả ô thẳng hàng tuyệt đối
-            html += `<td class="p-2 border-r border-slate-200 dark:border-slate-700/60 last:border-r-0 align-top relative min-w-[165px] max-w-[165px] h-[235px]">`;
+            html += `<td class="p-1.5 border-r border-slate-200 dark:border-slate-700/60 last:border-r-0 align-top relative h-[235px] overflow-hidden">`;
 
             if (cellSchedules.length > 0) {
                 // Kiểm tra ca trực của chính tài khoản đăng nhập hiện tại
@@ -2837,16 +2837,16 @@ async function renderRegisterGrid(weekType) {
     const currUser = window.currentUser || {};
 
     let html = `
-    <table class="schedule-grid-table w-full text-xs min-w-[850px]">
+    <table class="schedule-grid-table table-fixed w-full text-xs">
         <thead>
             <tr class="bg-indigo-700 text-white font-bold text-center">
-                <th class="w-36 py-3 px-2 border-r border-indigo-600 uppercase tracking-wider text-[11px]">
+                <th class="w-[92px] py-3 px-1.5 border-r border-indigo-600 uppercase tracking-wider text-[11px]">
                     Ca làm việc
                 </th>`;
 
     days.forEach(d => {
         html += `
-                <th class="py-3 px-2 border-r border-indigo-600 last:border-r-0 text-center">
+                <th class="py-2.5 px-1 border-r border-indigo-600 last:border-r-0 text-center">
                     <div class="text-xs uppercase font-extrabold">${d.day_name}</div>
                     <div class="text-[11px] font-normal text-indigo-200">${d.display_date}</div>
                 </th>`;
@@ -2866,12 +2866,12 @@ async function renderRegisterGrid(weekType) {
 
         html += `
             <tr class="hover:bg-slate-50/30 transition">
-                <td class="schedule-col-shift py-4 px-3 w-36 border-r border-amber-200 bg-amber-100/80 text-center">
-                    <div class="font-extrabold text-amber-950 text-sm tracking-wide flex items-center justify-center gap-1.5">
+                <td class="schedule-col-shift py-3 px-1.5 w-[92px] border-r border-amber-200 bg-amber-100/80 text-center">
+                    <div class="font-extrabold text-amber-950 text-xs tracking-wide flex items-center justify-center gap-1">
                         <i class="${shiftIcon} ${shiftIconColor}"></i>
                         <span>${shiftName}</span>
                     </div>
-                    <div class="text-[11px] text-amber-900/90 font-bold mt-1 bg-amber-200/70 px-2.5 py-0.5 rounded-md inline-block shadow-xs border border-amber-300/50">
+                    <div class="text-[10px] leading-tight text-amber-900/90 font-bold mt-1 bg-amber-200/70 px-1.5 py-0.5 rounded-md inline-block shadow-xs border border-amber-300/50">
                         ${shiftHours}
                     </div>
                 </td>`;
@@ -2913,7 +2913,7 @@ async function renderRegisterGrid(weekType) {
             const isBlocked = (isRoleFull || isDeptFull) && !myShift;
             const deptName = currUser.ten_khoa || 'Khoa Đa Khoa';
 
-            html += `<td class="p-2.5 border-r border-slate-200 last:border-r-0 align-top min-w-[155px] h-[145px]">`;
+            html += `<td class="p-1.5 border-r border-slate-200 last:border-r-0 align-top h-[145px] overflow-hidden">`;
 
             if (myShift) {
                 const isPendingApproval = myShift.trang_thai_duyet === 'CHO_DUYET';

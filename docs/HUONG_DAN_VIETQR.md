@@ -4,7 +4,7 @@ Tài liệu này hướng dẫn chi tiết cách cấu hình, thay đổi nguồ
 
 ## 1. Cấu Hình Mặc Định Hiện Tại
 
-Hệ thống lấy cấu hình từ **Backend Flask** qua biến môi trường (tham khảo [.env.example](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/.env.example)), không lưu cứng thông tin tài khoản ngân hàng cá nhân trong [config.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/config.py):
+Hệ thống lấy cấu hình từ **Backend Flask** qua biến môi trường (tham khảo [`.env.example`](../.env.example)), không lưu cứng thông tin tài khoản ngân hàng cá nhân trong [`config.py`](../config.py):
 
 * **Ngân hàng (`BANK_ID`)**: Đọc từ biến môi trường `BANK_ID` (ví dụ `MB`, `VCB`, `TCB`...)
 * **Số tài khoản (`BANK_ACCOUNT_NO`)**: Đọc từ biến môi trường `BANK_ACCOUNT_NO` (để trống theo mặc định cho đến khi quản trị viên cấu hình)
@@ -14,11 +14,11 @@ Hệ thống lấy cấu hình từ **Backend Flask** qua biến môi trường 
 
 Các endpoint cung cấp thông tin tạo mã QR:
 
-* **Web Bệnh nhân và Thu ngân**: `POST /api/billing/request` tại [controllers/api/billing_api.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/api/billing_api.py)
-* **App Mobile Bệnh nhân**: `POST /api/v1/mobile/patient/billing/<invoice_id>/instructions` tại [controllers/mobile_patient_controller.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/mobile_patient_controller.py)
-* **Thăm dò trạng thái chung (3 giây/lần)**: `GET /api/payment/status/<invoice_id>` tại [controllers/payment_controller.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/payment_controller.py)
+* **Web Bệnh nhân và Thu ngân**: `POST /api/billing/request` tại [`controllers/api/billing_api.py`](../controllers/api/billing_api.py)
+* **App Mobile Bệnh nhân**: `POST /api/v1/mobile/patient/billing/<invoice_id>/instructions` tại [`controllers/mobile_patient_controller.py`](../controllers/mobile_patient_controller.py)
+* **Thăm dò trạng thái chung (3 giây/lần)**: `GET /api/payment/status/<invoice_id>` tại [`controllers/payment_controller.py`](../controllers/payment_controller.py)
 
-Hàm `payment_details()` tại [core/payment.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/core/payment.py) trả về đồng bộ cả:
+Hàm `payment_details()` tại [`core/payment.py`](../core/payment.py) trả về đồng bộ cả:
 
 * `qr_url`: đường dẫn ảnh từ `img.vietqr.io`
 * `bank_bin`: mã BIN 6 chữ số theo chuẩn NAPAS
@@ -57,7 +57,7 @@ Khi khởi động lại Flask, cả giao diện Web (`templates/patient/billing
 
 ### Bước 1: Cập nhật Backend Flask (`config.py`)
 
-Mở [config.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/config.py#L8-L12) và sửa giá trị mặc định:
+Mở [`config.py`](../config.py#L8-L12) và sửa giá trị mặc định:
 
 ```python
 BANK_ID = os.environ.get('BANK_ID', 'VCB').strip().upper()
@@ -65,7 +65,7 @@ BANK_ACCOUNT_NO = os.environ.get('BANK_ACCOUNT_NO', '0123456789').strip()
 BANK_ACCOUNT_NAME = os.environ.get('BANK_ACCOUNT_NAME', 'NGUYEN VAN A').strip()
 ```
 
-Quy chuẩn bắt buộc trong hàm `bank_ready()` tại [core/payment.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/core/payment.py):
+Quy chuẩn bắt buộc trong hàm `bank_ready()` tại [`core/payment.py`](../core/payment.py):
 
 * `BANK_ID`: Chữ in hoa hoặc mã BIN 6 chữ số, độ dài từ 2 đến 12 ký tự (`[A-Z0-9]{2,12}`).
 * `BANK_ACCOUNT_NO`: Chỉ gồm chữ số từ 6 đến 25 ký tự (`[0-9]{6,25}`), giữ nguyên số `0` ở đầu nếu có và không chứa dấu cách hoặc gạch ngang.
@@ -73,7 +73,7 @@ Quy chuẩn bắt buộc trong hàm `bank_ready()` tại [core/payment.py](file:
 
 ### Bước 2: Cập nhật hằng số dự phòng trên App Mobile (`payment_qr_screen.dart`)
 
-Mở [lib/screens/payment_qr_screen.dart](file:///d:/baitap/Khoa%20Luan/appmobi_KLCN/lib/screens/payment_qr_screen.dart#L35-L37) và cập nhật 3 hằng số cho khớp với `config.py`:
+Mở `lib/screens/payment_qr_screen.dart` trong repo App Mobile (`appmobi_KLCN`) và cập nhật 3 hằng số cho khớp với `config.py`:
 
 ```dart
 static const String _fallbackBankId = 'VCB';
@@ -91,7 +91,7 @@ flutter build web --dart-define=API_BASE_URL=http://127.0.0.1:5000
 
 ## 4. Bảng Mã Ngân Hàng Và Mã BIN Hỗ Trợ Sẵn
 
-Bảng dưới đây đang được đồng bộ giữa `BANK_BINS` tại [core/payment.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/core/payment.py) và hàm `_bankBin` tại [lib/screens/payment_qr_screen.dart](file:///d:/baitap/Khoa%20Luan/appmobi_KLCN/lib/screens/payment_qr_screen.dart):
+Bảng dưới đây đang được đồng bộ giữa `BANK_BINS` tại [`core/payment.py`](../core/payment.py) và hàm `_bankBin` tại `lib/screens/payment_qr_screen.dart` (repo `appmobi_KLCN`):
 
 | Ngân hàng | Mã viết tắt (`BANK_ID`) | Mã BIN (6 chữ số) |
 | :--- | :--- | :--- |
@@ -128,7 +128,7 @@ $env:PAYMENT_WEBHOOK_SECRET = "khoa_bi_mat_webhook_cua_ban"
 
 2. Trỏ Webhook trên SePay hoặc Casso về địa chỉ công khai của phòng khám:
    `https://<ten-mien-cong-khai>/api/payment/webhook`
-3. Cơ chế xác thực hỗ trợ trong `webhook_authorized()` tại [core/payment.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/core/payment.py):
+3. Cơ chế xác thực hỗ trợ trong `webhook_authorized()` tại [`core/payment.py`](../core/payment.py):
    * **Casso V2**: kiểm tra chữ ký HMAC-SHA512 trong header `X-Casso-Signature` (`t=<timestamp>,v1=<hmac>` ký trên chuỗi `<timestamp>.<json_sap_xep_rut_gon>`).
    * **SePay hoặc Casso bản cũ**: kiểm tra header `Authorization: Apikey <secret>`, `Authorization: Bearer <secret>`, `secure-token` hoặc `X-Payment-Webhook-Secret`.
 4. Điều kiện đối soát bắt buộc trước khi đánh dấu `Đã thanh toán`:
@@ -142,7 +142,7 @@ $env:PAYMENT_WEBHOOK_SECRET = "khoa_bi_mat_webhook_cua_ban"
 
 ### Kiểm thử giả lập xác nhận giao dịch trên máy phát triển
 
-Endpoint `POST /api/payment/simulate-confirm/<invoice_id>` tại [controllers/payment_controller.py](file:///d:/baitap/Khoa%20Luan/KLCN_QuanLyPhongKhamDaKhoa/controllers/payment_controller.py) dùng để kiểm thử luồng polling Web và App Mobile mà không cần chuyển tiền thật. Endpoint này chỉ hoạt động khi thỏa mãn đủ cả 3 điều kiện:
+Endpoint `POST /api/payment/simulate-confirm/<invoice_id>` tại [`controllers/payment_controller.py`](../controllers/payment_controller.py) dùng để kiểm thử luồng polling Web và App Mobile mà không cần chuyển tiền thật. Endpoint này chỉ hoạt động khi thỏa mãn đủ cả 3 điều kiện:
 
 1. Flask chạy ở chế độ `DEBUG = True`.
 2. Yêu cầu gửi từ địa chỉ cục bộ (`127.0.0.1` hoặc `::1`).

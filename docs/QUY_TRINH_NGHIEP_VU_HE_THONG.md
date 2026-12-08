@@ -9,9 +9,9 @@ Tài liệu này mô tả chi tiết 10 quy trình nghiệp vụ đã được t
 - **Tác nhân tham gia**: Bệnh nhân.
 - **Mục tiêu**: Đảm bảo 100% người bệnh trong hệ thống có đầy đủ thông tin định danh y tế chuẩn, không chứa ký tự lạ hay sai lệch trước khi thực hiện các dịch vụ y tế.
 - **Các bước thực hiện**:
-  1. **Đăng ký tài khoản trực tuyến**: Bệnh nhân nhập Họ tên, Số điện thoại và Mật khẩu tại `/auth/register`.
+  1. **Đăng ký tài khoản trực tuyến**: Bệnh nhân nhập Họ tên, Số điện thoại và Mật khẩu tại `/register`.
   2. **Khởi tạo hồ sơ sơ bộ**: Hệ thống tạo tài khoản (`vai_tro_id = 6`, `trang_thai = 1`) và cờ `da_hoan_thien_ho_so = 0`. Tự động cấp mã bệnh nhân chuẩn `BN2609xxx`.
-  3. **Đăng nhập liền trong cùng phiên**: Bệnh nhân đăng nhập bằng SĐT và Mật khẩu tại `/auth/login`.
+  3. **Đăng nhập liền trong cùng phiên**: Bệnh nhân đăng nhập bằng SĐT và Mật khẩu tại `/login`.
   4. **Hàng rào chặn thông minh (Middleware Guard)**: Bộ lọc `before_request` nhận diện tài khoản có `da_hoan_thien_ho_so = 0` và tự động chuyển hướng bắt buộc đến trang `/patient/complete-profile`. Bệnh nhân bị phong tỏa quyền truy cập Dashboard và Đặt lịch khám cho đến khi hoàn tất.
   5. **Kiểm tra dữ liệu và Chống ký tự lạ**:
      - Họ tên: Chỉ cho phép chữ cái tiếng Việt và khoảng trắng, không chứa số hay ký tự đặc biệt.
@@ -82,8 +82,8 @@ Tài liệu này mô tả chi tiết 10 quy trình nghiệp vụ đã được t
   - **Nhánh A - Khám lâm sàng bình thường (Sức khỏe tốt / Không cần CLS)**:
     - Bác sĩ bấm "Hoàn tất khám và Xuất hóa đơn" ngay từ giao diện EMR.
     - Hệ thống tự động ghi nhận bệnh án (`PK2609xxx`), cập nhật lịch hẹn sang `Đã khám`.
-    - Tự động sinh hóa đơn tiền công khám ngoại trú (`HD2609xxx`: 150.000đ).
-    - Cấn trừ BHYT thông minh: Nếu bệnh nhân có thẻ BHYT, tự động khấu trừ 80% (120.000đ), bệnh nhân chỉ đóng 30.000đ. Nếu không có BHYT, bệnh nhân thanh toán đủ 150.000đ.
+    - Tự động sinh hóa đơn tiền công khám ngoại trú (`HD2609xxx`, theo đơn giá dịch vụ khám cấu hình trong bảng `dich_vu`).
+    - Cấn trừ BHYT thông minh: Nếu bệnh nhân có thẻ BHYT, hệ thống tự động khấu trừ theo tỷ lệ `dich_vu.ty_le_bhyt` cấu hình riêng cho từng dịch vụ (ví dụ `50%`, `80%`, `100%`). Nếu không có BHYT, bệnh nhân thanh toán 100% đơn giá.
     - Gửi thông báo hoàn tất khám và thông báo thanh toán viện phí đến bệnh nhân.
   - **Nhánh B - Chỉ định Cận lâm sàng (Xét nghiệm máu, Chụp X-quang, Siêu âm,...)**:
     - Bác sĩ chọn các kỹ thuật cận lâm sàng cần thực hiện.
@@ -101,7 +101,7 @@ Tài liệu này mô tả chi tiết 10 quy trình nghiệp vụ đã được t
   2. KTV thực hiện kỹ thuật và nhập kết quả phân tích.
   3. **Tải lên hình ảnh chẩn đoán (Upload Media)**:
      - Hỗ trợ ảnh chụp X-quang, siêu âm, nội soi, MRI (JPG, PNG, WebP).
-     - Dịch vụ `image_service.py` tự động nén tối ưu sang WebP chất lượng cao lưu trữ tại `static/uploads/can_lam_sang/`.
+     - Dịch vụ `image_service.py` tự động nén tối ưu sang WebP chất lượng cao và `core/medical_media.py` lưu trữ bảo mật tại `private_uploads/can_lam_sang/`.
   4. KTV lưu kết quả -> Phiếu chuyển sang `Chờ duyệt` (khóa sửa đổi tùy tiện).
   5. Bác sĩ điều trị kiểm tra hình ảnh trực tiếp trên bệnh án EMR và bấm "Duyệt kết quả".
   6. Toàn bộ chỉ định trong phiếu hoàn tất -> Phiếu chuyển sang `Đã duyệt`.
@@ -123,9 +123,9 @@ Tài liệu này mô tả chi tiết 10 quy trình nghiệp vụ đã được t
        - Bệnh nhân nhận đơn thuốc điện tử hợp thức hóa để tự mua tại hiệu thuốc tư nhân.
        - Không sinh hóa đơn thuốc của viện, không trừ kho dược bệnh viện (tránh cấn trừ sai).
      - *Lựa chọn 2: "Mua tại bệnh viện"*:
-       - Đơn thuốc chuyển sang trạng thái chuẩn bị tại Nhà thuốc Bệnh viện.
-       - Tự động sinh hóa đơn tiền thuốc riêng biệt (`HDT2609xxx`) liệt kê danh mục thuốc (không hiển thị đơn giá lẻ theo đúng quy định).
-       - Trừ tồn kho dược viện và khóa đơn chống cấp phát lặp lại.
+       - Đơn thuốc chuyển sang trạng thái chờ Dược sĩ duyệt tại Nhà thuốc Bệnh viện (`/admin/pharmacy`).
+       - Khi Dược sĩ duyệt đơn, hệ thống tự động sinh hóa đơn tiền thuốc riêng biệt (`HDT2609xxx`) liệt kê danh mục thuốc.
+       - Bệnh nhân thanh toán tiền mặt hoặc VietQR, sau đó Dược sĩ xác nhận cấp phát thuốc để trừ tồn kho thực tế và khóa đơn chống cấp phát lặp lại.
 
 ---
 
@@ -149,7 +149,7 @@ Tài liệu này mô tả chi tiết 10 quy trình nghiệp vụ đã được t
 - **Cấu trúc khoản thu và Cơ chế cấn trừ**:
   - `Tổng tiền` = `Tiền khám` + `Tiền Cận lâm sàng (nếu có)` + `Tiền thuốc (chỉ cộng khi mua tại viện)`.
   - `Tiền BHYT chi trả`:
-    - Nếu bệnh nhân có thẻ BHYT hợp lệ: Tự động khấu trừ 80% tiền khám (120.000đ) và theo tỷ lệ % danh mục dịch vụ kỹ thuật CLS được bảo hiểm thanh toán.
+    - Nếu bệnh nhân có thẻ BHYT hợp lệ: Tự động khấu trừ theo tỷ lệ % `dich_vu.ty_le_bhyt` cấu hình riêng cho từng dịch vụ khám và kỹ thuật CLS được bảo hiểm thanh toán (ví dụ `50%`, `80%`, `100%`).
     - Nếu bệnh nhân KHÔNG có thẻ BHYT: Tiền BHYT = 0đ.
   - `Thực thu (Tiền bệnh nhân trả)` = `Tổng tiền` - `Tiền BHYT chi trả` - `Giảm giá`.
 - **Thanh toán**:
@@ -169,4 +169,4 @@ Tài liệu này mô tả chi tiết 10 quy trình nghiệp vụ đã được t
   2. **Banner thông minh quét nhắc lịch hẹn (Smart Reminder Banner)**:
      - Hệ thống nền tự động quét các lịch hẹn đã tiếp nhận có ngày khám trùng hôm nay hoặc ngày mai (trong vòng 24h - 48h).
      - Tự động hiển thị thẻ nhắc nhở nổi bật màu xanh ngọc trên đỉnh Dashboard với đồng hồ đếm ngược và thông tin phòng khám/bác sĩ.
-  3. Bệnh nhân có thể xem lại lịch sử các đợt thanh toán viện phí tại `/patient/invoices`.
+  3. Bệnh nhân có thể xem lại lịch sử các đợt thanh toán viện phí tại `/patient/billing`.
